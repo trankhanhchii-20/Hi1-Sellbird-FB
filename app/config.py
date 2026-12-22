@@ -26,6 +26,15 @@ class Settings(BaseSettings):
     graph_version: str = "v27.0"
     knowledge_dir: str = "knowledge"
     playbook_path: str = "playbooks/pheu-nha-ban.yaml"
+    public_url: str = ""  # ví dụ https://sellbird.example.vn, dùng cho link trong tin báo
+    zalo_bot_token: str = ""
+    zalo_chat_ids: str = ""  # cách nhau bằng dấu phẩy
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    merchant_emails: str = ""
 
 
 @lru_cache

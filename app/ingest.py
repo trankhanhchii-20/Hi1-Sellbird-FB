@@ -20,7 +20,8 @@ from app.models import (
     WebhookEvent,
     utcnow,
 )
-from app.textutil import opt_out_level
+from app.security import encrypt
+from app.textutil import find_phone, opt_out_level
 
 log = logging.getLogger("hi1.ingest")
 WINDOW = timedelta(hours=24)
@@ -67,7 +68,7 @@ def schedule_reply(session: Session, conversation_id: int, delay: int) -> None:
     session.add(Job(kind="tra_loi", payload={"conversation_id": conversation_id}, run_at=run_at))
 
 
-def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8) -> None:
+def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, key: str = "") -> None:
     contact = session.scalar(select(Contact).where(Contact.page_id == page.id, Contact.psid == item.psid))
     if contact is None:
         # Mã CTA chỉ lấy ở lần chạm đầu tiên.
@@ -97,6 +98,9 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8) ->
             cancel_drafts(session, conversation.id)  # nhân viên đã tự trả lời ở nơi khác
             conversation.needs_human = False
         elif not contact.opted_out_at:
+            phone = find_phone(item.text)
+            if phone and key:
+                contact.phone_enc = encrypt(key, phone)
             cancel_drafts(session, conversation.id)
             if opt_out_level(item.text) == "ro":
                 opt_out(session, contact, conversation, item.text)
@@ -113,7 +117,7 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8) ->
             conversation.window_basis = "tin_nguoi_dung"
 
 
-def process_one(sessions: sessionmaker, reply_delay: int = 8) -> bool:
+def process_one(sessions: sessionmaker, reply_delay: int = 8, key: str = "") -> bool:
     """Xử lý một sự kiện đang chờ. False khi hàng đợi trống."""
     with sessions() as session:
         row = session.scalar(
@@ -126,7 +130,7 @@ def process_one(sessions: sessionmaker, reply_delay: int = 8) -> bool:
             page = session.scalar(select(Page).where(Page.fb_page_id == row.fb_page_id))
             item = parse_event(row.fb_page_id, row.payload or {}, row.dedupe_key) if page else None
             if item:
-                apply(session, item, page, reply_delay)
+                apply(session, item, page, reply_delay, key)
             row.status = "done" if item else "ignored"
             row.error = None if page else "page chưa khai báo"
             row.processed_at = utcnow()

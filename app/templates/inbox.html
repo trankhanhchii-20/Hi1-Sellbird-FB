@@ -15,7 +15,7 @@
     <label><input type="checkbox" name="cho" value="1" {% if cho %}checked{% endif %}> Chờ người</label>
     <button>Lọc</button>
   </form>
-  <a href="/thiet-lap">Thiết lập</a>
+  <a href="/pipeline">Pipeline</a> <a href="/ban-giao">Bàn giao</a> <a href="/thiet-lap">Thiết lập</a>
   <form method="post" action="/dang-xuat">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <span>{{ user.email }}</span> <button>Đăng xuất</button>
@@ -40,6 +40,8 @@
     <div class="msg {{ m.direction }}"><p>{{ m.text }}</p><time>{{ m.created_at|gio }}</time></div>
     {% endfor %}
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    {% if selected.proposed %}<p class="sap_het">Agent đề xuất chuyển sang "{{ selected.proposed }}". Xác nhận ở <a href="/pipeline">Pipeline</a>.</p>{% endif %}
+    <p><a href="/lien-he/{{ selected.contact_id }}/ban-giao">Chuyển Merchant</a></p>
     {% if selected.note %}<p class="sap_het">{{ selected.note }}</p>{% endif %}
     {% for d in drafts %}
     {% if d.status == "cho_duyet" %}

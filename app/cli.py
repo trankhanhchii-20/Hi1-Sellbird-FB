@@ -3,12 +3,31 @@
 import argparse
 import getpass
 
+import httpx
 from sqlalchemy import select, update
 
 from app.config import get_settings
 from app.db import make_sessionmaker
 from app.models import ROLES, AuditLog, Page, User, WebhookEvent
+from app.notify import ZALO_API
 from app.security import encrypt, hash_password
+
+
+def print_zalo_chats(token: str) -> None:
+    if not token:
+        raise SystemExit("Chưa có ZALO_BOT_TOKEN.")
+    try:
+        data = httpx.post(f"{ZALO_API}/bot{token}/getUpdates", json={"timeout": 5}, timeout=15).json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise SystemExit(f"Không đọc được từ Zalo ({type(exc).__name__}).") from None
+    result = data.get("result") or []
+    for item in result if isinstance(result, list) else [result]:
+        message = item.get("message") or {}
+        chat = message.get("chat") or {}
+        if chat.get("id"):
+            print(chat["id"], chat.get("chat_type", ""), (message.get("from") or {}).get("display_name", ""))
+    if not result:
+        print("Chưa có tin nào. Nhắn một tin cho bot rồi chạy lại.")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -20,9 +39,13 @@ def main(argv: list[str] | None = None) -> None:
     page = sub.add_parser("add-page", help="Khai báo hoặc cập nhật một Page")
     page.add_argument("fb_page_id")
     page.add_argument("name")
+    sub.add_parser("zalo-chats", help="Liệt kê chat_id đã nhắn cho bot Zalo (bot chưa đặt webhook)")
     args = parser.parse_args(argv)
 
     settings = get_settings()
+    if args.command == "zalo-chats":
+        print_zalo_chats(settings.zalo_bot_token)
+        return
     with make_sessionmaker(settings.database_url)() as session:
         if args.command == "create-user":
             password = getpass.getpass("Mật khẩu (ít nhất 12 ký tự): ")

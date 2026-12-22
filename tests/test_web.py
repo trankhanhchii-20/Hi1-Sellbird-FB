@@ -33,7 +33,9 @@ def test_login_and_read_inbox_escapes_content(app, client):
 
 def test_merchant_cannot_read_inbox(client):
     login(client, "mc@example.com")
-    assert client.get("/").status_code == 403
+    response = client.get("/?hoi_thoai=1", follow_redirects=False)
+    assert response.status_code == 303 and response.headers["location"] == "/ban-giao"
+    assert client.get("/pipeline").status_code == 403
 
 
 def test_wrong_password_is_limited(client):

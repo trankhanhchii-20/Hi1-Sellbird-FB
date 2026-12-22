@@ -73,3 +73,14 @@ def fence(text: str) -> str:
     """Bọc nội dung người gửi; thẻ giả bên trong bị vô hiệu."""
     clean = unicodedata.normalize("NFKC", str(text or "")).replace("<", "‹").replace(">", "›")
     return f"<nguoi_gui>\n{clean}\n</nguoi_gui>"
+
+
+def find_phone(text: str) -> str:
+    """Số điện thoại Việt Nam đầu tiên trong tin, dạng 0xxxxxxxxx, hoặc ""."""
+    for match in _PHONE.finditer(str(text or "")):
+        digits = re.sub(r"\D", "", match.group())
+        if digits.startswith("84"):
+            digits = "0" + digits[2:]
+        if len(digits) == 10:
+            return digits
+    return ""

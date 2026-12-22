@@ -2,7 +2,7 @@
 
 Agent phát triển nhà bán cho sàn Hi1 qua Facebook Messenger. Thay thế Hi1-Sellbird bản email + Zalo.
 
-## Đã có (Bước 1 và 2)
+## Đã có (Bước 1 đến 3)
 
 - Webhook Messenger có kiểm chữ ký, hàng đợi trong Postgres, Hộp thư, đăng nhập theo vai trò.
 - Nhận "Dừng": dừng ngay, không gửi thêm. Câu mơ hồ ("không cần", "thôi") giữ cho người.
@@ -11,7 +11,17 @@ Agent phát triển nhà bán cho sàn Hi1 qua Facebook Messenger. Thay thế Hi
 - Ba mức tự chủ theo Page, nút Dừng tự gửi, câu hẹn ngoài giờ, hạn mức AI theo tháng.
 - Kho kiến thức, danh sách câu hỏi thiếu, bộ câu hỏi kiểm tra (`python -m app.evalrun`).
 
-Chưa có: pipeline và bàn giao Merchant (Bước 3), bình luận, Lead Ads, gửi số về Hub (Bước 4), nhắc khi im lặng,
+- Pipeline kéo thả. Agent chỉ tự tiến tới "Đủ điều kiện" và đề xuất "Muốn mở shop".
+- Phiếu bàn giao (checklist 9 mục), báo Merchant qua Zalo Bot, email dự phòng; dừng tin tự động sau bàn giao.
+
+## Báo nhân viên Merchant
+
+1. Tạo bot tại Zalo Bot Platform, đặt `ZALO_BOT_TOKEN` trong `.env`.
+2. Mỗi nhân viên nhắn một tin cho bot, rồi chạy `python -m app.cli zalo-chats` để lấy `ZALO_CHAT_IDS`.
+   Chat nhóm của Zalo Bot còn thử nghiệm, nên dùng chat riêng.
+3. Đặt `PUBLIC_URL`, và `SMTP_*`, `MERCHANT_EMAILS` làm dự phòng.
+
+Chưa có: bình luận, Lead Ads, gửi số về Hub (Bước 4), nhắc khi im lặng,
 tự gửi câu hỏi theo kịch bản, lệnh xóa dữ liệu và thời hạn lưu, tên người nhắn.
 
 ## Chuẩn bị trước khi agent trả lời

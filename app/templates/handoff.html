@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block body %}
+<header><strong>Phiếu bàn giao #{{ h.id }}</strong><a href="/ban-giao">Danh sách</a></header>
+<main class="settings">
+  <h2>{{ name }}</h2>
+  <p>SĐT: <b>{{ phone or "chưa có" }}</b> · Page: {{ page.name }} · Nhóm: {{ segment or "chưa rõ" }} · Mã CTA: {{ contact.first_cta_ref }}<br>
+     Người phụ trách: {{ assignee.email if assignee else "cả đội Merchant" }} · Lập lúc {{ h.created_at|gio }} · {{ h.notify_result or "đang báo" }}</p>
+  <h3>Tóm tắt</h3><pre>{{ h.summary }}</pre>
+  <h3>Checklist 9 mục</h3>
+  <ul>{% for k, l in checklist.items() %}<li>{{ "✔ Có" if h.checklist.get(k) else "✘ Chưa" }} · {{ k }}. {{ l }}</li>{% endfor %}</ul>
+  {% if h.accepted_at %}<p class="ok">Đã nhận lúc {{ h.accepted_at|gio }}.</p>
+  {% elif user.role in ("merchant", "admin") %}
+  <form method="post" action="/ban-giao/{{ h.id }}/nhan"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Tôi đã nhận phiếu</button></form>
+  {% endif %}
+</main>
+{% endblock %}

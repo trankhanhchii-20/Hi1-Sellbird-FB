@@ -131,7 +131,10 @@ def logout(request: Request, csrf: str = Form("")):
 
 @router.get("/")
 def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = "", cho: str = "",
-          loi: str = "", user: User = Depends(inbox_user)):
+          loi: str = "", viewer: User = Depends(current_user)):
+    if viewer.role == "merchant":
+        return RedirectResponse("/ban-giao", status_code=303)
+    user = inbox_user(viewer)
     page_id = int(page) if page.isdecimal() else None
     selected_id = int(hoi_thoai) if hoi_thoai.isdecimal() else None
     with request.app.state.sessions() as session:
@@ -179,6 +182,8 @@ def _row(conv: Conversation, contact: Contact, page: Page, last: str) -> dict:
     label, level = window_left(conv.window_expires_at)
     return {
         "id": conv.id,
+        "contact_id": contact.id,
+        "proposed": STAGES.get(contact.proposed_stage),
         "name": contact.name or f"Khách …{contact.psid[-4:]}",
         "page": page.name,
         "category": CATEGORY_LABELS.get(contact.category, contact.category),

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block body %}
+<header><strong>Chuyển nhà bán cho Merchant</strong><a href="/pipeline">Pipeline</a></header>
+<main class="settings">
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  {% if not contact.phone_enc %}<p class="sap_het">Chưa có SĐT. Nhân viên Merchant sẽ chỉ liên hệ được qua Messenger.</p>{% endif %}
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Tóm tắt (sửa trước khi gửi, điền dòng "Nhu cầu")<textarea name="summary" rows="14" required>{{ summary }}</textarea></label>
+    <label>Nhóm <select name="segment"><option value="">Chưa rõ</option>{% for k, l in segments.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <label>Người phụ trách <select name="assignee"><option value="">Cả đội Merchant</option>{% for m in merchants %}<option value="{{ m.id }}">{{ m.email }}</option>{% endfor %}</select></label>
+    <fieldset><legend>Giấy tờ, thông tin đã có</legend>
+      {% for k, l in checklist.items() %}<label><input type="checkbox" name="items" value="{{ k }}"> {{ k }}. {{ l }}</label>{% endfor %}
+    </fieldset>
+    <p>Sau khi chuyển, agent ngừng tự gửi tin cho người này.</p>
+    <button>Lập phiếu và báo Merchant</button>
+  </form>
+</main>
+{% endblock %}

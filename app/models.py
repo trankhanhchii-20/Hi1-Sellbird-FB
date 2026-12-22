@@ -85,6 +85,8 @@ class Contact(Id, Base):
     segment: Mapped[str | None] = mapped_column(Text)
     stage: Mapped[str] = mapped_column(Text, default="moi", index=True)
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    facts: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")  # sản phẩm, tỉnh...
+    proposed_stage: Mapped[str | None] = mapped_column(Text)  # agent đề xuất, người xác nhận
     first_cta_ref: Mapped[str] = mapped_column(Text, default="organic")
     first_source: Mapped[str] = mapped_column(Text, default="messenger")
     consent_at: Mapped[datetime | None]
@@ -158,6 +160,8 @@ class Handoff(Id, Base):
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     notified_at: Mapped[datetime | None]
     accepted_at: Mapped[datetime | None]
+    accepted_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    notify_result: Mapped[str] = mapped_column(Text, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 

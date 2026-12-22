@@ -8,7 +8,7 @@ import yaml
 from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
-from app import knowledge, outbox
+from app import knowledge, notify, outbox, stages
 from app.ai import AiUnavailable, Brain
 from app.meta.send import send_text
 from app.models import Contact, Conversation, Draft, Job, Message, MissingQuestion, Page, utcnow
@@ -29,7 +29,7 @@ def stage_guide(path: str, stage: str) -> str:
         return ""
 
 
-def claim_job(sessions: sessionmaker) -> tuple[int, int] | None:
+def claim_job(sessions: sessionmaker) -> tuple[int, str, dict] | None:
     with sessions() as session:
         session.execute(update(Job).where(Job.status == "running", Job.run_at < utcnow() - STUCK_AFTER)
                         .values(status="pending"))
@@ -40,14 +40,18 @@ def claim_job(sessions: sessionmaker) -> tuple[int, int] | None:
             return None
         job.status, job.run_at, job.attempts = "running", utcnow(), job.attempts + 1
         session.commit()
-        return job.id, job.payload["conversation_id"]
+        return job.id, job.kind, job.payload
 
 
 def run_one(sessions: sessionmaker, settings, brain: Brain, sender=send_text) -> bool:
     claimed = claim_job(sessions)
     if claimed is None:
         return False
-    job_id, conversation_id = claimed
+    job_id, kind, payload = claimed
+    if kind == "bao_merchant":
+        notify.run_job(sessions, settings, job_id, payload["handoff_id"])
+        return True
+    conversation_id = payload["conversation_id"]
     status = "done"
     try:
         respond(sessions, settings, brain, conversation_id, sender)
@@ -77,6 +81,9 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
                                         .order_by(Message.created_at.desc(), Message.id.desc()).limit(12)))[::-1]
     if contact.opted_out_at or not messages or messages[-1].direction != "in":
         return
+    if contact.stage == "da_chuyen_merchant":
+        flag(sessions, conversation_id, "Đã chuyển Merchant: nhân viên Merchant trả lời.")
+        return
     last = messages[-1]
     trailing = []
     for message in reversed(messages):
@@ -93,12 +100,15 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
         return
     try:
         result = brain.classify(history, docs)
-        category = contact.category
-        if result.category != "chua_ro" and category == "chua_phan_loai":
-            category = result.category
-            with sessions() as session:
-                session.get(Contact, contact.id).category = category
-                session.commit()
+        with sessions() as session:
+            row = session.get(Contact, contact.id, with_for_update=True)
+            if row.opted_out_at:
+                return
+            if result.category != "chua_ro" and row.category == "chua_phan_loai":
+                row.category = result.category
+            stages.apply_facts(session, row, result)
+            session.commit()
+            category, stage = row.category, row.stage
         if category == "spam":
             return
         if category == "nguoi_mua":
@@ -115,7 +125,7 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
                       "confidence": result.confidence, "reason": "Câu mẫu đã duyệt."}
         else:
             reply = brain.draft(history, knowledge.select_docs(docs, question),
-                                stage_guide(settings.playbook_path, contact.stage))
+                                stage_guide(settings.playbook_path, stage))
             known = {d.id for d in docs}
             sources = [s for s in reply.sources if s in known]
             human = human or reply.needs_human or not reply.in_knowledge or needs_human_topic(reply.text)

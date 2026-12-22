@@ -15,6 +15,8 @@ def refusal(contact: Contact, conversation: Conversation, page: Page, *, auto: b
         return "Người này đã từ chối liên hệ."
     if not conversation.window_expires_at or conversation.window_expires_at <= now:
         return "Đã hết cửa sổ 24 giờ."
+    if auto and contact.stage == "da_chuyen_merchant":
+        return "Đã chuyển Merchant, không tự gửi."
     if auto and (page.auto_send_paused or page.autonomy_level == "duyet_tat_ca"):
         return "Page không cho tự gửi."
     return ""

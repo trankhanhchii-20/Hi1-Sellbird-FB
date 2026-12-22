@@ -1,0 +1,136 @@
+"""Bảng pipeline, phiếu bàn giao."""
+
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy import select
+
+from app import handoff, stages
+from app.models import STAGES, AuditLog, Contact, Conversation, Handoff, Page, User, utcnow
+from app.security import decrypt
+from app.web import check_csrf, csrf_token, current_user, inbox_user, templates
+
+router = APIRouter()
+
+
+@router.get("/pipeline")
+def board(request: Request, loi: str = "", user: User = Depends(inbox_user)):
+    columns = {key: [] for key in STAGES}
+    with request.app.state.sessions() as session:
+        rows = session.execute(
+            select(Contact, Conversation, Page)
+            .join(Conversation, Conversation.contact_id == Contact.id)
+            .join(Page, Page.id == Contact.page_id)
+            .where(Contact.category.in_(("nha_ban", "chua_phan_loai")))
+            .order_by(Conversation.last_message_at.desc().nulls_last()).limit(500))
+        for contact, conversation, page in rows:
+            columns.setdefault(contact.stage, []).append({
+                "id": contact.id, "conversation": conversation.id, "page": page.name,
+                "name": handoff.display_name(contact, page), "tinh": (contact.facts or {}).get("tinh", ""),
+                "proposed": contact.proposed_stage, "locked": bool(contact.opted_out_at)})
+    return templates.TemplateResponse(request, "pipeline.html", {
+        "user": user, "columns": columns, "stages": STAGES, "reasons": stages.LOST_REASONS,
+        "lost": stages.LOST_STAGES, "error": loi[:200], "csrf": csrf_token(request)})
+
+
+@router.post("/lien-he/{contact_id}/giai-doan")
+def move(request: Request, contact_id: int, to: str = Form(""), reason: str = Form(""),
+         csrf: str = Form(""), user: User = Depends(inbox_user)):
+    check_csrf(request, csrf)
+    if to == "da_chuyen_merchant":
+        return RedirectResponse(f"/lien-he/{contact_id}/ban-giao", status_code=303)
+    error = ""
+    with request.app.state.sessions() as session:
+        contact = session.get(Contact, contact_id, with_for_update=True)
+        if contact is None:
+            raise HTTPException(404)
+        try:
+            stages.manual_move(session, contact, to, user.email, reason)
+            session.add(AuditLog(user_id=user.id, action="doi_giai_doan", target=f"contact:{contact_id} {to}"))
+            session.commit()
+        except stages.StageError as exc:
+            error = str(exc)
+    return RedirectResponse("/pipeline" + (f"?{urlencode({'loi': error})}" if error else ""), status_code=303)
+
+
+@router.get("/lien-he/{contact_id}/ban-giao")
+def handoff_form(request: Request, contact_id: int, loi: str = "", user: User = Depends(inbox_user)):
+    with request.app.state.sessions() as session:
+        contact = session.get(Contact, contact_id)
+        if contact is None:
+            raise HTTPException(404)
+        summary = handoff.draft_summary(session, contact)
+        merchants = list(session.scalars(select(User).where(User.role == "merchant", User.active)))
+    return templates.TemplateResponse(request, "handoff_new.html", {
+        "contact": contact, "summary": summary, "merchants": merchants, "checklist": handoff.CHECKLIST,
+        "segments": handoff.SEGMENTS, "error": loi[:200], "csrf": csrf_token(request)})
+
+
+@router.post("/lien-he/{contact_id}/ban-giao")
+def handoff_create(request: Request, contact_id: int, summary: str = Form(""), segment: str = Form(""),
+                   assignee: str = Form(""), items: list[str] = Form([]), csrf: str = Form(""),
+                   user: User = Depends(inbox_user)):
+    check_csrf(request, csrf)
+    with request.app.state.sessions() as session:
+        contact = session.get(Contact, contact_id, with_for_update=True)
+        if contact is None:
+            raise HTTPException(404)
+        try:
+            ticket = handoff.create(session, contact, user, summary=summary.replace("\r\n", "\n"),
+                                    items=items, segment=segment,
+                                    assignee_id=int(assignee) if assignee.isdecimal() else None)
+            session.commit()
+        except stages.StageError as exc:
+            return RedirectResponse(f"/lien-he/{contact_id}/ban-giao?{urlencode({'loi': str(exc)})}", 303)
+    return RedirectResponse(f"/ban-giao/{ticket.id}", status_code=303)
+
+
+@router.get("/ban-giao")
+def handoffs(request: Request, user: User = Depends(current_user)):
+    with request.app.state.sessions() as session:
+        rows = session.execute(
+            select(Handoff, Contact, Page, User.email)
+            .join(Contact, Contact.id == Handoff.contact_id).join(Page, Page.id == Contact.page_id)
+            .outerjoin(User, User.id == Handoff.assignee_id)
+            .order_by(Handoff.accepted_at.is_not(None), Handoff.id.desc()).limit(200))
+        items = [{"h": h, "name": handoff.display_name(c, p), "page": p.name, "assignee": email}
+                 for h, c, p, email in rows]
+    return templates.TemplateResponse(request, "handoffs.html", {"user": user, "items": items})
+
+
+@router.get("/ban-giao/{handoff_id}")
+def handoff_detail(request: Request, handoff_id: int, user: User = Depends(current_user)):
+    state = request.app.state
+    with state.sessions() as session:
+        ticket = session.get(Handoff, handoff_id)
+        if ticket is None:
+            raise HTTPException(404)
+        contact = session.get(Contact, ticket.contact_id)
+        page = session.get(Page, contact.page_id)
+        assignee = session.get(User, ticket.assignee_id) if ticket.assignee_id else None
+        session.add(AuditLog(user_id=user.id, action="xem_phieu", target=f"handoff:{handoff_id}"))
+        session.commit()
+    phone = ""
+    if contact.phone_enc and state.settings.encryption_key:
+        phone = decrypt(state.settings.encryption_key, contact.phone_enc)
+    return templates.TemplateResponse(request, "handoff.html", {
+        "user": user, "h": ticket, "contact": contact, "page": page, "phone": phone, "assignee": assignee,
+        "segment": handoff.SEGMENTS.get(contact.segment, ""), "checklist": handoff.CHECKLIST,
+        "name": handoff.display_name(contact, page), "csrf": csrf_token(request)})
+
+
+@router.post("/ban-giao/{handoff_id}/nhan")
+def accept(request: Request, handoff_id: int, csrf: str = Form(""), user: User = Depends(current_user)):
+    check_csrf(request, csrf)
+    if user.role not in ("merchant", "admin"):
+        raise HTTPException(403, "Chỉ nhân viên Merchant xác nhận đã nhận.")
+    with request.app.state.sessions() as session:
+        ticket = session.get(Handoff, handoff_id, with_for_update=True)
+        if ticket is None:
+            raise HTTPException(404)
+        if not ticket.accepted_at:
+            ticket.accepted_at, ticket.accepted_by = utcnow(), user.id
+            session.add(AuditLog(user_id=user.id, action="nhan_phieu", target=f"handoff:{handoff_id}"))
+            session.commit()
+    return RedirectResponse(f"/ban-giao/{handoff_id}", status_code=303)

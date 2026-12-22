@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import web
+from app import pipeline_web, web
 from app.config import Settings, get_settings
 from app.db import make_sessionmaker
 from app.meta import webhook
@@ -48,5 +48,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(webhook.router)
     app.include_router(web.router)
+    app.include_router(pipeline_web.router)
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     return app

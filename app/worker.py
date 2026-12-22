@@ -16,7 +16,8 @@ def main() -> None:
     while True:
         try:
             # Ghi hết tin đang chờ trước, để một tin "Dừng" được thấy trước khi soạn hay gửi.
-            if not process_one(sessions, settings.reply_delay_seconds) and not run_one(sessions, settings, brain):
+            wrote = process_one(sessions, settings.reply_delay_seconds, settings.encryption_key)
+            if not wrote and not run_one(sessions, settings, brain):
                 time.sleep(1)
         except Exception as exc:
             logging.getLogger("hi1.worker").error("Lỗi worker: %s", type(exc).__name__)
