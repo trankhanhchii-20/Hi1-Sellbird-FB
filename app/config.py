@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     ai_monthly_budget_usd: float = 50
     model_classify: str = "claude-haiku-5-5"
     model_draft: str = "claude-sonnet-5-6"
-    offer_text: str = "dựng shop miễn phí 10 sản phẩm"
+    offer_text: str = ""  # chỉ điền khi Hi1 đã xác nhận ưu đãi
     auto_confidence: float = 0.85
     holding_message: str = ""  # câu hẹn ngoài giờ đã duyệt; để trống thì không gửi
     reply_delay_seconds: int = 8

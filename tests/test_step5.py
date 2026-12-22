@@ -5,7 +5,10 @@ from test_step2 import FakeBrain, env, every, one, say, work  # noqa: F401
 from test_web import login
 
 from app import erase, hub, outbox, reminders
+from app.ai import offer_line
+from app.config import Settings
 from app.models import Consent, Contact, Conversation, Draft, Message, OptOut, User, utcnow
+from app.reply import stage_guide
 from app.textutil import needs_human_topic
 
 
@@ -103,3 +106,13 @@ def test_retention_erases_only_stale_contacts(env, client):
 def test_erase_requests_go_to_a_person():
     for text in ["xóa dữ liệu của chị đi", "gỡ số điện thoại của tôi", "em xoa thong tin giup chi"]:
         assert needs_human_topic(text), text
+
+
+def test_no_offer_is_promised_until_confirmed():
+    assert Settings.model_fields["offer_text"].default == ""
+    path = "playbooks/pheu-nha-ban.yaml"
+    for stage in ("moi", "dang_tu_van", "du_dieu_kien", "muon_mo_shop"):
+        guide = stage_guide(path, stage)
+        assert guide and "uu_dai" not in guide and "ưu đãi" not in guide.lower()
+    assert "quà thử" in stage_guide(path, "dang_tu_van", "quà thử")
+    assert "Chưa có ưu đãi" in offer_line("  ") and "quà thử" in offer_line("quà thử")

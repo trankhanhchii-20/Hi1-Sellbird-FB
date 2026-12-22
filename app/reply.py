@@ -21,10 +21,15 @@ DISCLOSURE = "Em là trợ lý của Hi1 ạ. "
 STUCK_AFTER = timedelta(minutes=5)
 
 
-def stage_guide(path: str, stage: str) -> str:
+def stage_guide(path: str, stage: str, offer: str = "") -> str:
     try:
         data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-        return yaml.safe_dump(data["giai_doan"].get(stage) or {}, allow_unicode=True)
+        text = yaml.safe_dump(data["giai_doan"].get(stage) or {}, allow_unicode=True, width=1000)
+        if offer.strip():
+            return text.replace("{uu_dai}", offer.strip())
+        # Chưa có ưu đãi: bỏ mọi dòng nhắc tới nó để model không tự điền.
+        return "".join(line for line in text.splitlines(True)
+                       if "{uu_dai}" not in line and "ưu đãi" not in line.lower())
     except (OSError, KeyError, TypeError, yaml.YAMLError):
         return ""
 
@@ -128,7 +133,7 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
                       "confidence": result.confidence, "reason": "Câu mẫu đã duyệt."}
         else:
             reply = brain.draft(history, knowledge.select_docs(docs, question),
-                                stage_guide(settings.playbook_path, stage))
+                                stage_guide(settings.playbook_path, stage, settings.offer_text))
             known = {d.id for d in docs}
             sources = [s for s in reply.sources if s in known]
             human = human or reply.needs_human or not reply.in_knowledge or needs_human_topic(reply.text)

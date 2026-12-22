@@ -71,6 +71,12 @@ DRAFT_RULES = """Bạn soạn câu trả lời Messenger cho nhân viên phát t
 - reason: một câu tiếng Việt cho người duyệt."""
 
 
+def offer_line(offer: str) -> str:
+    if offer.strip():
+        return f"Ưu đãi hiện hành: {offer.strip()}"
+    return "Chưa có ưu đãi nào được xác nhận. Chỉ nhắc ưu đãi, việc làm hộ hay dựng shop nếu KHO ghi rõ."
+
+
 def render_history(history: list[tuple[str, str]]) -> str:
     """history: [(direction, text đã che SĐT)]."""
     return "\n".join(fence(text) if direction == "in" else f"<page>{text}</page>"
@@ -135,7 +141,7 @@ class Brain:
     def draft(self, history: list[tuple[str, str]], docs: list[Doc], stage_guide: str) -> Reply:
         knowledge = "\n\n".join(f"[{d.id}] {d.topic}\n{d.body}" for d in docs) or "(kho trống)"
         system = [{"type": "text", "cache_control": {"type": "ephemeral", "ttl": "1h"},
-                   "text": f"{DRAFT_RULES}\n\nƯu đãi hiện hành: {self.settings.offer_text}\n\nKHO:\n{knowledge}"}]
+                   "text": f"{DRAFT_RULES}\n\n{offer_line(self.settings.offer_text)}\n\nKHO:\n{knowledge}"}]
         content = f"Kịch bản giai đoạn này:\n{stage_guide}\n\nHội thoại:\n{render_history(history[-12:])}"
         extra = {}
         if self.settings.model_draft.startswith("claude-sonnet-5-"):
