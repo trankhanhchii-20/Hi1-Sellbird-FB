@@ -1,0 +1,50 @@
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
+
+from app import web
+from app.config import Settings, get_settings
+from app.db import make_sessionmaker
+from app.meta import webhook
+from app.security import LoginLimiter
+
+HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; form-action 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    if len(settings.session_secret) < 32:
+        raise RuntimeError("SESSION_SECRET phải dài ít nhất 32 ký tự.")
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.settings = settings
+    app.state.sessions = make_sessionmaker(settings.database_url)
+    app.state.limiter = LoginLimiter()
+    app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, same_site="lax",
+                       https_only=settings.cookie_secure, max_age=12 * 3600)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.update(HEADERS)
+        return response
+
+    @app.exception_handler(web.NeedLogin)
+    def need_login(request: Request, exc: web.NeedLogin):
+        return RedirectResponse("/dang-nhap", status_code=303)
+
+    @app.get("/healthz")
+    def health():
+        return {"ok": True}
+
+    app.include_router(webhook.router)
+    app.include_router(web.router)
+    app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
+    return app

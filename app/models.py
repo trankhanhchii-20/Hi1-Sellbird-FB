@@ -1,0 +1,232 @@
+"""Bảng dữ liệu. Thời gian luôn lưu có múi giờ (UTC)."""
+
+from datetime import UTC, datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Integer,
+    MetaData,
+    Numeric,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+ROLES = ("seller_dev", "merchant", "admin")
+CATEGORIES = ("chua_phan_loai", "nha_ban", "nguoi_mua", "doi_tac_khac", "spam")
+STAGES = {
+    "moi": "Mới",
+    "dang_tu_van": "Đang tư vấn",
+    "du_dieu_kien": "Đủ điều kiện",
+    "muon_mo_shop": "Muốn mở shop",
+    "da_chuyen_merchant": "Đã chuyển Merchant",
+    "khong_phu_hop": "Không phù hợp",
+    "khong_quan_tam": "Không quan tâm",
+    "tu_choi_lien_he": "Từ chối liên hệ",
+}
+CATEGORY_LABELS = {
+    "chua_phan_loai": "Chưa phân loại",
+    "nha_ban": "Nhà bán",
+    "nguoi_mua": "Người mua",
+    "doi_tac_khac": "Đối tác/khác",
+    "spam": "Spam",
+}
+AUTONOMY_LEVELS = ("duyet_tat_ca", "tu_gui_cau_mau", "tu_gui_mac_dinh")
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(naming_convention={
+        "ix": "ix_%(column_0_label)s",
+        "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+        "fk": "fk_%(table_name)s_%(column_0_name)s",
+        "pk": "pk_%(table_name)s",
+    })
+    type_annotation_map = {datetime: DateTime(timezone=True)}
+
+
+class Id:
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+
+class Page(Id, Base):
+    __tablename__ = "pages"
+    fb_page_id: Mapped[str] = mapped_column(Text, unique=True)
+    name: Mapped[str] = mapped_column(Text)
+    token_enc: Mapped[str | None] = mapped_column(Text)
+    autonomy_level: Mapped[str] = mapped_column(Text, default="duyet_tat_ca")
+    auto_send_paused: Mapped[bool] = mapped_column(default=False)
+
+
+class User(Id, Base):
+    __tablename__ = "users"
+    email: Mapped[str] = mapped_column(Text, unique=True)
+    password_hash: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(Text)
+    active: Mapped[bool] = mapped_column(default=True)
+
+
+class Contact(Id, Base):
+    __tablename__ = "contacts"
+    __table_args__ = (UniqueConstraint("page_id", "psid"),)
+    page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"))
+    psid: Mapped[str] = mapped_column(Text)
+    name: Mapped[str | None] = mapped_column(Text)
+    phone_enc: Mapped[str | None] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(Text, default="chua_phan_loai")
+    segment: Mapped[str | None] = mapped_column(Text)
+    stage: Mapped[str] = mapped_column(Text, default="moi", index=True)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    first_cta_ref: Mapped[str] = mapped_column(Text, default="organic")
+    first_source: Mapped[str] = mapped_column(Text, default="messenger")
+    consent_at: Mapped[datetime | None]
+    opted_out_at: Mapped[datetime | None]
+    retain_until: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class Conversation(Id, Base):
+    __tablename__ = "conversations"
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"), unique=True)
+    window_expires_at: Mapped[datetime | None]
+    window_basis: Mapped[str | None] = mapped_column(Text)
+    handled_by: Mapped[str] = mapped_column(Text, default="agent")
+    last_message_at: Mapped[datetime | None] = mapped_column(index=True)
+
+
+class Message(Id, Base):
+    __tablename__ = "messages"
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), index=True)
+    mid: Mapped[str] = mapped_column(Text, unique=True)
+    direction: Mapped[str] = mapped_column(Text)  # in | out
+    text: Mapped[str] = mapped_column(Text, default="")
+    sent_by: Mapped[str] = mapped_column(Text)  # nha_ban | page | agent
+    created_at: Mapped[datetime]
+
+
+class Comment(Id, Base):
+    __tablename__ = "comments"
+    page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"))
+    comment_id: Mapped[str] = mapped_column(Text, unique=True)
+    private_replied_at: Mapped[datetime | None]
+
+
+class Draft(Id, Base):
+    __tablename__ = "drafts"
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    sources: Mapped[list] = mapped_column(JSON, default=list)
+    confidence: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
+    needs_human: Mapped[bool] = mapped_column(default=True)
+    status: Mapped[str] = mapped_column(Text, default="cho_duyet")
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class StageEvent(Id, Base):
+    __tablename__ = "stage_events"
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"), index=True)
+    from_stage: Mapped[str | None] = mapped_column(Text)
+    to_stage: Mapped[str] = mapped_column(Text)
+    actor: Mapped[str] = mapped_column(Text)
+    lost_reason: Mapped[str | None] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+
+
+class Handoff(Id, Base):
+    __tablename__ = "handoffs"
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"))
+    summary: Mapped[str] = mapped_column(Text)
+    checklist: Mapped[dict] = mapped_column(JSON, default=dict)
+    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    notified_at: Mapped[datetime | None]
+    accepted_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class OptOut(Id, Base):
+    __tablename__ = "opt_outs"
+    __table_args__ = (UniqueConstraint("page_id", "psid"),)
+    page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"))
+    psid: Mapped[str] = mapped_column(Text)
+    phrase: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class Consent(Id, Base):
+    __tablename__ = "consents"
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"))
+    purpose: Mapped[str] = mapped_column(Text)
+    text_shown: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class CtaRef(Id, Base):
+    __tablename__ = "cta_refs"
+    ref: Mapped[str] = mapped_column(Text, unique=True)
+    campaign: Mapped[str] = mapped_column(Text, default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+
+
+class MissingQuestion(Id, Base):
+    __tablename__ = "missing_questions"
+    conversation_id: Mapped[int | None] = mapped_column(ForeignKey("conversations.id"))
+    question: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="moi")
+
+
+class WebhookEvent(Id, Base):
+    """Hàng đợi sự kiện Meta. payload bị xóa sau khi xử lý xong để không giữ bản sao dữ liệu cá nhân."""
+
+    __tablename__ = "webhook_events"
+    dedupe_key: Mapped[str] = mapped_column(Text, unique=True)
+    fb_page_id: Mapped[str] = mapped_column(Text)
+    payload: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    status: Mapped[str] = mapped_column(Text, default="pending", index=True)
+    attempts: Mapped[int] = mapped_column(default=0)
+    error: Mapped[str | None] = mapped_column(Text)
+    received_at: Mapped[datetime] = mapped_column(default=utcnow)
+    processed_at: Mapped[datetime | None]
+
+
+class Job(Id, Base):
+    __tablename__ = "jobs"
+    kind: Mapped[str] = mapped_column(Text)
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    run_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    attempts: Mapped[int] = mapped_column(default=0)
+    status: Mapped[str] = mapped_column(Text, default="pending")
+
+
+class AiUsage(Id, Base):
+    __tablename__ = "ai_usage"
+    model: Mapped[str] = mapped_column(Text)
+    input_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    output_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    cache_read_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    cache_write_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 6), default=0)
+    at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+
+
+class Setting(Base):
+    __tablename__ = "settings"
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON)
+
+
+class AuditLog(Id, Base):
+    __tablename__ = "audit_log"
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    action: Mapped[str] = mapped_column(Text)
+    target: Mapped[str] = mapped_column(Text, default="")
+    at: Mapped[datetime] = mapped_column(default=utcnow)

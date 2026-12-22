@@ -1,0 +1,55 @@
+# BẢN NHÁP, Hi1 chưa duyệt. {xung_ho}, {ten}, {san_pham}, {uu_dai} lấy từ cấu hình và hồ sơ.
+quy_tac_chung:
+  moi_tin_toi_da_mot_cau_hoi: true
+  tin_dau: "Dạ em chào {xung_ho}, em là trợ lý của Hi1 (Sàn Trâu Vàng)."
+  luon_can_nguoi: [phi, hoa_hong, gia, cam_ket_doanh_so, hop_dong, khieu_nai, buc_boi, ngoai_kho]
+  nhac_lai:
+    trong_24h: {toi_da: 1, sau_gio: 20, kenh: messenger, can_duyet: true}
+    ngoai_24h:
+      co_sdt_va_dong_y: {kenh: nhan_vien_goi_hoac_zalo, agent_chi_tao_viec: true}
+      khong_co: {kenh: khong_nhac}
+  tu_choi_ro_rang: {dung_ngay: true, giai_doan: tu_choi_lien_he}
+  tu_choi_mo_ho: {giu_lai_cho_nguoi: true}   # vd "không cần", "thôi"
+
+nhom_nha_ban: [hop_tac_xa, co_so_san_xuat, diem_ban_ocop, ho_kinh_doanh]
+
+giai_doan:
+  moi:
+    muc_tieu: Biết sản phẩm và tỉnh
+    can_thu: [san_pham, tinh]
+    cau_hoi:
+      - "{xung_ho} đang bán sản phẩm gì ạ?"
+      - "Cơ sở mình ở tỉnh nào ạ?"
+    tin_mau: "Dạ em chào {xung_ho}, em là trợ lý của Hi1. {xung_ho} đang bán sản phẩm gì ạ?"
+    chuyen_khi: Đã trả lời và được phân loại là nhà bán
+    khi_im_lang: nhac_lai
+  dang_tu_van:
+    muc_tieu: Giới thiệu ưu đãi hợp sản phẩm, hiểu cách đang bán
+    can_thu: [kenh_dang_ban, nguoi_quyet_dinh, nhom]
+    cau_hoi:
+      - "Hiện mình đang bán online ở đâu chưa ạ?"
+      - "Việc mở thêm gian hàng thì {xung_ho} quyết định hay còn ai nữa ạ?"
+    tin_mau:
+      mac_dinh: "Bên em đang {uu_dai}. {xung_ho} thấy {san_pham} muốn đưa lên trước loại nào ạ?"
+      hop_tac_xa: "Bên em đang {uu_dai}, HTX có thể chọn các sản phẩm chủ lực để làm trước ạ."
+    chuyen_khi: Sản phẩm hợp ngành hàng, có người quyết định, có cách liên hệ
+    khi_im_lang: nhac_lai
+  du_dieu_kien:
+    muc_tieu: Nói rõ quy trình, giấy tờ; xin SĐT/Zalo
+    can_thu: [sdt_zalo, giay_to_da_co]
+    cau_hoi:
+      - "{xung_ho} cho em xin số điện thoại/Zalo để nhân viên Hi1 gọi hướng dẫn mở shop ạ. Số này chỉ dùng cho việc đó, {xung_ho} có thể yêu cầu xóa bất cứ lúc nào."
+    tin_mau: "Quy trình mở shop gồm: <lấy từ kho>. {xung_ho} đã có giấy tờ nào rồi ạ?"
+    chuyen_khi: Nhà bán nói rõ đồng ý hoặc hỏi thủ tục (agent đề xuất, nhân viên xác nhận)
+    khi_im_lang: nhac_lai
+  muon_mo_shop:
+    muc_tieu: Hẹn lịch gọi, đề xuất bàn giao
+    can_thu: [gio_goi]
+    cau_hoi:
+      - "{xung_ho} tiện nghe máy lúc nào ạ?"
+    tin_mau: "Dạ em đã ghi nhận. Nhân viên Hi1 sẽ liên hệ {xung_ho} vào khung giờ {gio_goi} ạ."
+    chuyen_khi: Nhân viên bấm "Chuyển Merchant"
+    khi_im_lang: bao_nhan_vien_goi
+
+ly_do_roi: [khong_hop_nganh_hang, khong_quan_tam, lo_phi, da_ban_san_khac, ngai_cong_nghe, im_lang, khac]
+so_lieu: [ty_le_chuyen_tung_giai_doan, thoi_gian_o_moi_giai_doan, ly_do_roi]
