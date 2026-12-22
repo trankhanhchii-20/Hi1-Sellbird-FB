@@ -1,0 +1,274 @@
+"""Phễu tự động: danh sách thông tin cần lấy, không phải kịch bản bắt đi đúng thứ tự.
+
+Trả lời câu khách hỏi trước, rồi hỏi tiếp đúng một điều còn thiếu. Kéo tối đa 2 lần. Khách bực,
+không muốn hoặc bấm "Gặp nhân viên" thì dừng ngay.
+"""
+
+import logging
+import re
+from pathlib import Path
+
+import yaml
+
+from app import handoff, outbox, stages
+from app.ai import AiUnavailable
+from app.meta.media import fetch_image
+from app.models import Consent, Contact, Conversation, utcnow
+from app.textutil import find_phone, opt_out_level
+
+log = logging.getLogger("hi1.flow")
+
+SLOTS = ("san_pham", "anh", "dkkd", "sdt", "gio")
+MAX_PULLS = 2
+PRODUCT_GROUPS = {"nong_san": "Nông sản", "dac_san": "Đặc sản chế biến", "thu_cong": "Đồ thủ công"}
+TIMES = {"sang_mai": "sáng mai", "chieu_mai": "chiều mai", "toi_mai": "tối mai"}
+# Lời khen hay chứng nhận mà AI không được tự thêm vào bài mẫu, trừ khi nhà bán tự nói.
+CLAIMS = re.compile(
+    r"ocop|vietgap|globalgap|hữu cơ|organic|chứng nhận|chữa|trị bệnh|giảm cân|tốt cho|bổ dưỡng|"
+    r"chất bảo quản|an toàn|100\s*%|số 1|tốt nhất|cam kết|https?://|www\.", re.IGNORECASE)
+
+
+def load(path: str) -> dict:
+    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+
+
+def missing(contact: Contact) -> str | None:
+    facts = contact.facts or {}
+    for slot in SLOTS:
+        if not (contact.phone_enc if slot == "sdt" else facts.get("gio_goi" if slot == "gio" else slot)):
+            return slot
+    return None
+
+
+def question(script: dict, slot: str) -> tuple[str, list]:
+    spec = script["hoi"][slot]
+    buttons = [list(b) for b in spec.get("nut") or []]
+    buttons.append([script["nut_nhan_vien"], "NHAN_VIEN"])
+    return spec["cau"], buttons
+
+
+class Turn:
+    """Một lượt: đọc những tin khách vừa gửi, cập nhật thông tin, gửi nhiều nhất một tin."""
+
+    def __init__(self, sessions, settings, brain, conversation_id, last_id, sender, say, first=False):
+        self.sessions, self.settings, self.brain = sessions, settings, brain
+        self.conversation_id, self.last_id, self.sender = conversation_id, last_id, sender
+        self.save = say
+        self.script = load(settings.flow_path)
+        self.first = first  # chưa từng nhắn người này: phải tự giới thiệu
+
+    def edit(self, change) -> None:
+        """change(session, contact) trong một giao dịch có khóa liên hệ."""
+        with self.sessions() as session:
+            conversation = session.get(Conversation, self.conversation_id)
+            contact = session.get(Contact, conversation.contact_id, with_for_update=True)
+            change(session, contact)
+            session.commit()
+
+    def contact(self) -> Contact:
+        with self.sessions() as session:
+            return session.get(Contact, session.get(Conversation, self.conversation_id).contact_id)
+
+    def remember(self, **values) -> None:
+        def change(session, contact):
+            contact.facts = dict(contact.facts or {}) | values
+            if contact.category == "chua_phan_loai" and {"san_pham", "anh", "dkkd"} & values.keys():
+                contact.category = "nha_ban"
+            if contact.category == "nha_ban" and contact.facts.get("san_pham"):
+                stages.agent_advance(session, contact, "dang_tu_van")
+                if contact.facts.get("dkkd") == "co":
+                    stages.agent_advance(session, contact, "du_dieu_kien")
+
+        self.edit(change)
+
+    def send(self, text: str, buttons: list | None = None, kind: str = "kich_ban", note: str = "") -> None:
+        if self.first:
+            text, self.first = f"{self.script['chao']}\n\n{text}", False
+        draft_id = self.save(self.sessions, self.conversation_id, self.last_id, {
+            "text": text[:outbox.MAX_CHARS], "kind": kind, "quick_replies": buttons or [],
+            "needs_human": False, "reason": note or "Lời trong phễu tự động."})
+        if draft_id is None:
+            return
+        error = outbox.deliver(self.sessions, self.settings, draft_id, sender=self.sender)
+        if error:
+            self.flag(f"Chưa tự gửi được: {error}")
+
+    def flag(self, note: str) -> None:
+        with self.sessions() as session:
+            conversation = session.get(Conversation, self.conversation_id)
+            conversation.needs_human, conversation.note = True, note
+            session.commit()
+
+    def stop(self, reason: str, note: str, text: str = "") -> None:
+        """Ngừng kéo. Từ đây chỉ nhân viên dẫn tiếp."""
+        self.remember(flow_off=reason)
+        if text:
+            self.send(text)
+        self.flag(note)
+
+    def sample(self, image_url: str, said: str, fetch) -> str | None:
+        """Bài mẫu từ ảnh, hoặc None nếu phải để người làm."""
+        facts = self.contact().facts or {}
+        try:
+            data, media_type = fetch(image_url)
+            result = self.brain.sample(data, media_type, said)
+        except (AiUnavailable, ValueError, OSError) as exc:
+            log.warning("Không làm được bài mẫu: %s", type(exc).__name__)
+            return None
+        body = f"{result.title}\n{result.description}".strip()
+        added = [m.group() for m in CLAIMS.finditer(body) if m.group().lower() not in said.lower()]
+        if result.unclear or added or find_phone(body) or not result.title:
+            return None
+        if not facts.get("san_pham"):
+            self.remember(san_pham=result.title[:300])
+        price = facts.get("gia") or "mình cho em biết giá ạ"
+        return f"{self.script['dau_bai_mau']}\n\n{body[:1200]}\nGiá: {price}"
+
+
+def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_image) -> str:
+    """incoming: các tin khách gửi kể từ tin cuối của Hi1.
+
+    Trả về "cho_nguoi" khi có câu hỏi phải chờ người trả lời.
+    classify() -> Classification; answer(result) -> (fields, câu hỏi gốc); can_auto(fields) -> bool.
+    """
+    payloads = [m.payload for m in incoming if m.payload]
+    image = next((m.image_url for m in reversed(incoming) if m.image_url), "")
+    typed = [m.text for m in incoming if not m.payload and not m.text.startswith("[Đính kèm")
+             and not re.fullmatch(r"[\s+\d().-]{8,}", m.text)]
+    said = "\n".join(typed)
+    before = missing(turn.contact())
+    asked = (turn.contact().facts or {}).get("asked")
+
+    if "NHAN_VIEN" in payloads:
+        turn.stop("nhan_vien", "Khách muốn gặp nhân viên.", turn.script["chuyen_nhan_vien"])
+        return ""
+
+    other_product = False
+    for payload in payloads:
+        key, _, value = payload.partition(":")
+        if key == "SP" and value in PRODUCT_GROUPS:
+            turn.remember(san_pham=PRODUCT_GROUPS[value], hop_nganh="co")
+        elif key == "SP" and value == "khac":
+            other_product = True
+        elif key == "ANH":
+            turn.remember(anh="bo_qua")
+        elif key == "DKKD" and value in ("co", "chua"):
+            turn.remember(dkkd=value)
+        elif key == "GIO" and asked == "gio" and value in (*TIMES, "khong_goi"):
+            turn.remember(gio_goi=value)
+
+    result = None
+    if typed:
+        if opt_out_level(said) == "mo_ho":
+            turn.stop("khong_muon", "Câu có thể là từ chối. Agent đã ngừng hỏi.")
+            return ""
+        result = classify()
+        if result.category == "spam":
+            return ""
+        if result.category == "nguoi_mua":
+            turn.stop("nguoi_mua", "Người mua: chuyển CSKH.")
+            return ""
+        if result.khong_muon:
+            turn.stop("khong_muon", "Khách không muốn hoặc đang bực. Agent đã ngừng hỏi.")
+            return ""
+        if result.gap_nhan_vien:
+            turn.stop("nhan_vien", "Khách muốn gặp nhân viên.", turn.script["chuyen_nhan_vien"])
+            return ""
+        heard = {"san_pham": result.san_pham, "tinh": result.tinh, "gia": result.gia,
+                 "nguoi_quyet_dinh": result.nguoi_quyet_dinh,
+                 "gio_goi": result.gio_goi if asked == "gio" else "",
+                 "dkkd": "" if result.dkkd == "chua_ro" else result.dkkd}
+        heard = {k: v.strip()[:300] for k, v in heard.items() if v and v.strip()}
+        if heard:
+            turn.remember(**heard)
+
+    facts = turn.contact().facts or {}
+    sample = None
+    if image and facts.get("anh") != "da_gui_mau":
+        sample = turn.sample(image, said, fetch)
+        turn.remember(anh="da_gui_mau" if sample else "cho_nhan_vien")
+
+    facts = turn.contact().facts or {}
+    if facts.get("dkkd") == "chua":
+        turn.stop("chua_dkkd", "Chưa có đăng ký kinh doanh: nhân viên tư vấn.", turn.script["chua_dang_ky"])
+        return ""
+    if facts.get("gio_goi") == "khong_goi":
+        turn.stop("khong_goi", "Khách không muốn gọi điện, trả lời qua Messenger.",
+                  turn.script["chuyen_nhan_vien"])
+        return ""
+
+    after = missing(turn.contact())
+    is_question = bool(result and (result.la_cau_hoi or result.needs_human or "?" in said))
+    start = "GET_STARTED" in payloads
+    # "Theo" nghĩa là điều vừa hỏi đã có, hoặc khách đang làm đúng việc được hỏi.
+    followed = not asked or start or other_product or after != before or asked != after
+    pulls = 0 if followed else int(facts.get("pulls") or 0) + 1
+    turn.remember(pulls=pulls)
+
+    if is_question:
+        return reply_then_ask(turn, answer(result), after, pulls, sample, can_auto)
+    if other_product:
+        turn.remember(asked="san_pham")
+        turn.send(turn.script["san_pham_khac"], [[turn.script["nut_nhan_vien"], "NHAN_VIEN"]])
+        return ""
+    if after is None:
+        finish(turn)
+        return ""
+    if pulls > MAX_PULLS:
+        turn.stop("keo_2_lan", "Đã hỏi lại 2 lần mà khách chưa theo.", turn.script["chuyen_nhan_vien"])
+        return ""
+    text, buttons = question(turn.script, after)
+    if sample:
+        text = f"{sample}\n\n{text}"
+    turn.remember(asked=after)
+    turn.send(text, buttons, kind="mau_bai" if sample else "kich_ban")
+    if facts.get("anh") == "cho_nhan_vien" and image:
+        turn.flag("Cần người làm bài mẫu cho ảnh khách gửi.")
+    return ""
+
+
+def reply_then_ask(turn: Turn, answered: tuple, after: str | None, pulls: int, sample: str | None,
+                   can_auto) -> str:
+    """Trả lời câu khách hỏi trước, rồi mới hỏi tiếp đúng một điều còn thiếu."""
+    fields, asked_text = answered
+    if fields["needs_human"]:
+        turn.save(turn.sessions, turn.conversation_id, turn.last_id, fields)
+        if sample:
+            turn.send(sample, kind="mau_bai")
+        turn.flag(f"Chờ trả lời: {asked_text[:200]}")
+        return "cho_nguoi"
+    parts = [fields["text"], sample]
+    if after and pulls <= MAX_PULLS:
+        text, fields["quick_replies"] = question(turn.script, after)
+        parts.append(text)
+        turn.remember(asked=after)
+    fields["text"] = "\n\n".join(p for p in parts if p)[:outbox.MAX_CHARS]
+    draft_id = turn.save(turn.sessions, turn.conversation_id, turn.last_id, fields)
+    if draft_id is None:
+        return ""
+    if not can_auto(fields) or outbox.deliver(turn.sessions, turn.settings, draft_id, sender=turn.sender):
+        turn.flag("Chờ duyệt câu trả lời.")
+    if after and pulls > MAX_PULLS:
+        turn.stop("keo_2_lan", "Đã hỏi lại 2 lần mà khách chưa theo.")
+    return ""
+
+
+def finish(turn: Turn) -> None:
+    """Đủ thông tin và đã đồng ý cho gọi: xác nhận với khách rồi tự lập phiếu bàn giao."""
+    facts = turn.contact().facts or {}
+    when = TIMES.get(facts.get("gio_goi"), facts.get("gio_goi"))
+    turn.send(turn.script["hoan_tat"].replace("{gio}", str(when)))
+
+    def change(session, contact):
+        if contact.consent_at is None:
+            contact.consent_at = utcnow()
+            session.add(Consent(contact_id=contact.id, purpose="goi_huong_dan_mo_shop",
+                                text_shown=turn.script["hoi"]["gio"]["cau"]))
+        summary = handoff.draft_summary(session, contact) + f"\n\nHẹn gọi: {when}"
+        handoff.create(session, contact, None, summary=summary, items=["3"],
+                       segment="", assignee_id=None)
+
+    try:
+        turn.edit(change)
+    except stages.StageError as exc:
+        turn.flag(f"Chưa lập được phiếu: {exc}")

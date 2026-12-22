@@ -10,7 +10,7 @@ Trạng thái: đã dùng để làm Bước 4.
 |---|---|---|
 | `new_leads` | Liên hệ được phân loại **nhà bán**, tính vào ngày chạm đầu tiên | Hệ thống |
 | `qualified` | Lần đầu vào `du_dieu_kien` | Nhân viên hoặc agent |
-| `interested` | Lần đầu vào `muon_mo_shop`, tức lúc **nhân viên xác nhận** | Nhân viên |
+| `interested` | Lần đầu vào `muon_mo_shop`, tức lúc **nhân viên xác nhận**, hoặc phễu tự động bàn giao | Nhân viên / Agent |
 | `handed_to_merchant` | Lần đầu vào `da_chuyen_merchant` | Nhân viên |
 | `opted_out` | Lần đầu từ chối liên hệ, chỉ với người đã nằm trong `new_leads` | Hệ thống |
 

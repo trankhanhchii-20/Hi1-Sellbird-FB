@@ -8,8 +8,9 @@ import yaml
 from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
-from app import knowledge, leads, notify, outbox, stages
+from app import flow, knowledge, leads, notify, outbox, stages
 from app.ai import AiUnavailable, Brain
+from app.meta.media import fetch_image
 from app.meta.send import send_text
 from app.models import Contact, Conversation, Draft, Job, Message, MissingQuestion, Page, utcnow
 from app.policy import VIETNAM, off_hours, refusal
@@ -48,7 +49,8 @@ def claim_job(sessions: sessionmaker) -> tuple[int, str, dict] | None:
         return job.id, job.kind, job.payload
 
 
-def run_one(sessions: sessionmaker, settings, brain: Brain, sender=send_text) -> bool:
+def run_one(sessions: sessionmaker, settings, brain: Brain, sender=send_text,
+            fetch=fetch_image) -> bool:
     claimed = claim_job(sessions)
     if claimed is None:
         return False
@@ -62,7 +64,7 @@ def run_one(sessions: sessionmaker, settings, brain: Brain, sender=send_text) ->
     conversation_id = payload["conversation_id"]
     status = "done"
     try:
-        respond(sessions, settings, brain, conversation_id, sender)
+        respond(sessions, settings, brain, conversation_id, sender, fetch)
     except Exception as exc:  # không để một hội thoại hỏng chặn hàng đợi
         log.error("Việc %s lỗi %s", job_id, type(exc).__name__)
         status = "failed"
@@ -80,7 +82,48 @@ def flag(sessions: sessionmaker, conversation_id: int, note: str) -> None:
         session.commit()
 
 
-def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_text) -> None:
+def can_auto(fields: dict, page: Page, settings) -> bool:
+    """Câu mẫu đã bật, hoặc câu soạn an toàn khi Page cho tự gửi mặc định."""
+    if fields["needs_human"]:
+        return False
+    if fields["kind"] == "faq":
+        return True
+    return (page.autonomy_level == "tu_gui_mac_dinh" and bool(fields["sources"])
+            and fields["confidence"] >= settings.auto_confidence)
+
+
+def compose(sessions, settings, brain, conversation_id, page, stage, history, docs, question, result) -> dict:
+    """Câu mẫu đã duyệt nếu khớp, không thì nhờ model soạn từ kho."""
+    human = result.needs_human or needs_human_topic(question)
+    faq = next((d for d in docs if d.id == result.faq_id and d.answer), None)
+    first_reply = not any(direction == "out" for direction, _ in history)
+    if (faq and faq.auto and faq.id in page.auto_groups and not human
+            and result.confidence >= settings.auto_confidence
+            and not needs_human_topic(faq.answer)):
+        fields = {"text": (DISCLOSURE if first_reply else "") + faq.answer, "kind": "faq",
+                  "sources": [faq.id], "needs_human": False, "confidence": result.confidence,
+                  "reason": "Câu mẫu đã duyệt."}
+    else:
+        reply = brain.draft(history, knowledge.select_docs(docs, question),
+                            stage_guide(settings.playbook_path, stage, settings.offer_text))
+        known = {d.id for d in docs}
+        sources = [s for s in reply.sources if s in known]
+        human = human or reply.needs_human or not reply.in_knowledge or needs_human_topic(reply.text)
+        fields = {"text": reply.text if reply.in_knowledge else NOT_IN_KNOWLEDGE, "kind": "ai",
+                  "sources": sources, "needs_human": human, "confidence": reply.confidence,
+                  "reason": reply.reason}
+        if not reply.in_knowledge:
+            with sessions() as session:
+                session.add(MissingQuestion(conversation_id=conversation_id, question=mask_pii(question)))
+                session.commit()
+    fields["confidence"] = min(max(float(fields["confidence"]), 0), 1)
+    if page.auto_flow:  # luôn có lối gặp người
+        fields["quick_replies"] = [[flow.load(settings.flow_path)["nut_nhan_vien"], "NHAN_VIEN"]]
+    return fields
+
+
+def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_text,
+            fetch=fetch_image) -> None:
     with sessions() as session:
         conversation = session.get(Conversation, conversation_id)
         contact = session.get(Contact, conversation.contact_id)
@@ -97,65 +140,68 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
     for message in reversed(messages):
         if message.direction != "in":
             break
-        trailing.insert(0, message.text)
-    question = "\n".join(trailing)
+        trailing.insert(0, message)
+    question = "\n".join(m.text for m in trailing)
     history = [(m.direction, mask_pii(m.text)) for m in messages]
     today = utcnow().astimezone(VIETNAM).date()
     docs = knowledge.load(Path(settings.knowledge_dir), today)
+    flow_off = (contact.facts or {}).get("flow_off")
+    in_flow = (page.auto_flow and not page.auto_send_paused and not flow_off
+               and contact.category in ("chua_phan_loai", "nha_ban"))
 
-    if opt_out_level(last.text) == "mo_ho":
-        flag(sessions, conversation_id, "Câu có thể là từ chối. Người đọc rồi quyết định.")
-        return
-    try:
+    def classify():
         result = brain.classify(history, docs)
         with sessions() as session:
             row = session.get(Contact, contact.id, with_for_update=True)
-            if row.opted_out_at:
-                return
             if result.category != "chua_ro" and row.category == "chua_phan_loai":
                 row.category = result.category
-            stages.apply_facts(session, row, result)
+            if not in_flow:
+                stages.apply_facts(session, row, result)
             session.commit()
+        return result
+
+    try:
+        if in_flow:
+            def answer(result):
+                stage = turn.contact().stage
+                return compose(sessions, settings, brain, conversation_id, page, stage, history, docs,
+                               question, result), mask_pii(question)
+
+            first = not any(direction == "out" for direction, _ in history)
+            turn = flow.Turn(sessions, settings, brain, conversation_id, last.id, sender, save_draft, first)
+            if flow.run(turn, trailing, classify, answer, lambda f: can_auto(f, page, settings),
+                        fetch) == "cho_nguoi":
+                hold(sessions, settings, conversation_id, last.id, sender)
+            return
+        if any(m.payload == "NHAN_VIEN" for m in trailing):
+            flag(sessions, conversation_id, "Khách muốn gặp nhân viên.")
+            return
+        if opt_out_level(last.text) == "mo_ho":
+            flag(sessions, conversation_id, "Câu có thể là từ chối. Người đọc rồi quyết định.")
+            return
+        result = classify()
+        with sessions() as session:
+            row = session.get(Contact, contact.id)
+            if row.opted_out_at:
+                return
             category, stage = row.category, row.stage
         if category == "spam":
             return
         if category == "nguoi_mua":
             flag(sessions, conversation_id, "Người mua: chuyển CSKH.")
             return
-        human = result.needs_human or needs_human_topic(question)
-        faq = next((d for d in docs if d.id == result.faq_id and d.answer), None)
-        first_reply = not any(direction == "out" for direction, _ in history)
-        if (faq and faq.auto and faq.id in page.auto_groups and not human
-                and result.confidence >= settings.auto_confidence
-                and not needs_human_topic(faq.answer)):
-            text = (DISCLOSURE if first_reply else "") + faq.answer
-            fields = {"text": text, "kind": "faq", "sources": [faq.id], "needs_human": False,
-                      "confidence": result.confidence, "reason": "Câu mẫu đã duyệt."}
-        else:
-            reply = brain.draft(history, knowledge.select_docs(docs, question),
-                                stage_guide(settings.playbook_path, stage, settings.offer_text))
-            known = {d.id for d in docs}
-            sources = [s for s in reply.sources if s in known]
-            human = human or reply.needs_human or not reply.in_knowledge or needs_human_topic(reply.text)
-            fields = {"text": reply.text if reply.in_knowledge else NOT_IN_KNOWLEDGE, "kind": "ai",
-                      "sources": sources, "needs_human": human, "confidence": reply.confidence,
-                      "reason": reply.reason}
-            if not reply.in_knowledge:
-                with sessions() as session:
-                    session.add(MissingQuestion(conversation_id=conversation_id, question=mask_pii(question)))
-                    session.commit()
+        fields = compose(sessions, settings, brain, conversation_id, page, stage, history, docs, question,
+                         result)
     except AiUnavailable as exc:
         flag(sessions, conversation_id, str(exc))
         hold(sessions, settings, conversation_id, last.id, sender)
         return
 
-    fields["confidence"] = min(max(float(fields["confidence"]), 0), 1)
     draft_id = save_draft(sessions, conversation_id, last.id, fields)
     if draft_id is None:
         return
-    auto = fields["kind"] == "faq" or (
-        page.autonomy_level == "tu_gui_mac_dinh" and not fields["needs_human"] and bool(fields["sources"])
-        and fields["confidence"] >= settings.auto_confidence)
+    # Khách đã xin gặp người hay đang bực: từ đó không tự gửi nữa.
+    auto = not (page.auto_flow and flow_off) and can_auto(fields, page, settings)
     if auto and outbox.deliver(sessions, settings, draft_id, sender=sender) == "":
         return
     flag(sessions, conversation_id, "Cần người trả lời." if fields["needs_human"] else "Chờ duyệt.")

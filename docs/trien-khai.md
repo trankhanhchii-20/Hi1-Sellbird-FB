@@ -45,6 +45,8 @@ Trong App Dashboard > Messenger: URL `https://<tên miền>/webhook`, Verify Tok
 Đăng ký: `messages`, `messaging_postbacks`, `messaging_referrals`, `message_echoes`, `feed`,
 `messaging_policy_enforcement`, rồi chọn Page. Thêm `leadgen` khi làm Lead Ads.
 
+Muốn chạy phễu tự động: xem [pheu-tu-dong.md](pheu-tu-dong.md).
+
 ## 4. Kho kiến thức
 
 ```bash

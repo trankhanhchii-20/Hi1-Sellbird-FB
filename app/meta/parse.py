@@ -18,6 +18,8 @@ class Incoming:
     mid: str | None
     text: str
     ref: str | None
+    payload: str = ""
+    image_url: str = ""
 
 
 def split_events(body: dict) -> list[tuple[str, str, dict]]:
@@ -64,6 +66,7 @@ def parse_event(page_id: str, event: dict, dedupe_key: str) -> Incoming | None:
     sender = str((event.get("sender") or {}).get("id") or "")
     recipient = str((event.get("recipient") or {}).get("id") or "")
     ref, text, mid = None, "", None
+    payload, image_url = "", ""
 
     if message:
         kind = "echo" if message.get("is_echo") else "message"
@@ -73,7 +76,13 @@ def parse_event(page_id: str, event: dict, dedupe_key: str) -> Incoming | None:
             types = ", ".join(str(a.get("type", "tệp")) for a in message["attachments"])
             text = f"[Đính kèm: {types}]"
         referral = message.get("referral") or referral
+        payload = str((message.get("quick_reply") or {}).get("payload") or "")[:200]
+        for attachment in message.get("attachments") or []:
+            data = attachment.get("payload") or {}
+            if attachment.get("type") == "image" and data.get("url") and not data.get("sticker_id"):
+                image_url = str(data["url"])[:2000]
     elif postback:
+        payload = str(postback.get("payload") or "")[:200]
         kind, mid = "postback", postback.get("mid")
         text = postback.get("title") or ""
         referral = postback.get("referral") or referral
@@ -87,4 +96,5 @@ def parse_event(page_id: str, event: dict, dedupe_key: str) -> Incoming | None:
         return None
     if referral:
         ref = clean_ref(referral.get("ref"))
-    return Incoming(page_id, psid, _time(event.get("timestamp")), kind, mid or dedupe_key, text, ref)
+    return Incoming(page_id, psid, _time(event.get("timestamp")), kind, mid or dedupe_key, text, ref,
+                    payload, image_url)

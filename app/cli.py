@@ -7,12 +7,13 @@ from pathlib import Path
 import httpx
 from sqlalchemy import select, update
 
-from app import faq_import, hub
+from app import faq_import, flow, hub
 from app.config import get_settings
 from app.db import make_sessionmaker
+from app.meta.send import SendError, setup_messenger
 from app.models import ROLES, AuditLog, Page, User, WebhookEvent
 from app.notify import ZALO_API
-from app.security import encrypt, hash_password
+from app.security import decrypt, encrypt, hash_password
 
 
 def print_zalo_chats(token: str) -> None:
@@ -45,6 +46,8 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("send-hub", help="Gửi lại số phễu về Marketing Hub")
     faq = sub.add_parser("import-faq", help="Đổi bảng CSV câu hỏi đã duyệt thành tệp kho kiến thức")
     faq.add_argument("csv_path")
+    menu = sub.add_parser("setup-messenger", help="Đặt nút Bắt đầu và menu Gặp nhân viên cho Page")
+    menu.add_argument("fb_page_id")
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -56,6 +59,18 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Đã tạo {len(written)} tệp.")
         for line in skipped:
             print("Bỏ qua", line)
+        return
+    if args.command == "setup-messenger":
+        with make_sessionmaker(settings.database_url)() as session:
+            page = session.scalar(select(Page).where(Page.fb_page_id == args.fb_page_id))
+            if not page or not page.token_enc:
+                raise SystemExit("Page chưa khai báo hoặc chưa có token.")
+            token = decrypt(settings.encryption_key, page.token_enc)
+        try:
+            setup_messenger(settings.graph_version, token, flow.load(settings.flow_path)["nut_nhan_vien"])
+        except SendError as exc:
+            raise SystemExit(str(exc)) from None
+        print("Xong.")
         return
     if args.command == "send-hub":
         print(hub.send(make_sessionmaker(settings.database_url), settings) or "Đã gửi.")

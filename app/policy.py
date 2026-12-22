@@ -7,8 +7,11 @@ from app.models import Contact, Conversation, Page, utcnow
 VIETNAM = timezone(timedelta(hours=7))
 
 
+FLOW_KINDS = ("kich_ban", "mau_bai")
+
+
 def refusal(contact: Contact, conversation: Conversation, page: Page, *, auto: bool,
-            now: datetime | None = None) -> str:
+            now: datetime | None = None, flow: bool = False) -> str:
     """Lý do không được gửi, hoặc "" khi được."""
     now = now or utcnow()
     if contact.opted_out_at or contact.stage == "tu_choi_lien_he":
@@ -17,7 +20,8 @@ def refusal(contact: Contact, conversation: Conversation, page: Page, *, auto: b
         return "Đã hết cửa sổ 24 giờ."
     if auto and contact.stage == "da_chuyen_merchant":
         return "Đã chuyển Merchant, không tự gửi."
-    if auto and (page.auto_send_paused or page.autonomy_level == "duyet_tat_ca"):
+    allowed = page.autonomy_level != "duyet_tat_ca" or (flow and page.auto_flow)
+    if auto and (page.auto_send_paused or not allowed):
         return "Page không cho tự gửi."
     return ""
 

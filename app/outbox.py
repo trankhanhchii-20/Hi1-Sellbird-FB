@@ -5,7 +5,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.meta.send import SendError, send_text
 from app.models import AuditLog, Contact, Conversation, Draft, Message, Page, utcnow
-from app.policy import refusal
+from app.policy import FLOW_KINDS, refusal
 from app.security import decrypt
 
 MAX_CHARS = 2000
@@ -26,7 +26,7 @@ def deliver(sessions: sessionmaker, settings, draft_id: int, *, user_id: int | N
         body = (draft.text if text is None else text).strip()
         if not body or len(body) > MAX_CHARS:
             return f"Tin phải có từ 1 đến {MAX_CHARS} ký tự."
-        reason = refusal(contact, conversation, page, auto=auto)
+        reason = refusal(contact, conversation, page, auto=auto, flow=draft.kind in FLOW_KINDS)
         if reason:
             return reason
         if not page.token_enc:
@@ -37,12 +37,14 @@ def deliver(sessions: sessionmaker, settings, draft_id: int, *, user_id: int | N
         if claimed.rowcount != 1:
             return "Bản soạn này không còn chờ duyệt (đã gửi, đã bỏ hoặc có tin mới)."
         token = decrypt(settings.encryption_key, page.token_enc)
+        buttons = list(draft.quick_replies or [])
         psid, conversation_id = contact.psid, conversation.id
         session.commit()
 
     error, mid = "", ""
     try:
-        mid = sender(settings.graph_version, token, psid, body)
+        extra = {"quick_replies": buttons} if buttons else {}
+        mid = sender(settings.graph_version, token, psid, body, **extra)
     except SendError as exc:
         error = str(exc)
 

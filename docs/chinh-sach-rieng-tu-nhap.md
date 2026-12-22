@@ -18,13 +18,14 @@ danh tính). Chúng tôi chỉ gọi điện khi bạn đồng ý. Chúng tôi k
 ## Trợ lý tự động
 
 Phần mềm dùng AI để phân loại và soạn câu trả lời; nhân viên duyệt trước khi gửi, trừ một số câu trả lời mẫu đã
-được duyệt sẵn (nếu bật). Bạn có thể yêu cầu nói chuyện với nhân viên.
+được duyệt sẵn, các câu hỏi thu thập thông tin và bài đăng mẫu tự động (nếu bật). Bạn có thể yêu cầu nói chuyện với nhân viên.
 
 ## Bên nhận dữ liệu
 
 - Meta (Facebook, Messenger).
 - Anthropic (dịch vụ AI Claude), máy chủ ngoài Việt Nam. Số điện thoại và email được che trước khi gửi; nội dung
-  khác của tin nhắn, kể cả tên nếu bạn viết trong tin, được gửi đi.
+  khác của tin nhắn, kể cả tên nếu bạn viết trong tin, được gửi đi. Ảnh sản phẩm bạn gửi cũng được gửi đi
+  (nguyên ảnh, không che) để làm bài đăng mẫu.
 - Tin báo nội bộ qua Zalo hoặc email chỉ chứa đường dẫn, không chứa dữ liệu của bạn.
 - Máy chủ của chúng tôi đặt tại [nhà cung cấp, Việt Nam].
 

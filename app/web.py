@@ -36,7 +36,8 @@ LEVEL_LABELS = {
     "tu_gui_cau_mau": "Tự gửi câu mẫu",
     "tu_gui_mac_dinh": "Tự gửi mặc định",
 }
-KIND_LABELS = {"ai": "Agent soạn", "faq": "Câu mẫu", "hen": "Câu hẹn", "nhac": "Tin nhắc"}
+KIND_LABELS = {"ai": "Agent soạn", "faq": "Câu mẫu", "hen": "Câu hẹn", "nhac": "Tin nhắc",
+               "kich_ban": "Câu phễu", "mau_bai": "Bài mẫu"}
 
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -312,7 +313,8 @@ def settings_page(request: Request, user: User = Depends(inbox_user)):
 
 @router.post("/thiet-lap/{page_id}")
 def change_page(request: Request, page_id: int, action: str = Form(""), level: str = Form(""),
-                groups: list[str] = Form([]), csrf: str = Form(""), user: User = Depends(inbox_user)):
+                groups: list[str] = Form([]), auto_flow: str = Form(""), csrf: str = Form(""),
+                user: User = Depends(inbox_user)):
     """Ai trong đội cũng dừng tự gửi được; bật lại và đổi mức thì chỉ admin."""
     check_csrf(request, csrf)
     if action != "dung" and user.role != "admin":
@@ -327,9 +329,10 @@ def change_page(request: Request, page_id: int, action: str = Form(""), level: s
             page.auto_send_paused = False
         elif action == "luu" and level in AUTONOMY_LEVELS:
             page.autonomy_level, page.auto_groups = level, groups
+            page.auto_flow = auto_flow == "co"
         else:
             raise HTTPException(400)
         session.add(AuditLog(user_id=user.id, action=f"page_{action}",
-                             target=f"page:{page_id} {level} {','.join(groups)}".strip()))
+                             target=f"page:{page_id} {level} {auto_flow} {','.join(groups)}".strip()))
         session.commit()
     return RedirectResponse("/thiet-lap", status_code=303)

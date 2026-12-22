@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     graph_version: str = "v27.0"
     knowledge_dir: str = "knowledge"
     playbook_path: str = "playbooks/pheu-nha-ban.yaml"
+    flow_path: str = "playbooks/luong-tu-dong.yaml"
     hub_url: str = ""
     sellbird_funnel_secret: str = ""
     hub_send_hour: int = 1  # giờ Việt Nam

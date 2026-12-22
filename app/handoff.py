@@ -28,7 +28,9 @@ SEGMENTS = {
     "diem_ban_ocop": "Điểm bán OCOP",
     "ho_kinh_doanh": "Hộ kinh doanh",
 }
-FACTS = {"san_pham": "Sản phẩm", "tinh": "Tỉnh", "nguoi_quyet_dinh": "Người quyết định"}
+FACTS = {"san_pham": "Sản phẩm", "gia": "Giá", "tinh": "Tỉnh", "dkkd": "Đăng ký kinh doanh",
+         "anh": "Bài mẫu",
+         "nguoi_quyet_dinh": "Người quyết định"}
 
 
 def draft_summary(session: Session, contact: Contact) -> str:
@@ -46,7 +48,7 @@ def draft_summary(session: Session, contact: Contact) -> str:
     return "\n".join(lines)
 
 
-def create(session: Session, contact: Contact, user: User, *, summary: str, items: list[str],
+def create(session: Session, contact: Contact, user: User | None, *, summary: str, items: list[str],
            segment: str, assignee_id: int | None) -> Handoff:
     """Lập phiếu, chuyển giai đoạn, dừng tin tự động và xếp việc báo nhân viên Merchant."""
     if contact.erased_at:
@@ -65,12 +67,12 @@ def create(session: Session, contact: Contact, user: User, *, summary: str, item
                       checklist={k: k in items for k in CHECKLIST},
                       assignee_id=assignee.id if assignee else None)
     session.add(handoff)
-    _record(session, contact, "da_chuyen_merchant", user.email)
+    _record(session, contact, "da_chuyen_merchant", user.email if user else "agent")
     conversation = session.scalar(select(Conversation).where(Conversation.contact_id == contact.id))
     conversation.handled_by, conversation.needs_human, conversation.note = "merchant", False, ""
     session.flush()
     session.add(Job(kind="bao_merchant", payload={"handoff_id": handoff.id}))
-    session.add(AuditLog(user_id=user.id, action="ban_giao", target=f"handoff:{handoff.id}"))
+    session.add(AuditLog(user_id=user.id if user else None, action="ban_giao", target=f"handoff:{handoff.id}"))
     return handoff
 
 

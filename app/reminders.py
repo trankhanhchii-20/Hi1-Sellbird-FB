@@ -5,7 +5,9 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models import Contact, Conversation, Draft, Message, utcnow
+from app import flow, outbox
+from app.meta.send import send_text
+from app.models import Contact, Conversation, Draft, Message, Page, utcnow
 
 WINDOW_HOURS = 24
 REMIND_STAGES = ("moi", "dang_tu_van", "du_dieu_kien")
@@ -21,16 +23,17 @@ def _silent(session: Session, conversation_id: int) -> bool:
     return last == "out" and not waiting
 
 
-def _candidates(session: Session, stages: tuple, *where):
+def _candidates(session: Session, stages: tuple, *where, categories: tuple = ("nha_ban",)):
     return session.execute(
         select(Contact, Conversation).join(Conversation, Conversation.contact_id == Contact.id)
-        .where(Contact.category == "nha_ban", Contact.stage.in_(stages), Contact.opted_out_at.is_(None),
+        .where(Contact.category.in_(categories), Contact.stage.in_(stages), Contact.opted_out_at.is_(None),
                Contact.erased_at.is_(None), Conversation.handled_by != "merchant", *where)
         .with_for_update(skip_locked=True)).all()
 
 
-def run(sessions: sessionmaker, settings, now=None) -> None:
+def run(sessions: sessionmaker, settings, now=None, sender=send_text) -> None:
     now = now or utcnow()
+    automatic = []
     with sessions() as session:
         # Tin nhắc chưa kịp duyệt mà đã hết cửa sổ thì bỏ.
         for draft, conversation in session.execute(
@@ -43,8 +46,24 @@ def run(sessions: sessionmaker, settings, now=None) -> None:
         due = now + timedelta(hours=WINDOW_HOURS - settings.reminder_after_hours)
         for contact, conversation in _candidates(
                 session, REMIND_STAGES, Contact.reminded_at.is_(None),
-                Conversation.window_expires_at > now, Conversation.window_expires_at <= due):
-            if not _silent(session, conversation.id):
+                Conversation.window_expires_at > now, Conversation.window_expires_at <= due,
+                categories=("nha_ban", "chua_phan_loai")):
+            page = session.get(Page, contact.page_id)
+            facts = contact.facts or {}
+            in_flow = page.auto_flow and not facts.get("flow_off") and facts.get("asked")
+            if not _silent(session, conversation.id) or (contact.category != "nha_ban" and not in_flow):
+                continue
+            slot = flow.missing(contact) if in_flow else None
+            if slot:  # trong phễu: tự nhắc đúng điều còn thiếu
+                script = flow.load(settings.flow_path)
+                question, buttons = flow.question(script, slot)
+                draft = Draft(conversation_id=conversation.id, kind="kich_ban", quick_replies=buttons,
+                              text=f"{script['nhac']}\n\n{question}", reason="Tự nhắc một lần.",
+                              needs_human=False)
+                session.add(draft)
+                session.flush()
+                contact.reminded_at = now
+                automatic.append(draft.id)
                 continue
             session.add(Draft(conversation_id=conversation.id, kind="nhac", text=settings.reminder_text,
                               reason="Nhà bán im lặng. Chỉ nhắc một lần.", needs_human=True))
@@ -62,3 +81,5 @@ def run(sessions: sessionmaker, settings, now=None) -> None:
             conversation.needs_human = True
             conversation.note = "Im lặng, đã hết cửa sổ: gọi điện (nhà bán đã đồng ý)."
         session.commit()
+    for draft_id in automatic:
+        outbox.deliver(sessions, settings, draft_id, sender=sender)

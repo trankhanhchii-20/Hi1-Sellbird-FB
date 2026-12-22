@@ -86,11 +86,19 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, ke
     conversation = session.scalar(
         select(Conversation).where(Conversation.contact_id == contact.id).with_for_update())
 
-    if item.kind != "referral" and not session.scalar(select(Message.id).where(Message.mid == item.mid)):
+    text, payload = item.text, item.payload
+    if (item.kind == "referral" and page.auto_flow and contact.stage != "da_chuyen_merchant"
+            and not (contact.facts or {}).get("flow_off")):
+        # Người đã từng nhắn bấm lại link: coi như bấm "Bắt đầu" để agent mở lời.
+        text, payload = "[Bấm link]", "GET_STARTED"
+    if ((item.kind != "referral" or payload)
+            and not session.scalar(select(Message.id).where(Message.mid == item.mid))):
         outbound = item.kind == "echo"
         session.add(Message(
             conversation_id=conversation.id, mid=item.mid, direction="out" if outbound else "in",
-            text=item.text, sent_by="page" if outbound else "nha_ban", created_at=item.at))
+            text=text, sent_by="page" if outbound else "nha_ban", created_at=item.at,
+            payload="" if outbound else ("PHONE" if find_phone(payload) else payload),
+            image_url="" if outbound else item.image_url))
         session.flush()
         # Echo của chính tin agent vừa gửi (ví dụ câu hẹn) không được hủy bản soạn đang chờ.
         ours = outbound and session.scalar(select(Draft.id).where(
@@ -101,12 +109,14 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, ke
         elif outbound:
             cancel_drafts(session, conversation.id)  # nhân viên đã tự trả lời ở nơi khác
             conversation.needs_human = False
+            if page.auto_flow:  # người đã vào cuộc thì agent thôi kéo
+                contact.facts = dict(contact.facts or {}) | {"flow_off": "nhan_vien"}
         elif not contact.opted_out_at:
-            phone = find_phone(item.text)
+            phone = find_phone(item.text) or find_phone(payload)
             if phone and key:
                 contact.phone_enc = encrypt(key, phone)
             cancel_drafts(session, conversation.id)
-            if opt_out_level(item.text) == "ro":
+            if not payload and opt_out_level(item.text) == "ro":
                 opt_out(session, contact, conversation, item.text)
             else:
                 schedule_reply(session, conversation.id, reply_delay)

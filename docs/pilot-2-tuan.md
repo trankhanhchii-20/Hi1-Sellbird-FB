@@ -28,6 +28,9 @@ Tin nhắc được soạn sau 20 giờ im lặng, chỉ còn 4 giờ để duy�
 - **Ngày 6:** họp xem số. Chỉ bật "Tự gửi câu mẫu" cho nhóm câu được dùng nguyên văn, không lỗi trong tuần 1.
 - **Ngày 7–14:** chạy, theo dõi. Ngoài giờ agent chỉ gửi câu mẫu đã bật và câu hẹn.
 
+Nếu bật [phễu tự động](pheu-tu-dong.md): bật sau khi đã thử bằng tài khoản tester, đọc lại mọi bài mẫu trong
+tuần đầu. Tiêu chí "có người duyệt" không áp dụng cho câu kịch bản và bài mẫu.
+
 ## Đạt khi
 
 | Tiêu chí | Cách kiểm |

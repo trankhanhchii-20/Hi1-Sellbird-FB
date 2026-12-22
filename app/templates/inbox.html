@@ -50,6 +50,7 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <b>{{ kinds.get(d.kind, d.kind) }} · chờ duyệt{% if d.needs_human %} · cần người kiểm kỹ{% endif %}</b>
       <textarea name="text" rows="4" maxlength="2000" required>{{ d.text }}</textarea>
+      {% if d.quick_replies %}<small>Nút kèm: {% for b in d.quick_replies %}{{ b[0] or "Số điện thoại" }}{% if not loop.last %}, {% endif %}{% endfor %}</small>{% endif %}
       <small>{{ d.reason }} · Nguồn: {{ d.sources|join(", ") or "không có" }}{% if d.confidence is not none %} · tin cậy {{ "%.0f"|format(d.confidence * 100) }}%{% endif %}</small>
       <span><button name="action" value="gui">Duyệt và gửi</button> <button name="action" value="bo" formnovalidate>Bỏ</button></span>
     </form>

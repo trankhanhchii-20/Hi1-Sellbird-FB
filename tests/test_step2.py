@@ -50,12 +50,13 @@ class FakeBrain:
 
 class Sender:
     def __init__(self, error=None):
-        self.sent, self.error = [], error
+        self.sent, self.error, self.buttons = [], error, []
 
-    def __call__(self, version, token, psid, text):
+    def __call__(self, version, token, psid, text, quick_replies=None):
         if self.error:
             raise SendError(self.error)
         self.sent.append(text)
+        self.buttons.append([b[1] for b in quick_replies or []])
         return f"m_out_{len(self.sent)}"
 
 

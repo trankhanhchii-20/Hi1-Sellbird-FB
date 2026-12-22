@@ -1,0 +1,26 @@
+# Lời agent gửi trong phễu tự động. Hi1 sửa câu chữ ở đây. Tên nút tối đa 20 ký tự.
+# Đây là danh sách thông tin cần lấy: khách đã nói điều nào thì bỏ qua câu đó.
+nut_nhan_vien: "Gặp nhân viên Hi1"
+hoi:
+  san_pham:
+    cau: "Mình đang bán sản phẩm gì ạ?"
+    nut: [["Nông sản", "SP:nong_san"], ["Đặc sản chế biến", "SP:dac_san"], ["Đồ thủ công", "SP:thu_cong"], ["Khác", "SP:khac"]]
+  anh:
+    cau: "Mình gửi em 1 ảnh sản phẩm, kèm tên và giá, em làm bài mẫu cho xem trước ạ."
+    nut: [["Chưa có ảnh", "ANH:bo_qua"]]
+  dkkd:
+    cau: "Mình đã có đăng ký kinh doanh chưa ạ?"
+    nut: [["Có rồi", "DKKD:co"], ["Chưa có", "DKKD:chua"]]
+  sdt:
+    cau: "Mình cho em số điện thoại để nhân viên Hi1 gọi hướng dẫn hồ sơ mở shop ạ. Số này chỉ dùng cho việc đó."
+    nut: [["", "user_phone_number"]]
+  gio:
+    cau: "Hi1 gọi mình lúc nào tiện ạ? Chọn giờ là mình đồng ý để Hi1 gọi."
+    nut: [["Sáng mai", "GIO:sang_mai"], ["Chiều mai", "GIO:chieu_mai"], ["Tối mai", "GIO:toi_mai"], ["Không gọi", "GIO:khong_goi"]]
+san_pham_khac: "Dạ mình nhắn tên sản phẩm giúp em ạ."
+chao: "Dạ em chào mình, em là trợ lý tự động của Hi1 ạ."
+chuyen_nhan_vien: "Dạ em chuyển nhân viên Hi1 ạ. Nhân viên trả lời mình trong giờ làm việc."
+chua_dang_ky: "Dạ em ghi nhận ạ. Nhân viên Hi1 sẽ tư vấn mình về điều kiện đăng ký trong giờ làm việc."
+hoan_tat: "Dạ em đã ghi nhận. Nhân viên Hi1 sẽ gọi mình {gio} ạ."
+nhac: "Dạ em nhắc lại để mình không lỡ ạ. Không muốn nhận tin nữa thì mình nhắn Dừng giúp em."
+dau_bai_mau: "BẢN XEM TRƯỚC, chưa đăng lên sàn. Gian hàng chỉ mở khi hồ sơ được duyệt."

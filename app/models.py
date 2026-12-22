@@ -64,6 +64,7 @@ class Page(Id, Base):
     token_enc: Mapped[str | None] = mapped_column(Text)
     autonomy_level: Mapped[str] = mapped_column(Text, default="duyet_tat_ca")
     auto_send_paused: Mapped[bool] = mapped_column(default=False)
+    auto_flow: Mapped[bool] = mapped_column(default=False, server_default="false")  # phễu tự động
     auto_groups: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")  # id câu mẫu được bật
 
 
@@ -119,6 +120,8 @@ class Message(Id, Base):
     direction: Mapped[str] = mapped_column(Text)  # in | out
     text: Mapped[str] = mapped_column(Text, default="")
     sent_by: Mapped[str] = mapped_column(Text)  # nha_ban | page | agent
+    payload: Mapped[str] = mapped_column(Text, default="", server_default="")  # nút khách bấm
+    image_url: Mapped[str] = mapped_column(Text, default="", server_default="")
     created_at: Mapped[datetime]
 
 
@@ -146,7 +149,8 @@ class Draft(Id, Base):
     confidence: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
     needs_human: Mapped[bool] = mapped_column(default=True)
     status: Mapped[str] = mapped_column(Text, default="cho_duyet")
-    kind: Mapped[str] = mapped_column(Text, default="ai", server_default="ai")  # ai | faq | hen
+    kind: Mapped[str] = mapped_column(Text, default="ai", server_default="ai")  # ai|faq|hen|nhac|kich_ban|mau_bai
+    quick_replies: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")  # [[tên, payload]]
     auto: Mapped[bool] = mapped_column(default=False, server_default="false")
     error: Mapped[str | None] = mapped_column(Text)
     in_reply_to: Mapped[int | None] = mapped_column(ForeignKey("messages.id"))
