@@ -13,6 +13,7 @@ from sqlalchemy import (
     Numeric,
     Text,
     UniqueConstraint,
+    func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -122,6 +123,14 @@ class Comment(Id, Base):
     page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"))
     comment_id: Mapped[str] = mapped_column(Text, unique=True)
     private_replied_at: Mapped[datetime | None]
+    post_id: Mapped[str] = mapped_column(Text, default="", server_default="")
+    from_id: Mapped[str] = mapped_column(Text, default="", server_default="")
+    from_name: Mapped[str] = mapped_column(Text, default="", server_default="")
+    text: Mapped[str] = mapped_column(Text, default="", server_default="")
+    status: Mapped[str] = mapped_column(Text, default="moi", server_default="moi")
+    error: Mapped[str | None] = mapped_column(Text)
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id"))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow, server_default=func.now())
 
 
 class Draft(Id, Base):

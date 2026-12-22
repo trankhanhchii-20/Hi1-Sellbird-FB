@@ -1,15 +1,16 @@
 from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import pipeline_web, web
+from app import channels_web, pipeline_web, web
 from app.config import Settings, get_settings
 from app.db import make_sessionmaker
 from app.meta import webhook
-from app.meta.send import send_text
+from app.meta.send import send_private_reply, send_text
 from app.security import LoginLimiter
 
 HEADERS = {
@@ -29,6 +30,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sessions = make_sessionmaker(settings.database_url)
     app.state.limiter = LoginLimiter()
     app.state.sender = send_text
+    app.state.private_sender = send_private_reply
+    app.state.hub_post = httpx.post
     app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, same_site="lax",
                        https_only=settings.cookie_secure, max_age=12 * 3600)
 
@@ -49,5 +52,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(webhook.router)
     app.include_router(web.router)
     app.include_router(pipeline_web.router)
+    app.include_router(channels_web.router)
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     return app

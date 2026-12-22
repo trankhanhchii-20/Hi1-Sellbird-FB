@@ -1,8 +1,8 @@
 # Quy tắc đếm số gửi Hi1 Marketing Hub
 
-Định dạng gói tin và chữ ký giữ đúng hợp đồng đã cố định. Tài liệu này chỉ chốt **cách đếm**. Phần gửi làm ở Bước 4.
+Định dạng gói tin và chữ ký giữ đúng hợp đồng đã cố định. Tài liệu này chỉ chốt **cách đếm**. Mã: `app/hub.py`.
 
-Trạng thái: đề xuất, chờ chủ dự án xác nhận.
+Trạng thái: đã dùng để làm Bước 4.
 
 ## Ánh xạ trường
 
@@ -24,7 +24,7 @@ Trạng thái: đề xuất, chờ chủ dự án xác nhận.
 6. `source`: `messenger`, `comment`, `lead_ads`; nhập tay và CSV là `other`.
 7. Người mua, đối tác, spam và người chưa phân loại không được đếm. Phân loại muộn thì ngày cũ được tính lại.
 8. Một người nhắn hai Page là hai liên hệ. Khi trùng SĐT thì gộp, giữ lần chạm sớm nhất.
-9. Mỗi đêm tính lại mọi ngày có thay đổi kể từ lần gửi thành công trước. Dòng đã gửi mà nay bằng 0 vẫn phải gửi số 0, vì Hub ghi đè.
+9. Mỗi đêm tính lại và gửi toàn bộ các ngày (Hub ghi đè). Dòng đã gửi mà nay bằng 0 vẫn phải gửi số 0, vì Hub ghi đè.
 10. Xóa dữ liệu theo yêu cầu là ẩn danh bản ghi, giữ mốc giai đoạn để số không đổi.
 
 ## Kiểm tra lại logic ví dụ

@@ -15,7 +15,7 @@
     <label><input type="checkbox" name="cho" value="1" {% if cho %}checked{% endif %}> Chờ người</label>
     <button>Lọc</button>
   </form>
-  <a href="/pipeline">Pipeline</a> <a href="/ban-giao">Bàn giao</a> <a href="/thiet-lap">Thiết lập</a>
+  <a href="/binh-luan">Bình luận</a> <a href="/so-lieu">Số liệu</a> <a href="/pipeline">Pipeline</a> <a href="/ban-giao">Bàn giao</a> <a href="/thiet-lap">Thiết lập</a>
   <form method="post" action="/dang-xuat">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <span>{{ user.email }}</span> <button>Đăng xuất</button>
@@ -36,6 +36,7 @@
   <section>
     {% if selected %}
     <h2>{{ selected.name }} <small>{{ selected.page }} · mã CTA: {{ selected.cta }} · <span class="{{ selected.level }}">{{ selected.window }}</span></small></h2>
+    {% if phone %}<p>SĐT: <b>{{ phone }}</b></p>{% endif %}
     {% for m in messages %}
     <div class="msg {{ m.direction }}"><p>{{ m.text }}</p><time>{{ m.created_at|gio }}</time></div>
     {% endfor %}
@@ -63,6 +64,7 @@
       </select>
       <button name="action" value="phan_loai">Đổi phân loại</button>
       {% if selected.needs_human %}<button name="action" value="xong">Đã xử lý</button>{% endif %}
+      {% if not selected.opted_out %}<button name="action" value="tu_choi">Ghi nhận từ chối liên hệ</button>{% endif %}
     </form>
     {% else %}
     <p class="empty">Chọn một hội thoại để xem.</p>

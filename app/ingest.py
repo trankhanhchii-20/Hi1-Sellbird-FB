@@ -1,7 +1,7 @@
 """Xếp sự kiện webhook vào hàng đợi rồi ghi thành liên hệ, hội thoại, tin nhắn."""
 
 import logging
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.meta.parse import Incoming, parse_event, split_events
 from app.models import (
+    Comment,
     Contact,
     Conversation,
     Draft,
@@ -117,6 +118,26 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, ke
             conversation.window_basis = "tin_nguoi_dung"
 
 
+def apply_change(session: Session, payload: dict, page: Page) -> None:
+    """Bình luận thì lưu lại chờ người; Lead Ads thì xếp việc đi lấy nội dung form."""
+    value = payload["value"]
+    if payload["field"] == "leadgen":
+        session.add(Job(kind="lay_lead", payload={"page_id": page.id, "leadgen_id": str(value["leadgen_id"])}))
+        return
+    comment_id = str(value["comment_id"])
+    if session.scalar(select(Comment.id).where(Comment.comment_id == comment_id)):
+        return
+    author = value.get("from") or {}
+    try:
+        at = min(datetime.fromtimestamp(int(value.get("created_time")), UTC), utcnow())
+    except (TypeError, ValueError, OverflowError, OSError):
+        at = utcnow()
+    session.add(Comment(
+        page_id=page.id, comment_id=comment_id, post_id=str(value.get("post_id") or ""),
+        from_id=str(author.get("id") or ""), from_name=str(author.get("name") or "")[:200],
+        text=str(value.get("message") or "")[:4000], created_at=at))
+
+
 def process_one(sessions: sessionmaker, reply_delay: int = 8, key: str = "") -> bool:
     """Xử lý một sự kiện đang chờ. False khi hàng đợi trống."""
     with sessions() as session:
@@ -128,10 +149,14 @@ def process_one(sessions: sessionmaker, reply_delay: int = 8, key: str = "") -> 
         row_id = row.id
         try:
             page = session.scalar(select(Page).where(Page.fb_page_id == row.fb_page_id))
-            item = parse_event(row.fb_page_id, row.payload or {}, row.dedupe_key) if page else None
-            if item:
+            payload = row.payload or {}
+            change = bool(page) and "field" in payload
+            item = None if change or not page else parse_event(row.fb_page_id, payload, row.dedupe_key)
+            if change:
+                apply_change(session, payload, page)
+            elif item:
                 apply(session, item, page, reply_delay, key)
-            row.status = "done" if item else "ignored"
+            row.status = "done" if change or item else "ignored"
             row.error = None if page else "page chưa khai báo"
             row.processed_at = utcnow()
             if page:

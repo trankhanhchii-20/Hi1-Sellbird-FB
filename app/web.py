@@ -13,7 +13,7 @@ from sqlalchemy import select, update
 
 from app import knowledge, outbox
 from app.ai import month_spend
-from app.ingest import schedule_reply
+from app.ingest import opt_out, schedule_reply
 from app.models import (
     AUTONOMY_LEVELS,
     CATEGORY_LABELS,
@@ -28,7 +28,7 @@ from app.models import (
     User,
     utcnow,
 )
-from app.security import check_password, hash_password
+from app.security import check_password, decrypt, hash_password
 
 LEVEL_LABELS = {
     "duyet_tat_ca": "Duyệt tất cả",
@@ -154,7 +154,7 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
             last = session.scalar(select(Message.text).where(Message.conversation_id == conv.id)
                                   .order_by(Message.created_at.desc(), Message.id.desc()).limit(1))
             rows.append(_row(conv, contact, fb_page, last or ""))
-        selected, messages, drafts = None, [], []
+        selected, messages, drafts, phone = None, [], [], ""
         if selected_id:
             found = session.execute(
                 select(Conversation, Contact, Page)
@@ -163,6 +163,9 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
                 .where(Conversation.id == selected_id)).first()
             if found:
                 selected = _row(*found, "")
+                key = request.app.state.settings.encryption_key
+                if found[1].first_source == "lead_ads" and found[1].phone_enc and key:
+                    phone = decrypt(key, found[1].phone_enc)  # chỉ gọi điện được
                 messages = list(session.scalars(
                     select(Message).where(Message.conversation_id == selected_id)
                     .order_by(Message.created_at.desc(), Message.id.desc()).limit(200)))[::-1]
@@ -170,10 +173,14 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
                     Draft.conversation_id == selected_id, Draft.status.in_(("cho_duyet", "loi_gui")))
                     .order_by(Draft.id.desc()).limit(3)))
         pages = list(session.scalars(select(Page).order_by(Page.name)))
+    if phone:
+        with request.app.state.sessions() as session:
+            session.add(AuditLog(user_id=user.id, action="xem_sdt", target=f"hoi_thoai:{selected_id}"))
+            session.commit()
     return templates.TemplateResponse(request, "inbox.html", {
         "user": user, "rows": rows, "pages": pages, "stages": STAGES, "page_id": page_id,
         "stage": stage if stage in STAGES else "", "selected": selected, "messages": messages,
-        "csrf": csrf_token(request), "drafts": drafts, "cho": bool(cho), "error": loi[:200],
+        "csrf": csrf_token(request), "drafts": drafts, "phone": phone, "cho": bool(cho), "error": loi[:200],
         "categories": CATEGORY_LABELS, "kinds": KIND_LABELS,
     })
 
@@ -183,6 +190,7 @@ def _row(conv: Conversation, contact: Contact, page: Page, last: str) -> dict:
     return {
         "id": conv.id,
         "contact_id": contact.id,
+        "opted_out": bool(contact.opted_out_at),
         "proposed": STAGES.get(contact.proposed_stage),
         "name": contact.name or f"Khách …{contact.psid[-4:]}",
         "page": page.name,
@@ -240,6 +248,10 @@ def change_conversation(request: Request, conversation_id: int, action: str = Fo
             session.get(Contact, conversation.contact_id).category = category
             if category in ("nha_ban", "doi_tac_khac"):
                 schedule_reply(session, conversation_id, 0)
+        elif action == "tu_choi":
+            contact = session.get(Contact, conversation.contact_id, with_for_update=True)
+            if not contact.opted_out_at:
+                opt_out(session, contact, conversation, "Nhân viên ghi nhận")
         elif action == "xong":
             conversation.needs_human, conversation.note = False, ""
         else:

@@ -2,10 +2,12 @@
 
 import argparse
 import getpass
+from pathlib import Path
 
 import httpx
 from sqlalchemy import select, update
 
+from app import faq_import, hub
 from app.config import get_settings
 from app.db import make_sessionmaker
 from app.models import ROLES, AuditLog, Page, User, WebhookEvent
@@ -40,11 +42,23 @@ def main(argv: list[str] | None = None) -> None:
     page.add_argument("fb_page_id")
     page.add_argument("name")
     sub.add_parser("zalo-chats", help="Liệt kê chat_id đã nhắn cho bot Zalo (bot chưa đặt webhook)")
+    sub.add_parser("send-hub", help="Gửi lại số phễu về Marketing Hub")
+    faq = sub.add_parser("import-faq", help="Đổi bảng CSV câu hỏi đã duyệt thành tệp kho kiến thức")
+    faq.add_argument("csv_path")
     args = parser.parse_args(argv)
 
     settings = get_settings()
     if args.command == "zalo-chats":
         print_zalo_chats(settings.zalo_bot_token)
+        return
+    if args.command == "import-faq":
+        written, skipped = faq_import.run(Path(args.csv_path), Path(settings.knowledge_dir))
+        print(f"Đã tạo {len(written)} tệp.")
+        for line in skipped:
+            print("Bỏ qua", line)
+        return
+    if args.command == "send-hub":
+        print(hub.send(make_sessionmaker(settings.database_url), settings) or "Đã gửi.")
         return
     with make_sessionmaker(settings.database_url)() as session:
         if args.command == "create-user":

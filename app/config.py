@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     graph_version: str = "v27.0"
     knowledge_dir: str = "knowledge"
     playbook_path: str = "playbooks/pheu-nha-ban.yaml"
+    hub_url: str = ""
+    sellbird_funnel_secret: str = ""
+    hub_send_hour: int = 1  # giờ Việt Nam
+    comment_reply_text: str = (
+        "Dạ em là trợ lý của Hi1. Em thấy mình vừa bình luận trên trang. "
+        "Mình đang bán sản phẩm gì để em hỗ trợ ạ?")
     public_url: str = ""  # ví dụ https://sellbird.example.vn, dùng cho link trong tin báo
     zalo_bot_token: str = ""
     zalo_chat_ids: str = ""  # cách nhau bằng dấu phẩy

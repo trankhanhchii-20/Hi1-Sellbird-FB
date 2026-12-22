@@ -50,7 +50,7 @@ def manual_move(session: Session, contact: Contact, to: str, actor: str, reason:
     if contact.opted_out_at:
         raise StageError("Người này đã từ chối liên hệ, không chuyển giai đoạn được.")
     if to in ("da_chuyen_merchant", "tu_choi_lien_he"):
-        raise StageError("Dùng nút Chuyển Merchant hoặc Từ chối liên hệ.")
+        raise StageError("Dùng Chuyển Merchant, hoặc nút từ chối liên hệ trong Hộp thư.")
     if to in LOST_STAGES and reason not in LOST_REASONS:
         raise StageError("Hãy chọn lý do.")
     if to != contact.stage:

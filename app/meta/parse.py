@@ -27,6 +27,14 @@ def split_events(body: dict) -> list[tuple[str, str, dict]]:
     out = []
     for entry in body.get("entry") or []:
         page_id = str(entry.get("id") or "")
+        for change in entry.get("changes") or []:
+            field, value = change.get("field"), change.get("value") or {}
+            author = str((value.get("from") or {}).get("id") or "")
+            if (field == "feed" and value.get("item") == "comment" and value.get("verb") == "add"
+                    and value.get("comment_id") and author != page_id):
+                out.append((f"comment:{value['comment_id']}", page_id, {"field": "feed", "value": value}))
+            elif field == "leadgen" and value.get("leadgen_id"):
+                out.append((f"lead:{value['leadgen_id']}", page_id, {"field": "leadgen", "value": value}))
         for event in [*(entry.get("messaging") or []), *(entry.get("standby") or [])]:
             mid = (event.get("message") or {}).get("mid") or (event.get("postback") or {}).get("mid")
             raw = json.dumps(event, sort_keys=True, ensure_ascii=False).encode()

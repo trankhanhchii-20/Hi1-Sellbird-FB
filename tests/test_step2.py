@@ -80,7 +80,7 @@ def say(app, client, text, mid=None, ago=0, **message):
     post_webhook(client, {"object": "page", "entry": [{"id": "111000", "messaging": [{
         "sender": {"id": "9000001234"}, "recipient": {"id": "111000"}, "timestamp": at,
         "message": {"mid": mid, "text": text} | message}]}]})
-    while process_one(app.state.sessions, 0):
+    while process_one(app.state.sessions, 0, app.state.settings.encryption_key):
         pass
 
 

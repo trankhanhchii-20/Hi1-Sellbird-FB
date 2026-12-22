@@ -8,7 +8,7 @@ import yaml
 from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
-from app import knowledge, notify, outbox, stages
+from app import knowledge, leads, notify, outbox, stages
 from app.ai import AiUnavailable, Brain
 from app.meta.send import send_text
 from app.models import Contact, Conversation, Draft, Job, Message, MissingQuestion, Page, utcnow
@@ -50,6 +50,9 @@ def run_one(sessions: sessionmaker, settings, brain: Brain, sender=send_text) ->
     job_id, kind, payload = claimed
     if kind == "bao_merchant":
         notify.run_job(sessions, settings, job_id, payload["handoff_id"])
+        return True
+    if kind == "lay_lead":
+        leads.run_job(sessions, settings, job_id, payload)
         return True
     conversation_id = payload["conversation_id"]
     status = "done"
