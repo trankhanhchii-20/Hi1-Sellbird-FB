@@ -22,7 +22,7 @@ def board(request: Request, loi: str = "", user: User = Depends(inbox_user)):
             select(Contact, Conversation, Page)
             .join(Conversation, Conversation.contact_id == Contact.id)
             .join(Page, Page.id == Contact.page_id)
-            .where(Contact.category.in_(("nha_ban", "chua_phan_loai")))
+            .where(Contact.category.in_(("nha_ban", "chua_phan_loai")), Contact.erased_at.is_(None))
             .order_by(Conversation.last_message_at.desc().nulls_last()).limit(500))
         for contact, conversation, page in rows:
             columns.setdefault(contact.stage, []).append({

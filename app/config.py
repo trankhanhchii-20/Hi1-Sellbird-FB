@@ -14,7 +14,11 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     review_hour_start: int = 9
     review_hour_end: int = 17
-    retention_days: int = 365
+    retention_days: int = 365  # không tương tác quá số ngày này thì xóa dữ liệu cá nhân; 0 là tắt
+    reminder_after_hours: int = 20
+    reminder_text: str = (
+        "Dạ em nhắc lại để mình không lỡ thông tin ạ. Mình còn cần em hỗ trợ gì về việc mở gian hàng không ạ? "
+        "Nếu không muốn nhận tin nữa, mình nhắn Dừng giúp em.")
     anthropic_api_key: str = ""
     ai_monthly_budget_usd: float = 50
     model_classify: str = "claude-haiku-5-5"

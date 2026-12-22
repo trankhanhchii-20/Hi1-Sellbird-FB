@@ -2,7 +2,7 @@
 
 Agent phát triển nhà bán cho sàn Hi1 qua Facebook Messenger. Thay thế Hi1-Sellbird bản email + Zalo.
 
-## Đã có (Bước 1 đến 4)
+## Đã có (Bước 1 đến 5)
 
 - Webhook Messenger có kiểm chữ ký, hàng đợi trong Postgres, Hộp thư, đăng nhập theo vai trò.
 - Nhận "Dừng": dừng ngay, không gửi thêm. Câu mơ hồ ("không cần", "thôi") giữ cho người.
@@ -28,8 +28,13 @@ Webhook của Page cần đăng ký: `messages`, `messaging_postbacks`, `messagi
 `feed`, `leadgen`. Quyền thêm cho bình luận và Lead Ads: `pages_read_engagement`, `pages_manage_metadata`,
 `leads_retrieval`, `pages_manage_ads`, `ads_management`, `pages_show_list`.
 
-Chưa có: nhắc khi im lặng,
-tự gửi câu hỏi theo kịch bản, lệnh xóa dữ liệu và thời hạn lưu, tên người nhắn.
+- Nhắc một lần khi nhà bán im lặng (chờ duyệt); hết cửa sổ và đã đồng ý thì tạo việc gọi điện.
+- Admin xóa dữ liệu theo yêu cầu; tự xóa sau `RETENTION_DAYS` ngày không tương tác.
+
+Chưa có: tự gửi câu hỏi theo kịch bản, tên người nhắn Messenger.
+
+Tài liệu: [triển khai](docs/trien-khai.md), [App Review](docs/app-review.md), [pilot](docs/pilot-2-tuan.md),
+[chính sách quyền riêng tư (nháp)](docs/chinh-sach-rieng-tu-nhap.md).
 
 ## Chuẩn bị trước khi agent trả lời
 

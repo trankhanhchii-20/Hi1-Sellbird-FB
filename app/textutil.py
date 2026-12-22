@@ -56,6 +56,8 @@ _SENSITIVE_PLAIN = re.compile(
 
 def needs_human_topic(text: str) -> bool:
     """Chủ đề luôn cần người. Thà giữ nhầm còn hơn tự gửi nhầm."""
+    if re.search(r"\b(xoa|go)\b.{0,30}\b(du lieu|thong tin|so dien thoai|sdt|so cua)\b", fold(text)):
+        return True
     lowered = unicodedata.normalize("NFC", str(text or "")).lower()
     lowered = re.sub(r"mi[ễe]n ph[íi]", " ", lowered)
     return bool(_SENSITIVE_MARKED.search(lowered) or _SENSITIVE_PLAIN.search(lowered))

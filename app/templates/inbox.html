@@ -64,8 +64,20 @@
       </select>
       <button name="action" value="phan_loai">Đổi phân loại</button>
       {% if selected.needs_human %}<button name="action" value="xong">Đã xử lý</button>{% endif %}
+      {% if selected.can_consent %}<button name="action" value="dong_y_goi">Nhà bán đồng ý cho gọi</button>{% endif %}
       {% if not selected.opted_out %}<button name="action" value="tu_choi">Ghi nhận từ chối liên hệ</button>{% endif %}
     </form>
+    {% if user.role == "admin" %}
+    <details>
+      <summary>Xóa dữ liệu cá nhân (theo yêu cầu)</summary>
+      <form method="post" action="/lien-he/{{ selected.contact_id }}/xoa">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <p>Xóa tin nhắn, tên, SĐT, tóm tắt bàn giao của người này (kể cả ở Page khác nếu cùng SĐT). Không hoàn tác được. Số đã đếm vẫn giữ.</p>
+        <label><input type="checkbox" name="xac_nhan" value="co" required> Tôi đã xác minh yêu cầu và muốn xóa</label>
+        <button>Xóa vĩnh viễn</button>
+      </form>
+    </details>
+    {% endif %}
     {% else %}
     <p class="empty">Chọn một hội thoại để xem.</p>
     {% endif %}

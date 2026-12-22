@@ -49,6 +49,8 @@ def draft_summary(session: Session, contact: Contact) -> str:
 def create(session: Session, contact: Contact, user: User, *, summary: str, items: list[str],
            segment: str, assignee_id: int | None) -> Handoff:
     """Lập phiếu, chuyển giai đoạn, dừng tin tự động và xếp việc báo nhân viên Merchant."""
+    if contact.erased_at:
+        raise StageError("Dữ liệu người này đã xóa.")
     if contact.opted_out_at:
         raise StageError("Người này đã từ chối liên hệ.")
     if contact.stage == "da_chuyen_merchant":
@@ -73,4 +75,6 @@ def create(session: Session, contact: Contact, user: User, *, summary: str, item
 
 
 def display_name(contact: Contact, page: Page) -> str:
+    if contact.erased_at:
+        return "(đã xóa dữ liệu)"
     return (contact.facts or {}).get("san_pham") or contact.name or f"Khách …{contact.psid[-4:]}"

@@ -188,8 +188,11 @@ def test_faq_import_takes_only_approved_complete_rows(tmp_path):
     assert "mở shop" in doc.keywords
 
 
-def test_shipped_template_is_not_importable_yet(tmp_path):
+def test_shipped_template_has_valid_columns(tmp_path):
     from pathlib import Path
 
-    written, skipped = faq_import.run(Path("knowledge/mau-thu-thap-cau-hoi.csv"), tmp_path)
-    assert written == [] and len(skipped) == 20
+    table = Path("knowledge/mau-thu-thap-cau-hoi.csv")
+    written, skipped = faq_import.run(table, tmp_path)
+    with table.open(encoding="utf-8-sig", newline="") as handle:
+        assert len(written) + len(skipped) == len(list(csv.DictReader(handle)))
+    assert not [s for s in skipped if "chủ đề" in s or "trùng mã" in s]

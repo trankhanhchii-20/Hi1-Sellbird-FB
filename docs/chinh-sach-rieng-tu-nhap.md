@@ -1,0 +1,49 @@
+# Chính sách quyền riêng tư: trợ lý tư vấn mở shop Hi1
+
+**BẢN NHÁP, chưa được luật sư duyệt.** Thay mọi chỗ trong ngoặc vuông trước khi đăng.
+
+**Bên kiểm soát dữ liệu:** [tên pháp nhân, địa chỉ, người liên hệ, email].
+
+## Chúng tôi thu thập gì
+
+Khi bạn nhắn tin hoặc bình luận trên Facebook Page của Hi1, hoặc điền biểu mẫu quảng cáo: mã định danh do
+Facebook cấp cho Page, tên (nếu có), nội dung tin nhắn hoặc bình luận, số điện thoại và thông tin bạn tự cung cấp
+(sản phẩm, tỉnh, người quyết định).
+
+## Dùng để làm gì
+
+Trả lời câu hỏi, hướng dẫn mở gian hàng, chuyển hồ sơ cho nhân viên phụ trách và thống kê số lượng (không kèm
+danh tính). Chúng tôi chỉ gọi điện khi bạn đồng ý. Chúng tôi không bán dữ liệu.
+
+## Trợ lý tự động
+
+Phần mềm dùng AI để phân loại và soạn câu trả lời; nhân viên duyệt trước khi gửi, trừ một số câu trả lời mẫu đã
+được duyệt sẵn (nếu bật). Bạn có thể yêu cầu nói chuyện với nhân viên.
+
+## Bên nhận dữ liệu
+
+- Meta (Facebook, Messenger).
+- Anthropic (dịch vụ AI Claude), máy chủ ngoài Việt Nam. Số điện thoại và email được che trước khi gửi; nội dung
+  khác của tin nhắn, kể cả tên nếu bạn viết trong tin, được gửi đi.
+- Tin báo nội bộ qua Zalo hoặc email chỉ chứa đường dẫn, không chứa dữ liệu của bạn.
+- Máy chủ của chúng tôi đặt tại [nhà cung cấp, Việt Nam].
+
+## Thời gian lưu
+
+Sau 12 tháng không tương tác, dữ liệu cá nhân bị xóa. Bản sao lưu được xóa sau tối đa 30 ngày.
+
+## Từ chối nhận tin
+
+Nhắn **Dừng**. Chúng tôi ngừng gửi ngay.
+
+## Yêu cầu xóa dữ liệu
+
+Nhắn "Xóa dữ liệu của tôi" cho Page, hoặc gửi email tới [email]. Chúng tôi xác minh và xử lý trong [số ngày,
+luật sư xác nhận theo Luật Bảo vệ dữ liệu cá nhân và Nghị định 356/2025/NĐ-CP].
+
+Sau khi xóa, chúng tôi vẫn giữ: mã định danh trong danh sách từ chối (nếu bạn đã nhắn Dừng) để không nhắn lại,
+và số đếm thống kê không còn gắn với thông tin liên hệ.
+
+## Quyền của bạn
+
+Được biết, xem, sửa, xóa, rút lại đồng ý và khiếu nại theo pháp luật Việt Nam. Liên hệ [email].

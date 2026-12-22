@@ -1,7 +1,7 @@
 import logging
 import time
 
-from app import hub
+from app import erase, hub, reminders
 from app.ai import Brain
 from app.config import get_settings
 from app.db import make_sessionmaker
@@ -20,6 +20,8 @@ def main() -> None:
             if time.monotonic() >= next_hub_check:
                 next_hub_check = time.monotonic() + 60
                 hub.maybe_send(sessions, settings)
+                reminders.run(sessions, settings)
+                erase.run_retention(sessions, settings)
             # Ghi hết tin đang chờ trước, để một tin "Dừng" được thấy trước khi soạn hay gửi.
             wrote = process_one(sessions, settings.reply_delay_seconds, settings.encryption_key)
             if not wrote and not run_one(sessions, settings, brain):

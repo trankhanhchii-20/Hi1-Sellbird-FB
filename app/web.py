@@ -11,7 +11,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select, update
 
-from app import knowledge, outbox
+from app import erase, knowledge, outbox
 from app.ai import month_spend
 from app.ingest import opt_out, schedule_reply
 from app.models import (
@@ -19,6 +19,7 @@ from app.models import (
     CATEGORY_LABELS,
     STAGES,
     AuditLog,
+    Consent,
     Contact,
     Conversation,
     Draft,
@@ -35,7 +36,7 @@ LEVEL_LABELS = {
     "tu_gui_cau_mau": "Tự gửi câu mẫu",
     "tu_gui_mac_dinh": "Tự gửi mặc định",
 }
-KIND_LABELS = {"ai": "Agent soạn", "faq": "Câu mẫu", "hen": "Câu hẹn"}
+KIND_LABELS = {"ai": "Agent soạn", "faq": "Câu mẫu", "hen": "Câu hẹn", "nhac": "Tin nhắc"}
 
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -140,7 +141,8 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
     with request.app.state.sessions() as session:
         query = (select(Conversation, Contact, Page)
                  .join(Contact, Conversation.contact_id == Contact.id)
-                 .join(Page, Contact.page_id == Page.id))
+                 .join(Page, Contact.page_id == Page.id)
+                 .where(Contact.erased_at.is_(None)))
         if page_id:
             query = query.where(Page.id == page_id)
         if stage in STAGES:
@@ -160,12 +162,13 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
                 select(Conversation, Contact, Page)
                 .join(Contact, Conversation.contact_id == Contact.id)
                 .join(Page, Contact.page_id == Page.id)
-                .where(Conversation.id == selected_id)).first()
+                .where(Conversation.id == selected_id, Contact.erased_at.is_(None))).first()
             if found:
                 selected = _row(*found, "")
                 key = request.app.state.settings.encryption_key
-                if found[1].first_source == "lead_ads" and found[1].phone_enc and key:
-                    phone = decrypt(key, found[1].phone_enc)  # chỉ gọi điện được
+                allowed = found[1].first_source == "lead_ads" or found[1].consent_at
+                if allowed and found[1].phone_enc and key:
+                    phone = decrypt(key, found[1].phone_enc)  # để nhân viên gọi
                 messages = list(session.scalars(
                     select(Message).where(Message.conversation_id == selected_id)
                     .order_by(Message.created_at.desc(), Message.id.desc()).limit(200)))[::-1]
@@ -191,6 +194,7 @@ def _row(conv: Conversation, contact: Contact, page: Page, last: str) -> dict:
         "id": conv.id,
         "contact_id": contact.id,
         "opted_out": bool(contact.opted_out_at),
+        "can_consent": bool(contact.phone_enc) and not contact.consent_at and not contact.opted_out_at,
         "proposed": STAGES.get(contact.proposed_stage),
         "name": contact.name or f"Khách …{contact.psid[-4:]}",
         "page": page.name,
@@ -252,6 +256,12 @@ def change_conversation(request: Request, conversation_id: int, action: str = Fo
             contact = session.get(Contact, conversation.contact_id, with_for_update=True)
             if not contact.opted_out_at:
                 opt_out(session, contact, conversation, "Nhân viên ghi nhận")
+        elif action == "dong_y_goi":
+            contact = session.get(Contact, conversation.contact_id, with_for_update=True)
+            if contact.phone_enc and not contact.consent_at and not contact.opted_out_at:
+                contact.consent_at = utcnow()
+                session.add(Consent(contact_id=contact.id, purpose="goi_huong_dan_mo_shop",
+                                    text_shown="Nhân viên ghi nhận: nhà bán đồng ý cho gọi."))
         elif action == "xong":
             conversation.needs_human, conversation.note = False, ""
         else:
@@ -259,6 +269,30 @@ def change_conversation(request: Request, conversation_id: int, action: str = Fo
         session.add(AuditLog(user_id=user.id, action=action, target=f"hoi_thoai:{conversation_id} {category}"))
         session.commit()
     return _back(conversation_id)
+
+
+@router.post("/lien-he/{contact_id}/xoa")
+def erase_contact(request: Request, contact_id: int, xac_nhan: str = Form(""), csrf: str = Form(""),
+                  user: User = Depends(inbox_user)):
+    check_csrf(request, csrf)
+    if user.role != "admin":
+        raise HTTPException(403, "Chỉ admin xóa được dữ liệu.")
+    key = request.app.state.settings.encryption_key
+    with request.app.state.sessions() as session:
+        contact = session.get(Contact, contact_id, with_for_update=True)
+        if contact is None:
+            raise HTTPException(404)
+        conversation_id = session.scalar(select(Conversation.id).where(Conversation.contact_id == contact_id))
+        if xac_nhan != "co":
+            return _back(conversation_id, "Hãy tích ô xác nhận trước khi xóa.")
+        try:
+            group = erase.same_person(session, contact, key)
+            erase.erase(session, group, group, user.id, "xoa_du_lieu")
+            session.commit()
+        except erase.EraseError as exc:
+            session.rollback()
+            return _back(conversation_id, str(exc))
+    return RedirectResponse("/", status_code=303)
 
 
 @router.get("/thiet-lap")

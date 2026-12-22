@@ -79,6 +79,9 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, ke
         session.flush()
         session.add(StageEvent(contact_id=contact.id, to_stage="moi", actor="he_thong", at=item.at))
         session.add(Conversation(contact_id=contact.id))
+        # Người đã yêu cầu Dừng, kể cả sau khi dữ liệu bị xóa, không được nhắn lại.
+        if session.scalar(select(OptOut.id).where(OptOut.page_id == page.id, OptOut.psid == item.psid)):
+            contact.opted_out_at, contact.stage = utcnow(), "tu_choi_lien_he"
         session.flush()
     conversation = session.scalar(
         select(Conversation).where(Conversation.contact_id == contact.id).with_for_update())

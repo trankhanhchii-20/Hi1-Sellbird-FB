@@ -39,7 +39,8 @@ def compute(session: Session, key: str = "") -> list[dict]:
     people: dict[object, list[Contact]] = {}
     for contact in contacts:
         phone = decrypt(key, contact.phone_enc) if key and contact.phone_enc else None
-        people.setdefault(phone or contact.id, []).append(contact)
+        same = ("p", contact.person_key) if contact.person_key else phone or ("c", contact.id)
+        people.setdefault(same, []).append(contact)
 
     rows: dict[tuple[str, str, str], dict] = {}
     for group in people.values():

@@ -6,7 +6,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.meta.send import SendError, send_private_reply
-from app.models import AuditLog, Comment, Contact, Conversation, Message, Page, StageEvent, utcnow
+from app.models import AuditLog, Comment, Contact, Conversation, Message, OptOut, Page, StageEvent, utcnow
 from app.security import decrypt
 
 REPLY_WINDOW = timedelta(days=7)
@@ -31,7 +31,8 @@ def reply(sessions: sessionmaker, settings, comment_pk: int, text: str, user_id:
         # ID người bình luận có thể khác PSID nên chỉ chặn được khi hai ID trùng nhau.
         if session.scalar(select(Contact.id).where(
                 Contact.page_id == page.id, Contact.psid == comment.from_id,
-                Contact.opted_out_at.is_not(None))):
+                Contact.opted_out_at.is_not(None))) or session.scalar(select(OptOut.id).where(
+                    OptOut.page_id == page.id, OptOut.psid == comment.from_id)):
             return "Người này đã từ chối liên hệ."
         claimed = session.execute(update(Comment).where(Comment.id == comment_pk, Comment.status == "moi")
                                   .values(status="dang_gui"))

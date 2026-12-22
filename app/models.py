@@ -93,6 +93,10 @@ class Contact(Id, Base):
     consent_at: Mapped[datetime | None]
     opted_out_at: Mapped[datetime | None]
     retain_until: Mapped[datetime | None]
+    reminded_at: Mapped[datetime | None]  # đã soạn tin nhắc (tối đa một lần)
+    call_task_at: Mapped[datetime | None]  # đã tạo việc gọi điện
+    person_key: Mapped[int | None]  # giữ số đếm "một người" sau khi xóa SĐT
+    erased_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 

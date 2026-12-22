@@ -1,0 +1,64 @@
+# Hồ sơ xin App Review (Meta)
+
+Đọc tài liệu Meta ngày 23/12/2026. Trang không ghi ngày cập nhật, nên kiểm lại trước khi nộp.
+
+## Khi nào cần
+
+- Người có vai trò trong app (admin, developer, tester) nhắn thử: **Standard Access** là đủ, không cần nộp.
+- Người ngoài (nhà bán thật) nhắn Page: cần **Advanced Access**. Đây là suy luận từ trang
+  [Access Levels](https://developers.facebook.com/docs/graph-api/overview/access-levels); tài liệu Messenger không nói riêng.
+- Hi1 đã xác minh doanh nghiệp, là điều kiện bắt buộc.
+
+## Nộp làm hai đợt
+
+**Đợt 1, nhắn tin và bình luận:**
+
+| Quyền | Dùng để | Màn hình cần quay |
+|---|---|---|
+| `pages_messaging` | Nhận và trả lời tin nhà bán; trả lời riêng bình luận | Gửi tin từ Messenger → Hộp thư → Duyệt và gửi → tin tới điện thoại |
+| `pages_manage_metadata` | Đăng ký webhook cho Page | Đăng ký webhook, sự kiện về tới app |
+| `pages_show_list` | Lấy Page và token của Hi1 | Chọn Page khi cấp token |
+| `pages_read_engagement` | Đọc bình luận trên bài của Page | Bình luận trên bài → trang Bình luận → gửi tin riêng |
+
+**Đợt 2, Lead Ads** (`leads_retrieval`, `pages_manage_ads`, `ads_management`): để sau. Theo trang
+[Permissions](https://developers.facebook.com/docs/permissions/reference), `ads_management` đòi video cho thấy
+**dữ liệu hiệu quả quảng cáo hiển thị trong app**, mà app này không có. Trong lúc chờ, tải lead từ Meta Business Suite
+và nhân viên gọi. Trước khi nộp đợt 2, hỏi lại xem quyền nào thật sự cần để đọc lead.
+
+Phụ thuộc giữa các quyền ngoài `ads_management` lấy từ bản tóm tắt trang, chưa đọc nguyên văn.
+
+## Mô tả dùng quyền (dán vào form, tiếng Anh)
+
+- **pages_messaging:** Hi1 is a Vietnamese marketplace. Our staff answer sellers who message our own Page about
+  opening a shop. The app shows the conversation in a shared inbox, drafts a reply from an approved knowledge base,
+  and a staff member reviews it before sending. We only reply within the 24-hour window. Users can stop at any time
+  by sending "Dừng".
+- **pages_manage_metadata:** Subscribe our own Page to webhooks so incoming messages and comments reach the inbox.
+- **pages_show_list:** Identify the Pages we manage and obtain their access tokens.
+- **pages_read_engagement:** Read comments on our Page posts so staff can send one private reply to people who ask
+  about selling on Hi1.
+
+Nếu sau này bật tự gửi, phải sửa câu "a staff member reviews it before sending" cho đúng.
+
+## Việc cần có trước khi nộp
+
+- [ ] URL chính sách quyền riêng tư công khai (bản nháp: `chinh-sach-rieng-tu-nhap.md`).
+- [ ] URL hướng dẫn xóa dữ liệu (mục "Yêu cầu xóa dữ liệu" trong chính sách đó).
+- [ ] Biểu tượng app 1024x1024, không dùng logo hay nhãn hiệu Meta.
+- [ ] Page đã xuất bản, máy chủ chạy HTTPS, webhook trả lời trong 20 giây.
+- [ ] Đăng ký thêm sự kiện `messaging_policy_enforcement`. App hiện **bỏ qua** sự kiện này; admin xem cảnh báo trên Page.
+- [ ] Mỗi quyền đã có ít nhất một lệnh gọi API thành công trong 30 ngày.
+- [ ] Tài khoản thử cho người duyệt của Meta (tạo riêng vai trò `seller_dev`, không đưa tài khoản cá nhân).
+
+## Video
+
+- Quay 1080p trở lên, không tiếng, phụ đề tiếng Anh từng bước (giao diện app là tiếng Việt).
+- Phải thấy người dùng **cấp quyền** và quyền được **dùng**. App không có nút Đăng nhập Facebook (token lấy từ
+  Meta Business), nên quay cả bước tạo token cho Page và ghi phụ đề giải thích. Đây là điểm dễ bị hỏi lại nhất.
+
+## Hướng dẫn cho người duyệt (mẫu)
+
+1. Message the Page `<tên Page>`: "Tôi muốn mở shop".
+2. Sign in at `https://<tên miền>` with the test account provided in the form.
+3. Open the conversation, edit the draft if needed, click "Duyệt và gửi" (Approve and send).
+4. Send "Dừng" from Messenger. The app stops messaging that user.
