@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block head %}<meta http-equiv="refresh" content="5">{% endblock %}
+{% block head %}<script src="/static/refresh.js" defer></script>{% endblock %}
 {% block body %}
 <header>
   <strong>Hi1 Sellbird · Hộp thư</strong>
@@ -12,8 +12,10 @@
       <option value="">Mọi giai đoạn</option>
       {% for key, label in stages.items() %}<option value="{{ key }}" {% if key == stage %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
+    <label><input type="checkbox" name="cho" value="1" {% if cho %}checked{% endif %}> Chờ người</label>
     <button>Lọc</button>
   </form>
+  <a href="/thiet-lap">Thiết lập</a>
   <form method="post" action="/dang-xuat">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <span>{{ user.email }}</span> <button>Đăng xuất</button>
@@ -22,10 +24,10 @@
 <div class="layout">
   <nav>
     {% for r in rows %}
-    <a href="/?page={{ page_id or '' }}&stage={{ stage }}&hoi_thoai={{ r.id }}" {% if selected and selected.id == r.id %}class="on"{% endif %}>
+    <a href="/?page={{ page_id or '' }}&stage={{ stage }}&cho={{ 1 if cho else '' }}&hoi_thoai={{ r.id }}" {% if selected and selected.id == r.id %}class="on"{% endif %}>
       <span class="top"><b>{{ r.name }}</b><time>{{ r.at|gio }}</time></span>
       <span class="last">{{ r.last }}</span>
-      <span class="tags"><i>{{ r.page }}</i><i>{{ r.category }}</i><i>{{ r.stage }}</i><i class="{{ r.level }}">{{ r.window }}</i></span>
+      <span class="tags"><i>{{ r.page }}</i><i>{{ r.category }}</i><i>{{ r.stage }}</i>{% if r.needs_human %}<i class="sap_het">Chờ người</i>{% endif %}<i class="{{ r.level }}">{{ r.window }}</i></span>
     </a>
     {% else %}
     <p class="empty">Chưa có hội thoại nào.</p>
@@ -37,8 +39,31 @@
     {% for m in messages %}
     <div class="msg {{ m.direction }}"><p>{{ m.text }}</p><time>{{ m.created_at|gio }}</time></div>
     {% endfor %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    {% if selected.note %}<p class="sap_het">{{ selected.note }}</p>{% endif %}
+    {% for d in drafts %}
+    {% if d.status == "cho_duyet" %}
+    <form class="draft" method="post" action="/ban-soan/{{ d.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <b>{{ kinds.get(d.kind, d.kind) }} · chờ duyệt{% if d.needs_human %} · cần người kiểm kỹ{% endif %}</b>
+      <textarea name="text" rows="4" maxlength="2000" required>{{ d.text }}</textarea>
+      <small>{{ d.reason }} · Nguồn: {{ d.sources|join(", ") or "không có" }}{% if d.confidence is not none %} · tin cậy {{ "%.0f"|format(d.confidence * 100) }}%{% endif %}</small>
+      <span><button name="action" value="gui">Duyệt và gửi</button> <button name="action" value="bo" formnovalidate>Bỏ</button></span>
+    </form>
     {% else %}
-    <p class="empty">Chọn một hội thoại để xem. Bản này chỉ đọc, chưa gửi tin.</p>
+    <p class="error">Gửi lỗi: {{ d.error }}<br><small>{{ d.text }}</small></p>
+    {% endif %}
+    {% endfor %}
+    <form method="post" action="/hoi-thoai/{{ selected.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <select name="category" aria-label="Phân loại">
+        {% for key, label in categories.items() %}<option value="{{ key }}" {% if key == selected.category_key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <button name="action" value="phan_loai">Đổi phân loại</button>
+      {% if selected.needs_human %}<button name="action" value="xong">Đã xử lý</button>{% endif %}
+    </form>
+    {% else %}
+    <p class="empty">Chọn một hội thoại để xem.</p>
     {% endif %}
   </section>
 </div>

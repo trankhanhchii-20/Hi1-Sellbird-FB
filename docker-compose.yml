@@ -2,6 +2,7 @@ x-app: &app
   build: .
   env_file: .env
   restart: unless-stopped
+  volumes: [./knowledge:/srv/knowledge:ro, ./playbooks:/srv/playbooks:ro]
 
 services:
   db:

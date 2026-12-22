@@ -2,13 +2,23 @@
 
 Agent phát triển nhà bán cho sàn Hi1 qua Facebook Messenger. Thay thế Hi1-Sellbird bản email + Zalo.
 
-## Đã có (Bước 1)
+## Đã có (Bước 1 và 2)
 
-- Webhook Messenger có kiểm chữ ký, hàng đợi trong Postgres, khử trùng sự kiện.
-- Lưu liên hệ, hội thoại, tin nhắn; mã CTA lần chạm đầu; hạn cửa sổ 24 giờ.
-- Hộp thư chỉ đọc, đăng nhập theo vai trò.
+- Webhook Messenger có kiểm chữ ký, hàng đợi trong Postgres, Hộp thư, đăng nhập theo vai trò.
+- Nhận "Dừng": dừng ngay, không gửi thêm. Câu mơ hồ ("không cần", "thôi") giữ cho người.
+- Phân loại (Haiku) và soạn (Sonnet) từ kho đã duyệt; che SĐT, email trước khi gửi sang Claude.
+- Duyệt, sửa, bỏ bản soạn; gửi qua Send API; chặn ngoài cửa sổ 24 giờ.
+- Ba mức tự chủ theo Page, nút Dừng tự gửi, câu hẹn ngoài giờ, hạn mức AI theo tháng.
+- Kho kiến thức, danh sách câu hỏi thiếu, bộ câu hỏi kiểm tra (`python -m app.evalrun`).
 
-Chưa có: phân loại, soạn, duyệt, **gửi tin**, nhận "Dừng", pipeline, bàn giao, bình luận, Lead Ads, gửi số về Hub.
+Chưa có: pipeline và bàn giao Merchant (Bước 3), bình luận, Lead Ads, gửi số về Hub (Bước 4), nhắc khi im lặng,
+tự gửi câu hỏi theo kịch bản, lệnh xóa dữ liệu và thời hạn lưu, tên người nhắn.
+
+## Chuẩn bị trước khi agent trả lời
+
+1. Kho kiến thức đã duyệt: xem `knowledge/HUONG-DAN.md`. Tệp chưa có người duyệt không được dùng.
+2. `ANTHROPIC_API_KEY` trong `.env` (tài khoản Claude Console, trả theo lượng dùng).
+3. Page Access Token: nhập khi chạy `add-page`.
 
 ## Đã bỏ so với bản cũ
 

@@ -8,7 +8,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.meta.parse import Incoming, parse_event, split_events
-from app.models import Contact, Conversation, Message, Page, StageEvent, WebhookEvent, utcnow
+from app.models import (
+    Contact,
+    Conversation,
+    Draft,
+    Job,
+    Message,
+    OptOut,
+    Page,
+    StageEvent,
+    WebhookEvent,
+    utcnow,
+)
+from app.textutil import opt_out_level
 
 log = logging.getLogger("hi1.ingest")
 WINDOW = timedelta(hours=24)
@@ -29,7 +41,33 @@ def enqueue(session: Session, body: dict) -> int:
     return added
 
 
-def apply(session: Session, item: Incoming, page: Page) -> None:
+def cancel_drafts(session: Session, conversation_id: int) -> None:
+    for draft in session.scalars(select(Draft).where(
+            Draft.conversation_id == conversation_id, Draft.status == "cho_duyet")):
+        draft.status = "thay_the"
+
+
+def opt_out(session: Session, contact: Contact, conversation: Conversation, phrase: str) -> None:
+    contact.opted_out_at = utcnow()
+    session.add(StageEvent(contact_id=contact.id, from_stage=contact.stage, to_stage="tu_choi_lien_he",
+                           actor="he_thong"))
+    contact.stage = "tu_choi_lien_he"
+    session.add(OptOut(page_id=contact.page_id, psid=contact.psid, phrase=phrase[:200]))
+    conversation.needs_human = False
+    cancel_drafts(session, conversation.id)
+
+
+def schedule_reply(session: Session, conversation_id: int, delay: int) -> None:
+    """Gộp các tin đến liên tiếp: một việc đang chờ cho mỗi hội thoại, mỗi tin mới lùi giờ chạy."""
+    run_at = utcnow() + timedelta(seconds=delay)
+    for job in session.scalars(select(Job).where(Job.kind == "tra_loi", Job.status == "pending")):
+        if job.payload.get("conversation_id") == conversation_id:
+            job.run_at = run_at
+            return
+    session.add(Job(kind="tra_loi", payload={"conversation_id": conversation_id}, run_at=run_at))
+
+
+def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8) -> None:
     contact = session.scalar(select(Contact).where(Contact.page_id == page.id, Contact.psid == item.psid))
     if contact is None:
         # Mã CTA chỉ lấy ở lần chạm đầu tiên.
@@ -48,6 +86,22 @@ def apply(session: Session, item: Incoming, page: Page) -> None:
         session.add(Message(
             conversation_id=conversation.id, mid=item.mid, direction="out" if outbound else "in",
             text=item.text, sent_by="page" if outbound else "nha_ban", created_at=item.at))
+        session.flush()
+        # Echo của chính tin agent vừa gửi (ví dụ câu hẹn) không được hủy bản soạn đang chờ.
+        ours = outbound and session.scalar(select(Draft.id).where(
+            Draft.conversation_id == conversation.id, Draft.text == item.text,
+            Draft.status.in_(("dang_gui", "da_gui"))).limit(1))
+        if ours:
+            pass
+        elif outbound:
+            cancel_drafts(session, conversation.id)  # nhân viên đã tự trả lời ở nơi khác
+            conversation.needs_human = False
+        elif not contact.opted_out_at:
+            cancel_drafts(session, conversation.id)
+            if opt_out_level(item.text) == "ro":
+                opt_out(session, contact, conversation, item.text)
+            else:
+                schedule_reply(session, conversation.id, reply_delay)
         if not conversation.last_message_at or item.at > conversation.last_message_at:
             conversation.last_message_at = item.at
 
@@ -59,7 +113,7 @@ def apply(session: Session, item: Incoming, page: Page) -> None:
             conversation.window_basis = "tin_nguoi_dung"
 
 
-def process_one(sessions: sessionmaker) -> bool:
+def process_one(sessions: sessionmaker, reply_delay: int = 8) -> bool:
     """Xử lý một sự kiện đang chờ. False khi hàng đợi trống."""
     with sessions() as session:
         row = session.scalar(
@@ -72,7 +126,7 @@ def process_one(sessions: sessionmaker) -> bool:
             page = session.scalar(select(Page).where(Page.fb_page_id == row.fb_page_id))
             item = parse_event(row.fb_page_id, row.payload or {}, row.dedupe_key) if page else None
             if item:
-                apply(session, item, page)
+                apply(session, item, page, reply_delay)
             row.status = "done" if item else "ignored"
             row.error = None if page else "page chưa khai báo"
             row.processed_at = utcnow()

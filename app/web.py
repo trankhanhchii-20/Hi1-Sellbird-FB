@@ -1,27 +1,41 @@
-"""Giao diện nhân viên: đăng nhập và Hộp thư chỉ đọc."""
+"""Giao diện nhân viên: đăng nhập, Hộp thư, duyệt bản soạn, thiết lập."""
 
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
+from sqlalchemy import select, update
 
+from app import knowledge, outbox
+from app.ai import month_spend
+from app.ingest import schedule_reply
 from app.models import (
+    AUTONOMY_LEVELS,
     CATEGORY_LABELS,
     STAGES,
     AuditLog,
     Contact,
     Conversation,
+    Draft,
     Message,
+    MissingQuestion,
     Page,
     User,
     utcnow,
 )
 from app.security import check_password, hash_password
+
+LEVEL_LABELS = {
+    "duyet_tat_ca": "Duyệt tất cả",
+    "tu_gui_cau_mau": "Tự gửi câu mẫu",
+    "tu_gui_mac_dinh": "Tự gửi mặc định",
+}
+KIND_LABELS = {"ai": "Agent soạn", "faq": "Câu mẫu", "hen": "Câu hẹn"}
 
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -116,8 +130,8 @@ def logout(request: Request, csrf: str = Form("")):
 
 
 @router.get("/")
-def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = "",
-          user: User = Depends(inbox_user)):
+def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = "", cho: str = "",
+          loi: str = "", user: User = Depends(inbox_user)):
     page_id = int(page) if page.isdecimal() else None
     selected_id = int(hoi_thoai) if hoi_thoai.isdecimal() else None
     with request.app.state.sessions() as session:
@@ -128,13 +142,16 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
             query = query.where(Page.id == page_id)
         if stage in STAGES:
             query = query.where(Contact.stage == stage)
+        order = Conversation.last_message_at.desc().nulls_last()
+        if cho:  # hàng chờ: cửa sổ sắp hết xếp trước
+            query = query.where(Conversation.needs_human)
+            order = Conversation.window_expires_at.asc().nulls_last()
         rows = []
-        for conv, contact, fb_page in session.execute(
-                query.order_by(Conversation.last_message_at.desc().nulls_last()).limit(200)):
+        for conv, contact, fb_page in session.execute(query.order_by(order).limit(200)):
             last = session.scalar(select(Message.text).where(Message.conversation_id == conv.id)
                                   .order_by(Message.created_at.desc(), Message.id.desc()).limit(1))
             rows.append(_row(conv, contact, fb_page, last or ""))
-        selected, messages = None, []
+        selected, messages, drafts = None, [], []
         if selected_id:
             found = session.execute(
                 select(Conversation, Contact, Page)
@@ -146,11 +163,15 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
                 messages = list(session.scalars(
                     select(Message).where(Message.conversation_id == selected_id)
                     .order_by(Message.created_at.desc(), Message.id.desc()).limit(200)))[::-1]
+                drafts = list(session.scalars(select(Draft).where(
+                    Draft.conversation_id == selected_id, Draft.status.in_(("cho_duyet", "loi_gui")))
+                    .order_by(Draft.id.desc()).limit(3)))
         pages = list(session.scalars(select(Page).order_by(Page.name)))
     return templates.TemplateResponse(request, "inbox.html", {
         "user": user, "rows": rows, "pages": pages, "stages": STAGES, "page_id": page_id,
         "stage": stage if stage in STAGES else "", "selected": selected, "messages": messages,
-        "csrf": csrf_token(request),
+        "csrf": csrf_token(request), "drafts": drafts, "cho": bool(cho), "error": loi[:200],
+        "categories": CATEGORY_LABELS, "kinds": KIND_LABELS,
     })
 
 
@@ -161,6 +182,9 @@ def _row(conv: Conversation, contact: Contact, page: Page, last: str) -> dict:
         "name": contact.name or f"Khách …{contact.psid[-4:]}",
         "page": page.name,
         "category": CATEGORY_LABELS.get(contact.category, contact.category),
+        "category_key": contact.category,
+        "needs_human": conv.needs_human,
+        "note": conv.note,
         "stage": STAGES.get(contact.stage, contact.stage),
         "cta": contact.first_cta_ref,
         "at": conv.last_message_at,
@@ -168,3 +192,93 @@ def _row(conv: Conversation, contact: Contact, page: Page, last: str) -> dict:
         "window": label,
         "level": level,
     }
+
+
+def _back(conversation_id: int, error: str = "") -> RedirectResponse:
+    query = {"hoi_thoai": conversation_id} | ({"loi": error} if error else {})
+    return RedirectResponse(f"/?{urlencode(query)}", status_code=303)
+
+
+@router.post("/ban-soan/{draft_id}")
+def review(request: Request, draft_id: int, action: str = Form(""), text: str = Form(""),
+           csrf: str = Form(""), user: User = Depends(inbox_user)):
+    check_csrf(request, csrf)
+    state = request.app.state
+    with state.sessions() as session:
+        draft = session.get(Draft, draft_id)
+        if draft is None:
+            raise HTTPException(404)
+        conversation_id = draft.conversation_id
+        if action == "bo":
+            done = session.execute(update(Draft).where(Draft.id == draft_id, Draft.status == "cho_duyet")
+                                   .values(status="da_bo", reviewed_by=user.id, reviewed_at=utcnow()))
+            if done.rowcount:
+                session.add(AuditLog(user_id=user.id, action="bo_ban_soan", target=f"draft:{draft_id}"))
+            session.commit()
+            return _back(conversation_id)
+    if action != "gui":
+        raise HTTPException(400)
+    error = outbox.deliver(state.sessions, state.settings, draft_id, user_id=user.id,
+                           text=text.replace("\r\n", "\n"), sender=state.sender)
+    return _back(conversation_id, error)
+
+
+@router.post("/hoi-thoai/{conversation_id}")
+def change_conversation(request: Request, conversation_id: int, action: str = Form(""),
+                        category: str = Form(""), csrf: str = Form(""), user: User = Depends(inbox_user)):
+    check_csrf(request, csrf)
+    with request.app.state.sessions() as session:
+        conversation = session.get(Conversation, conversation_id)
+        if conversation is None:
+            raise HTTPException(404)
+        if action == "phan_loai" and category in CATEGORY_LABELS:
+            session.get(Contact, conversation.contact_id).category = category
+            if category in ("nha_ban", "doi_tac_khac"):
+                schedule_reply(session, conversation_id, 0)
+        elif action == "xong":
+            conversation.needs_human, conversation.note = False, ""
+        else:
+            raise HTTPException(400)
+        session.add(AuditLog(user_id=user.id, action=action, target=f"hoi_thoai:{conversation_id} {category}"))
+        session.commit()
+    return _back(conversation_id)
+
+
+@router.get("/thiet-lap")
+def settings_page(request: Request, user: User = Depends(inbox_user)):
+    state = request.app.state
+    docs = knowledge.load(Path(state.settings.knowledge_dir), utcnow().astimezone(VIETNAM).date())
+    with state.sessions() as session:
+        pages = list(session.scalars(select(Page).order_by(Page.name)))
+        missing = list(session.scalars(select(MissingQuestion).where(MissingQuestion.status == "moi")
+                                       .order_by(MissingQuestion.id.desc()).limit(50)))
+    return templates.TemplateResponse(request, "settings.html", {
+        "user": user, "pages": pages, "docs": docs, "missing": missing, "levels": LEVEL_LABELS,
+        "spend": month_spend(state.sessions), "budget": state.settings.ai_monthly_budget_usd,
+        "csrf": csrf_token(request),
+    })
+
+
+@router.post("/thiet-lap/{page_id}")
+def change_page(request: Request, page_id: int, action: str = Form(""), level: str = Form(""),
+                groups: list[str] = Form([]), csrf: str = Form(""), user: User = Depends(inbox_user)):
+    """Ai trong đội cũng dừng tự gửi được; bật lại và đổi mức thì chỉ admin."""
+    check_csrf(request, csrf)
+    if action != "dung" and user.role != "admin":
+        raise HTTPException(403, "Chỉ admin được đổi mức tự chủ.")
+    with request.app.state.sessions() as session:
+        page = session.get(Page, page_id)
+        if page is None:
+            raise HTTPException(404)
+        if action == "dung":
+            page.auto_send_paused = True
+        elif action == "bat_lai":
+            page.auto_send_paused = False
+        elif action == "luu" and level in AUTONOMY_LEVELS:
+            page.autonomy_level, page.auto_groups = level, groups
+        else:
+            raise HTTPException(400)
+        session.add(AuditLog(user_id=user.id, action=f"page_{action}",
+                             target=f"page:{page_id} {level} {','.join(groups)}".strip()))
+        session.commit()
+    return RedirectResponse("/thiet-lap", status_code=303)

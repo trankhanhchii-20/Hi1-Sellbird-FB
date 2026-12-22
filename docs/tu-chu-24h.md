@@ -5,7 +5,7 @@ Yêu cầu: 2 nhân viên duyệt trong 9h–17h, agent trả lời được c�
 | Loại tin | 9h–17h | Ngoài giờ |
 |---|---|---|
 | Câu thường gặp đã bật, lấy từ kho đã duyệt, đủ độ tin cậy | Tự gửi | Tự gửi |
-| Hỏi thu thập thông tin theo kịch bản (sản phẩm, tỉnh) | Tự gửi | Tự gửi |
+| Hỏi thu thập thông tin theo kịch bản (sản phẩm, tỉnh) | Chờ duyệt (chưa làm tự gửi) | Chờ duyệt |
 | Nhóm luôn cần người, hoặc ngoài kho | Chờ duyệt | Gửi một câu hẹn đã duyệt ("em ghi nhận, sáng mai nhân viên trả lời"), rồi chờ duyệt |
 | Opt-out rõ ràng | Dừng ngay | Dừng ngay |
 

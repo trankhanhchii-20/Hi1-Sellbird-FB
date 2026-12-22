@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block body %}
+<header><strong>Hi1 Sellbird · Thiết lập</strong><a href="/">Về Hộp thư</a></header>
+<main class="settings">
+  <p>Chi phí AI tháng này: <b>${{ "%.2f"|format(spend) }}</b> / ${{ "%.0f"|format(budget) }}{% if spend >= budget * 0.8 %} <span class="het">Sắp hoặc đã hết hạn mức</span>{% endif %}</p>
+  {% for p in pages %}
+  <h2>{{ p.name }} {% if p.auto_send_paused %}<small class="het">đã dừng tự gửi</small>{% endif %}</h2>
+  <form method="post" action="/thiet-lap/{{ p.id }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if p.auto_send_paused %}<button name="action" value="bat_lai">Cho tự gửi lại</button>
+    {% else %}<button name="action" value="dung">Dừng tự gửi</button>{% endif %}
+  </form>
+  {% if user.role == "admin" %}
+  <form method="post" action="/thiet-lap/{{ p.id }}" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Mức tự chủ <select name="level">{% for key, label in levels.items() %}<option value="{{ key }}" {% if key == p.autonomy_level %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <fieldset><legend>Câu mẫu được tự gửi</legend>
+      {% for d in docs if d.answer and d.auto %}<label><input type="checkbox" name="groups" value="{{ d.id }}" {% if d.id in p.auto_groups %}checked{% endif %}> {{ d.topic }}</label>
+      {% else %}<span>Kho chưa có câu mẫu đã duyệt nào cho phép tự gửi.</span>{% endfor %}
+    </fieldset>
+    <button name="action" value="luu">Lưu</button>
+  </form>
+  {% else %}<p>Mức tự chủ: {{ levels[p.autonomy_level] }} (chỉ admin đổi được).</p>{% endif %}
+  {% endfor %}
+  <h2>Kho kiến thức đang dùng ({{ docs|length }})</h2>
+  <ul>{% for d in docs %}<li>{{ d.topic }} · duyệt: {{ d.approved_by }}{% if d.expires %} · hạn {{ d.expires }}{% endif %}</li>{% else %}<li>Chưa có tệp nào được duyệt.</li>{% endfor %}</ul>
+  <h2>Câu hỏi thiếu trong kho</h2>
+  <ul>{% for q in missing %}<li>{{ q.question }}</li>{% else %}<li>Chưa có.</li>{% endfor %}</ul>
+</main>
+{% endblock %}

@@ -27,3 +27,4 @@ Trả lời chủ dự án bằng tiếng Việt, ngắn, rõ. Giao diện và t
     pytest
     ruff check .
     alembic upgrade head
+    python -m app.evalrun   # tốn tiền API

@@ -63,6 +63,7 @@ class Page(Id, Base):
     token_enc: Mapped[str | None] = mapped_column(Text)
     autonomy_level: Mapped[str] = mapped_column(Text, default="duyet_tat_ca")
     auto_send_paused: Mapped[bool] = mapped_column(default=False)
+    auto_groups: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")  # id câu mẫu được bật
 
 
 class User(Id, Base):
@@ -98,6 +99,9 @@ class Conversation(Id, Base):
     window_expires_at: Mapped[datetime | None]
     window_basis: Mapped[str | None] = mapped_column(Text)
     handled_by: Mapped[str] = mapped_column(Text, default="agent")
+    needs_human: Mapped[bool] = mapped_column(default=False, server_default="false")
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")  # vì sao cần người
+    held_at: Mapped[datetime | None]  # lần cuối gửi câu hẹn ngoài giờ
     last_message_at: Mapped[datetime | None] = mapped_column(index=True)
 
 
@@ -127,6 +131,10 @@ class Draft(Id, Base):
     confidence: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
     needs_human: Mapped[bool] = mapped_column(default=True)
     status: Mapped[str] = mapped_column(Text, default="cho_duyet")
+    kind: Mapped[str] = mapped_column(Text, default="ai", server_default="ai")  # ai | faq | hen
+    auto: Mapped[bool] = mapped_column(default=False, server_default="false")
+    error: Mapped[str | None] = mapped_column(Text)
+    in_reply_to: Mapped[int | None] = mapped_column(ForeignKey("messages.id"))
     reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     reviewed_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)

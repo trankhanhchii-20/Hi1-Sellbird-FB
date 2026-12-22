@@ -1,0 +1,182 @@
+"""Việc "trả lời": phân loại, chọn câu mẫu hoặc soạn, rồi để người duyệt hay tự gửi."""
+
+import logging
+from datetime import timedelta
+from pathlib import Path
+
+import yaml
+from sqlalchemy import select, update
+from sqlalchemy.orm import sessionmaker
+
+from app import knowledge, outbox
+from app.ai import AiUnavailable, Brain
+from app.meta.send import send_text
+from app.models import Contact, Conversation, Draft, Job, Message, MissingQuestion, Page, utcnow
+from app.policy import VIETNAM, off_hours, refusal
+from app.textutil import mask_pii, needs_human_topic, opt_out_level
+
+log = logging.getLogger("hi1.reply")
+NOT_IN_KNOWLEDGE = "Dạ em ghi nhận câu hỏi ạ. Em kiểm tra và báo lại mình sau nhé."
+DISCLOSURE = "Em là trợ lý của Hi1 ạ. "
+STUCK_AFTER = timedelta(minutes=5)
+
+
+def stage_guide(path: str, stage: str) -> str:
+    try:
+        data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+        return yaml.safe_dump(data["giai_doan"].get(stage) or {}, allow_unicode=True)
+    except (OSError, KeyError, TypeError, yaml.YAMLError):
+        return ""
+
+
+def claim_job(sessions: sessionmaker) -> tuple[int, int] | None:
+    with sessions() as session:
+        session.execute(update(Job).where(Job.status == "running", Job.run_at < utcnow() - STUCK_AFTER)
+                        .values(status="pending"))
+        job = session.scalar(select(Job).where(Job.status == "pending", Job.run_at <= utcnow())
+                             .order_by(Job.run_at).limit(1).with_for_update(skip_locked=True))
+        if job is None:
+            session.commit()
+            return None
+        job.status, job.run_at, job.attempts = "running", utcnow(), job.attempts + 1
+        session.commit()
+        return job.id, job.payload["conversation_id"]
+
+
+def run_one(sessions: sessionmaker, settings, brain: Brain, sender=send_text) -> bool:
+    claimed = claim_job(sessions)
+    if claimed is None:
+        return False
+    job_id, conversation_id = claimed
+    status = "done"
+    try:
+        respond(sessions, settings, brain, conversation_id, sender)
+    except Exception as exc:  # không để một hội thoại hỏng chặn hàng đợi
+        log.error("Việc %s lỗi %s", job_id, type(exc).__name__)
+        status = "failed"
+        flag(sessions, conversation_id, "Agent gặp lỗi khi xử lý, cần người trả lời.")
+    with sessions() as session:
+        session.get(Job, job_id).status = status
+        session.commit()
+    return True
+
+
+def flag(sessions: sessionmaker, conversation_id: int, note: str) -> None:
+    with sessions() as session:
+        conversation = session.get(Conversation, conversation_id)
+        conversation.needs_human, conversation.note = True, note
+        session.commit()
+
+
+def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_text) -> None:
+    with sessions() as session:
+        conversation = session.get(Conversation, conversation_id)
+        contact = session.get(Contact, conversation.contact_id)
+        page = session.get(Page, contact.page_id)
+        messages = list(session.scalars(select(Message).where(Message.conversation_id == conversation_id)
+                                        .order_by(Message.created_at.desc(), Message.id.desc()).limit(12)))[::-1]
+    if contact.opted_out_at or not messages or messages[-1].direction != "in":
+        return
+    last = messages[-1]
+    trailing = []
+    for message in reversed(messages):
+        if message.direction != "in":
+            break
+        trailing.insert(0, message.text)
+    question = "\n".join(trailing)
+    history = [(m.direction, mask_pii(m.text)) for m in messages]
+    today = utcnow().astimezone(VIETNAM).date()
+    docs = knowledge.load(Path(settings.knowledge_dir), today)
+
+    if opt_out_level(last.text) == "mo_ho":
+        flag(sessions, conversation_id, "Câu có thể là từ chối. Người đọc rồi quyết định.")
+        return
+    try:
+        result = brain.classify(history, docs)
+        category = contact.category
+        if result.category != "chua_ro" and category == "chua_phan_loai":
+            category = result.category
+            with sessions() as session:
+                session.get(Contact, contact.id).category = category
+                session.commit()
+        if category == "spam":
+            return
+        if category == "nguoi_mua":
+            flag(sessions, conversation_id, "Người mua: chuyển CSKH.")
+            return
+        human = result.needs_human or needs_human_topic(question)
+        faq = next((d for d in docs if d.id == result.faq_id and d.answer), None)
+        first_reply = not any(direction == "out" for direction, _ in history)
+        if (faq and faq.auto and faq.id in page.auto_groups and not human
+                and result.confidence >= settings.auto_confidence
+                and not needs_human_topic(faq.answer)):
+            text = (DISCLOSURE if first_reply else "") + faq.answer
+            fields = {"text": text, "kind": "faq", "sources": [faq.id], "needs_human": False,
+                      "confidence": result.confidence, "reason": "Câu mẫu đã duyệt."}
+        else:
+            reply = brain.draft(history, knowledge.select_docs(docs, question),
+                                stage_guide(settings.playbook_path, contact.stage))
+            known = {d.id for d in docs}
+            sources = [s for s in reply.sources if s in known]
+            human = human or reply.needs_human or not reply.in_knowledge or needs_human_topic(reply.text)
+            fields = {"text": reply.text if reply.in_knowledge else NOT_IN_KNOWLEDGE, "kind": "ai",
+                      "sources": sources, "needs_human": human, "confidence": reply.confidence,
+                      "reason": reply.reason}
+            if not reply.in_knowledge:
+                with sessions() as session:
+                    session.add(MissingQuestion(conversation_id=conversation_id, question=mask_pii(question)))
+                    session.commit()
+    except AiUnavailable as exc:
+        flag(sessions, conversation_id, str(exc))
+        hold(sessions, settings, conversation_id, last.id, sender)
+        return
+
+    fields["confidence"] = min(max(float(fields["confidence"]), 0), 1)
+    draft_id = save_draft(sessions, conversation_id, last.id, fields)
+    if draft_id is None:
+        return
+    auto = fields["kind"] == "faq" or (
+        page.autonomy_level == "tu_gui_mac_dinh" and not fields["needs_human"] and bool(fields["sources"])
+        and fields["confidence"] >= settings.auto_confidence)
+    if auto and outbox.deliver(sessions, settings, draft_id, sender=sender) == "":
+        return
+    flag(sessions, conversation_id, "Cần người trả lời." if fields["needs_human"] else "Chờ duyệt.")
+    if fields["needs_human"]:
+        hold(sessions, settings, conversation_id, last.id, sender)
+
+
+def save_draft(sessions, conversation_id: int, last_id: int, fields: dict) -> int | None:
+    """Lưu bản soạn, trừ khi trong lúc soạn đã có tin mới hoặc người đó đã từ chối."""
+    with sessions() as session:
+        conversation = session.get(Conversation, conversation_id, with_for_update=True)
+        contact = session.get(Contact, conversation.contact_id)
+        newest = session.scalar(select(Message.id).where(Message.conversation_id == conversation_id)
+                                .order_by(Message.created_at.desc(), Message.id.desc()).limit(1))
+        if contact.opted_out_at or newest != last_id:
+            return None
+        draft = Draft(conversation_id=conversation_id, in_reply_to=last_id, **fields)
+        session.add(draft)
+        session.commit()
+        return draft.id
+
+
+def hold(sessions, settings, conversation_id: int, last_id: int, sender) -> None:
+    """Ngoài giờ duyệt: gửi một câu hẹn đã duyệt, tối đa một lần mỗi đêm. Bản soạn chính vẫn chờ người."""
+    now = utcnow()
+    if not settings.holding_message or not off_hours(now, settings.review_hour_start, settings.review_hour_end):
+        return
+    with sessions() as session:
+        conversation = session.get(Conversation, conversation_id, with_for_update=True)
+        contact = session.get(Contact, conversation.contact_id)
+        page = session.get(Page, contact.page_id)
+        if conversation.held_at and now - conversation.held_at < timedelta(hours=16):
+            return
+        if refusal(contact, conversation, page, auto=True, now=now):
+            return
+        conversation.held_at = now
+        draft = Draft(conversation_id=conversation_id, in_reply_to=last_id, text=settings.holding_message,
+                      kind="hen", needs_human=False, reason="Câu hẹn ngoài giờ.")
+        session.add(draft)
+        session.commit()
+        draft_id = draft.id
+    outbox.deliver(sessions, settings, draft_id, sender=sender)

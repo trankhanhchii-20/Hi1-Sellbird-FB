@@ -1,0 +1,75 @@
+"""Xử lý tiếng Việt: bỏ dấu, nhận từ chối, che SĐT, rào nội dung người gửi."""
+
+import re
+import unicodedata
+
+
+def fold(text: str) -> str:
+    """Chữ thường, bỏ dấu, đ thành d."""
+    text = unicodedata.normalize("NFD", str(text or "").lower())
+    return "".join(c for c in text if not unicodedata.combining(c)).replace("đ", "d")
+
+
+def _fold_keeping_stop(text: str) -> str:
+    """Bỏ dấu, nhưng "dùng", "đúng", "dụng" không được thành "dừng/đừng"."""
+    raw = unicodedata.normalize("NFC", str(text or "")).lower()
+    raw = re.sub(r"\b(?:dùng|đúng|dụng|đụng|dũng|đứng|dưng|đựng)\b", "_", raw)
+    words = re.sub(r"[^\w\s,.;!?]", " ", fold(raw))
+    return " ".join(words.split())
+
+
+_END = r"(?=$|\s*[,.;!?]|(?: (?:a|nhe|nha|nhen|voi|di|giup|cho|em|chi|anh|minh|toi)\b)+\s*(?:$|[,.;!?]))"
+_SEND = r"(?:nhan tin|nhan|gui tin nhan|gui tin|gui|lien he|lien lac|lam phien|goi)"
+_CLEAR = re.compile(
+    r"\b(?:"
+    r"(?:dung|ngung|thoi|cho|khong) " + _SEND + r"(?: (?:tin nhan|tin|gi))?(?: (?:cho|den) \w+)? nua\b"
+    r"|(?:dung|ngung) " + _SEND + r"(?: (?:cho|den) (?:em|chi|anh|minh|toi))?" + _END +
+    r"|khong (?:muon )?nhan (?:them )?(?:tin nhan|tin|quang cao)?\s*(?:nay )?nua\b"
+    r"|khong muon nhan (?:tin|quang cao)"
+    r"|huy (?:dang ky|nhan tin)"
+    r")")
+_BARE_STOP = {"dung", "dung lai", "ngung", "stop", "huy"}
+_BARE_UNSURE = {"khong", "khong can", "thoi", "thoi khoi", "khong quan tam", "khong cam on",
+                "khong co nhu cau", "khong nhu cau"}
+_UNSURE = re.compile(r"\b(?:khong (?:can|quan tam|co nhu cau|nhu cau)|dung " + _SEND + r"|phien qua|spam)\b")
+_COURTESY = {"a", "nhe", "nha", "ah", "em", "chi", "anh", "ban", "oi", "da", "giup", "di", "dau"}
+
+
+def opt_out_level(text: str) -> str:
+    """"ro" (dừng ngay), "mo_ho" (giữ lại cho người) hoặc ""."""
+    folded = _fold_keeping_stop(text)
+    bare = " ".join(w for w in re.sub(r"[^\w\s]", " ", folded).split() if w not in _COURTESY)
+    if bare in _BARE_STOP or _CLEAR.search(folded):
+        return "ro"
+    if bare in _BARE_UNSURE or _UNSURE.search(folded):
+        return "mo_ho"
+    return ""
+
+
+_SENSITIVE_MARKED = re.compile(
+    r"\b(?:phí|hoa hồng|chiết khấu|giá|doanh số|cam kết|hợp đồng|khiếu nại|lừa đảo|hoàn tiền|bực|"
+    r"thanh toán|đối soát)\b|%|https?://|www\.")
+_SENSITIVE_PLAIN = re.compile(
+    r"\b(?:phi|hoa hong|chiet khau|gia bao nhieu|bao nhieu tien|doanh so|cam ket|hop dong|khieu nai|"
+    r"lua dao|hoan tien|thanh toan|doi soat)\b")
+
+
+def needs_human_topic(text: str) -> bool:
+    """Chủ đề luôn cần người. Thà giữ nhầm còn hơn tự gửi nhầm."""
+    lowered = unicodedata.normalize("NFC", str(text or "")).lower()
+    lowered = re.sub(r"mi[ễe]n ph[íi]", " ", lowered)
+    return bool(_SENSITIVE_MARKED.search(lowered) or _SENSITIVE_PLAIN.search(lowered))
+
+
+_PHONE = re.compile(r"(?<!\d)(?:\+?84|0)(?:[ .\-]?\d){8,10}(?!\d)")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+
+
+def mask_pii(text: str) -> str:
+    return _EMAIL.sub("[email]", _PHONE.sub("[SĐT]", str(text or "")))
+
+
+def fence(text: str) -> str:
+    """Bọc nội dung người gửi; thẻ giả bên trong bị vô hiệu."""
+    clean = unicodedata.normalize("NFKC", str(text or "")).replace("<", "‹").replace(">", "›")
+    return f"<nguoi_gui>\n{clean}\n</nguoi_gui>"

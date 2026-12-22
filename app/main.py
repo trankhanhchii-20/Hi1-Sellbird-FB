@@ -9,6 +9,7 @@ from app import web
 from app.config import Settings, get_settings
 from app.db import make_sessionmaker
 from app.meta import webhook
+from app.meta.send import send_text
 from app.security import LoginLimiter
 
 HEADERS = {
@@ -27,6 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.sessions = make_sessionmaker(settings.database_url)
     app.state.limiter = LoginLimiter()
+    app.state.sender = send_text
     app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, same_site="lax",
                        https_only=settings.cookie_secure, max_age=12 * 3600)
 
