@@ -81,17 +81,19 @@ class Turn:
 
         self.edit(change)
 
-    def send(self, text: str, buttons: list | None = None, kind: str = "kich_ban", note: str = "") -> None:
+    def send(self, text: str, buttons: list | None = None, kind: str = "kich_ban", note: str = "") -> str:
+        """Trả về "" khi đã gửi; outbox.SUPERSEDED khi khách vừa nhắn thêm và lượt sau sẽ xử lý."""
         if self.first:
             text, self.first = f"{self.script['chao']}\n\n{text}", False
         draft_id = self.save(self.sessions, self.conversation_id, self.last_id, {
             "text": text[:outbox.MAX_CHARS], "kind": kind, "quick_replies": buttons or [],
             "needs_human": False, "reason": note or "Lời trong phễu tự động."})
         if draft_id is None:
-            return
+            return outbox.SUPERSEDED
         error = outbox.deliver(self.sessions, self.settings, draft_id, sender=self.sender)
-        if error:
+        if error and error != outbox.SUPERSEDED:
             self.flag(f"Chưa tự gửi được: {error}")
+        return error
 
     def flag(self, note: str) -> None:
         with self.sessions() as session:
@@ -102,8 +104,8 @@ class Turn:
     def stop(self, reason: str, note: str, text: str = "") -> None:
         """Ngừng kéo. Từ đây chỉ nhân viên dẫn tiếp."""
         self.remember(flow_off=reason)
-        if text:
-            self.send(text)
+        if text and self.send(text) == outbox.SUPERSEDED:
+            return
         self.flag(note)
 
     def sample(self, image_url: str, said: str, fetch) -> str | None:
@@ -202,14 +204,13 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
     start = "GET_STARTED" in payloads
     # "Theo" nghĩa là điều vừa hỏi đã có, hoặc khách đang làm đúng việc được hỏi.
     followed = not asked or start or other_product or after != before or asked != after
-    pulls = 0 if followed else int(facts.get("pulls") or 0) + 1
-    turn.remember(pulls=pulls)
+    pulls = 0 if followed else int(facts.get("pulls") or 0) + 1  # chỉ ghi khi câu hỏi thật sự đi
 
     if is_question:
         return reply_then_ask(turn, answer(result), after, pulls, sample, can_auto)
     if other_product:
-        turn.remember(asked="san_pham")
-        turn.send(turn.script["san_pham_khac"], [[turn.script["nut_nhan_vien"], "NHAN_VIEN"]])
+        if turn.send(turn.script["san_pham_khac"], [[turn.script["nut_nhan_vien"], "NHAN_VIEN"]]) == "":
+            turn.remember(asked="san_pham", pulls=pulls)
         return ""
     if after is None:
         finish(turn)
@@ -220,8 +221,11 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
     text, buttons = question(turn.script, after)
     if sample:
         text = f"{sample}\n\n{text}"
-    turn.remember(asked=after)
-    turn.send(text, buttons, kind="mau_bai" if sample else "kich_ban")
+    if turn.send(text, buttons, kind="mau_bai" if sample else "kich_ban") == outbox.SUPERSEDED:
+        if sample:  # bài mẫu chưa tới khách: lượt sau làm lại
+            turn.remember(anh="")
+        return ""
+    turn.remember(asked=after, pulls=pulls)
     if facts.get("anh") == "cho_nhan_vien" and image:
         turn.flag("Cần người làm bài mẫu cho ảnh khách gửi.")
     return ""
@@ -236,17 +240,26 @@ def reply_then_ask(turn: Turn, answered: tuple, after: str | None, pulls: int, s
         if sample:
             turn.send(sample, kind="mau_bai")
         turn.flag(f"Chờ trả lời: {asked_text[:200]}")
+        turn.remember(pulls=pulls)
         return "cho_nguoi"
     parts = [fields["text"], sample]
+    asking = {"pulls": pulls}
     if after and pulls <= MAX_PULLS:
         text, fields["quick_replies"] = question(turn.script, after)
         parts.append(text)
-        turn.remember(asked=after)
+        asking["asked"] = after
     fields["text"] = "\n\n".join(p for p in parts if p)[:outbox.MAX_CHARS]
     draft_id = turn.save(turn.sessions, turn.conversation_id, turn.last_id, fields)
     if draft_id is None:
         return ""
-    if not can_auto(fields) or outbox.deliver(turn.sessions, turn.settings, draft_id, sender=turn.sender):
+    auto = can_auto(fields)
+    error = outbox.deliver(turn.sessions, turn.settings, draft_id, sender=turn.sender) if auto else ""
+    if error == outbox.SUPERSEDED:
+        if sample:
+            turn.remember(anh="")
+        return ""
+    turn.remember(**asking)
+    if not auto or error:
         turn.flag("Chờ duyệt câu trả lời.")
     if after and pulls > MAX_PULLS:
         turn.stop("keo_2_lan", "Đã hỏi lại 2 lần mà khách chưa theo.")
@@ -257,7 +270,8 @@ def finish(turn: Turn) -> None:
     """Đủ thông tin và đã đồng ý cho gọi: xác nhận với khách rồi tự lập phiếu bàn giao."""
     facts = turn.contact().facts or {}
     when = TIMES.get(facts.get("gio_goi"), facts.get("gio_goi"))
-    turn.send(turn.script["hoan_tat"].replace("{gio}", str(when)))
+    if turn.send(turn.script["hoan_tat"].replace("{gio}", str(when))) == outbox.SUPERSEDED:
+        return  # khách vừa nhắn thêm (có thể là rút lại): chưa bàn giao vội
 
     def change(session, contact):
         if contact.consent_at is None:

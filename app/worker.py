@@ -1,7 +1,7 @@
 import logging
 import time
 
-from app import erase, hub, reminders
+from app import erase, hub, outbox, reminders
 from app.ai import Brain
 from app.config import get_settings
 from app.db import make_sessionmaker
@@ -19,6 +19,7 @@ def main() -> None:
         try:
             if time.monotonic() >= next_hub_check:
                 next_hub_check = time.monotonic() + 60
+                outbox.release_stuck(sessions)
                 hub.maybe_send(sessions, settings)
                 reminders.run(sessions, settings)
                 erase.run_retention(sessions, settings)

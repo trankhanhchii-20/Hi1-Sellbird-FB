@@ -136,6 +136,13 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
         flag(sessions, conversation_id, "Đã chuyển Merchant: nhân viên Merchant trả lời.")
         return
     last = messages[-1]
+    with sessions() as session:
+        tried = session.scalar(select(Draft.id).where(
+            Draft.conversation_id == conversation_id, Draft.in_reply_to == last.id,
+            Draft.status.in_(("dang_gui", "loi_gui"))).limit(1))
+    if tried:  # việc chạy lại sau sự cố: không gửi lần hai
+        flag(sessions, conversation_id, outbox.UNSURE)
+        return
     trailing = []
     for message in reversed(messages):
         if message.direction != "in":
@@ -202,7 +209,7 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
         return
     # Khách đã xin gặp người hay đang bực: từ đó không tự gửi nữa.
     auto = not (page.auto_flow and flow_off) and can_auto(fields, page, settings)
-    if auto and outbox.deliver(sessions, settings, draft_id, sender=sender) == "":
+    if auto and outbox.deliver(sessions, settings, draft_id, sender=sender) in ("", outbox.SUPERSEDED):
         return
     flag(sessions, conversation_id, "Cần người trả lời." if fields["needs_human"] else "Chờ duyệt.")
     if fields["needs_human"]:
@@ -243,4 +250,7 @@ def hold(sessions, settings, conversation_id: int, last_id: int, sender) -> None
         session.add(draft)
         session.commit()
         draft_id = draft.id
-    outbox.deliver(sessions, settings, draft_id, sender=sender)
+    if outbox.deliver(sessions, settings, draft_id, sender=sender) == outbox.SUPERSEDED:
+        with sessions() as session:  # chưa gửi được câu hẹn thì lần sau vẫn gửi
+            session.get(Conversation, conversation_id).held_at = None
+            session.commit()
