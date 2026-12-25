@@ -32,6 +32,24 @@ lời mình trong giờ làm việc.", mỗi giờ tối đa một lần. Ngoài
 mỗi đêm một lần. Nhân viên đã vào trả lời thì agent không gửi nữa.
 Đổi câu bằng `HOLDING_MESSAGE_FLOW`; để trống là tắt.
 
+## Tự gửi link nộp hồ sơ
+
+Khanni chốt ngày 25/12/2026. Công tắc riêng theo Page ở trang Thiết lập, mặc định tắt, chỉ chạy cùng Phễu tự động.
+
+**Chưa bật với khách thật** cho tới khi web thu hồ sơ nhận hồ sơ thật. Ngày 25/12/2026 web còn ghi "Bản mô phỏng:
+chưa nối Google Drive" và có nút "Điền dữ liệu mẫu".
+
+Nhà bán đủ 5 điều và chọn giờ gọi thì câu xác nhận kèm link, một lần, trong Messenger. Chỉ gửi khi:
+
+- có đăng ký kinh doanh và đúng nhóm hàng Hi1 nhận;
+- không còn việc hay câu hỏi nào chờ nhân viên;
+- biết rõ sản phẩm: khách tự nói tên, hoặc agent đã làm được bài mẫu từ ảnh;
+- không thấy dấu hiệu thực phẩm chức năng, thuốc, mỹ phẩm, rượu bia, hóa chất trong lời khách và bài mẫu.
+
+Còn lại khách chỉ nhận câu xác nhận như cũ. Phiếu Merchant ghi giờ đã gửi link, hoặc vì sao chưa gửi để Merchant tự
+quyết. Bộ lọc nhóm hàng dựa vào từ khóa và Claude nên có thể sót: Merchant vẫn kiểm khi gọi.
+Đổi link bằng `ONBOARDING_URL` (phải là https), đổi lời bằng `ONBOARDING_TEXT` (giữ `{link}`).
+
 ## Tự nhắn người bình luận
 
 Khanni chốt ngày 25/12/2026. Bật ở trang Thiết lập, theo từng Page, mặc định tắt. Nên bật cùng Phễu tự động; nếu

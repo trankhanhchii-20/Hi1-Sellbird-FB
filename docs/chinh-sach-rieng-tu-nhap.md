@@ -28,6 +28,8 @@ thể gửi cho bạn một tin nhắn riêng; nếu bạn không trả lời, c
   khác của tin nhắn, kể cả tên nếu bạn viết trong tin, được gửi đi. Ảnh sản phẩm bạn gửi cũng được gửi đi
   (nguyên ảnh, không che) để làm bài đăng mẫu.
 - Tin báo nội bộ qua Zalo hoặc email chỉ chứa đường dẫn, không chứa dữ liệu của bạn.
+- Web thu hồ sơ mở gian hàng, nếu bạn nộp hồ sơ ở đó: [nơi lưu giấy đăng ký kinh doanh, tài khoản ngân hàng; có ở
+  ngoài Việt Nam không]. Luật sư cần xem mục này trước khi bật gửi link.
 - Máy chủ của chúng tôi đặt tại [nhà cung cấp, Việt Nam].
 
 ## Thời gian lưu

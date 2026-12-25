@@ -14,9 +14,9 @@ from sqlalchemy import select
 from app import handoff, outbox, stages
 from app.ai import AiTemporary, AiUnavailable
 from app.meta.media import fetch_image
-from app.models import AuditLog, Consent, Contact, Conversation, Handoff, utcnow
+from app.models import AuditLog, Consent, Contact, Conversation, Draft, Handoff, Message, Page, utcnow
 from app.policy import VIETNAM
-from app.textutil import find_phone, opt_out_level
+from app.textutil import find_phone, opt_out_level, regulated_goods
 
 log = logging.getLogger("hi1.flow")
 
@@ -235,6 +235,12 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
                  "gio_goi": result.gio_goi if asked == "gio" else "",
                  "dkkd": "" if result.dkkd == "chua_ro" else result.dkkd}
         heard = {k: v.strip()[:300] for k, v in heard.items() if v and v.strip()}
+        if result.hop_nganh != "chua_ro":
+            heard["hop_nganh"] = result.hop_nganh
+        elif heard.get("san_pham") and heard["san_pham"] != (turn.contact().facts or {}).get("san_pham"):
+            heard["hop_nganh"] = "chua_ro"  # đổi sản phẩm thì nhóm hàng cũ không còn đúng
+        if result.nganh_can_xem_ky:
+            heard["can_xem_ky"] = "co"
         if heard:
             turn.remember(**heard)
 
@@ -327,11 +333,40 @@ def reply_then_ask(turn: Turn, answered: tuple, after: str | None, pulls: int, s
     return "" if auto else "cho_nguoi"
 
 
+def link_blocker(session, contact: Contact, conversation: Conversation) -> str:
+    """Vì sao chưa tự gửi link nộp hồ sơ; "" nghĩa là gửi được."""
+    facts = contact.facts or {}
+    if conversation.needs_human:
+        return "còn việc hoặc câu hỏi chờ nhân viên"
+    if facts.get("dkkd") != "co":
+        return "chưa rõ đăng ký kinh doanh"
+    if facts.get("hop_nganh") != "co":
+        return "chưa rõ có đúng nhóm hàng Hi1 nhận không"
+    if facts.get("san_pham") in PRODUCT_GROUPS.values() and facts.get("anh") != "da_gui_mau":
+        return "khách mới chọn nhóm hàng, chưa nói rõ sản phẩm"
+    said = [facts.get("san_pham") or "", *session.scalars(select(Message.text).where(
+        Message.conversation_id == conversation.id, Message.direction == "in")),
+        *session.scalars(select(Draft.text).where(
+            Draft.conversation_id == conversation.id, Draft.kind == "mau_bai"))]
+    if facts.get("can_xem_ky") or regulated_goods("\n".join(said)):
+        return "có thể thuộc nhóm cần xem giấy tờ kỹ (thực phẩm chức năng, mỹ phẩm, rượu bia, hóa chất)"
+    return ""
+
+
 def finish(turn: Turn) -> None:
     """Đủ thông tin và đã đồng ý cho gọi: xác nhận với khách rồi tự lập phiếu bàn giao."""
     facts = turn.contact().facts or {}
     when = TIMES.get(facts.get("gio_goi"), facts.get("gio_goi"))
-    error = turn.send(turn.script["hoan_tat"].replace("{gio}", str(when)))
+    text, url = turn.script["hoan_tat"].replace("{gio}", str(when)), turn.settings.onboarding_url.strip()
+    with turn.sessions() as session:
+        conversation = session.get(Conversation, turn.conversation_id)
+        contact = session.get(Contact, conversation.contact_id)
+        enabled = session.get(Page, contact.page_id).auto_link and url.startswith("https://")
+        blocker = link_blocker(session, contact, conversation) if enabled else ""
+    with_link = enabled and not blocker
+    if with_link:
+        text = f"{text}\n\n{turn.settings.onboarding_text.replace('{link}', url)}"
+    error = turn.send(text)
     if error == outbox.SUPERSEDED:
         return  # khách vừa nhắn thêm (có thể là rút lại): chưa bàn giao vội
 
@@ -341,7 +376,14 @@ def finish(turn: Turn) -> None:
             session.add(Consent(contact_id=contact.id, purpose="goi_huong_dan_mo_shop",
                                 text_shown=turn.script["hoi"]["gio"]["cau"]))
         summary = handoff.draft_summary(session, contact)
-        summary = f"Hẹn gọi: {when} (chọn ngày {utcnow().astimezone(VIETNAM):%d/%m})\n\n{summary}"
+        now = utcnow().astimezone(VIETNAM)
+        link = ""
+        if with_link and not error:
+            link = f"\nLink nộp hồ sơ: đã gửi lúc {now:%H:%M ngày %d/%m}."
+            session.add(AuditLog(action="tu_gui_link_ho_so", target=f"contact:{contact.id}"))
+        elif enabled:
+            link = f"\nLink nộp hồ sơ: CHƯA gửi, vì {blocker or 'tin xác nhận gửi lỗi, xem lại hội thoại'}."
+        summary = f"Hẹn gọi: {when} (chọn ngày {now:%d/%m}){link}\n\n{summary}"
         handoff.create(session, contact, None, summary=summary, items=["3"],
                        segment="", assignee_id=None)
 

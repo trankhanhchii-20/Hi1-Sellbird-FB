@@ -66,6 +66,7 @@ class Page(Id, Base):
     auto_send_paused: Mapped[bool] = mapped_column(default=False)
     auto_flow: Mapped[bool] = mapped_column(default=False, server_default="false")  # phễu tự động
     auto_comment: Mapped[bool] = mapped_column(default=False, server_default="false")  # tự nhắn người bình luận
+    auto_link: Mapped[bool] = mapped_column(default=False, server_default="false")  # tự gửi link nộp hồ sơ
     auto_groups: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")  # id câu mẫu được bật
 
 

@@ -54,6 +54,27 @@ _SENSITIVE_PLAIN = re.compile(
     r"lua dao|hoan tien|thanh toan|doi soat)\b")
 
 
+_REGULATED = (
+    r"thực phẩm chức năng|tpcn|thực phẩm bảo vệ sức khỏe|viên uống|viên nang|viên sủi|collagen|giảm cân|thuốc|"
+    r"mỹ phẩm|mĩ phẩm|serum|son môi|son dưỡng|kem dưỡng|kem trộn|kem chống nắng|kem face|dưỡng da|trị mụn|"
+    r"sữa rửa mặt|sữa tắm|dầu gội|xà phòng|xà bông|nước hoa|"
+    r"rượu|bia|đồ uống có cồn|"
+    r"hóa chất|hoá chất|phân bón|trừ sâu|diệt cỏ|tẩy rửa|nước giặt|bột giặt|nước rửa chén|nước rửa bát|nước lau sàn")
+_REGULATED_MARKED = re.compile(rf"\b(?:{_REGULATED})\b")
+_REGULATED_PLAIN = re.compile(rf"\b(?:{fold(_REGULATED)})\b")
+
+
+def regulated_goods(text: str) -> bool:
+    """Nhóm hàng cần xem giấy tờ kỹ: thực phẩm chức năng, mỹ phẩm, rượu bia, hóa chất. Thà nhầm còn hơn sót.
+
+    Chỉ so dạng bỏ dấu với dòng gõ không dấu, để "kích thước" không thành "thuốc".
+    """
+    for line in unicodedata.normalize("NFC", str(text or "")).lower().splitlines():
+        if _REGULATED_MARKED.search(line) or (fold(line) == line and _REGULATED_PLAIN.search(line)):
+            return True
+    return False
+
+
 def erase_request(text: str) -> bool:
     """Người gửi muốn xóa dữ liệu của mình. Thà báo nhầm cho người còn hơn bỏ sót."""
     return bool(re.search(r"\b(xoa|go)\b.{0,30}\b(du lieu|thong tin|so dien thoai|sdt|so cua)\b", fold(text)))

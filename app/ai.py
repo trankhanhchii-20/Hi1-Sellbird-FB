@@ -49,6 +49,7 @@ class Classification(BaseModel):
     la_cau_hoi: bool = False
     khong_muon: bool = False
     gap_nhan_vien: bool = False
+    nganh_can_xem_ky: bool = False
 
 
 class CommentIntent(BaseModel):
@@ -96,6 +97,7 @@ chưa nói thì để "".
 hop_nganh: co nếu là đặc sản, OCOP, nông sản, hàng của HTX hoặc cơ sở sản xuất;
 khong nếu rõ là ngành khác; còn lại chua_ro.
 dong_y_mo_shop: true chỉ khi người gửi nói rõ muốn mở gian hàng hoặc hỏi thủ tục mở.
+nganh_can_xem_ky: true nếu họ bán thực phẩm chức năng, thuốc, mỹ phẩm, rượu bia hoặc hóa chất.
 gia: giá người gửi nói; gio_goi: giờ họ muốn được gọi; chưa nói thì để "".
 dkkd: co hoặc chua khi họ nói về đăng ký kinh doanh của mình, còn lại chua_ro.
 la_cau_hoi: true nếu tin mới nhất hỏi điều gì đó cần trả lời.

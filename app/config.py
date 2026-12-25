@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     comment_auto_text: str = (  # agent tự gửi, nên phải nói rõ là tự động
         "Dạ em chào mình, em là trợ lý tự động của Hi1 ạ. Em thấy mình vừa bình luận trên trang. "
         "Mình đang bán sản phẩm gì để em hỗ trợ mở gian hàng ạ? Không muốn nhận tin thì mình nhắn Dừng giúp em.")
+    onboarding_url: str = "https://hi1-thu-ho-so-nha-ban.vercel.app"  # web thu hồ sơ, chỉ gửi khi Page bật
+    onboarding_text: str = (
+        "Trong lúc chờ, mình có thể gửi trước hồ sơ mở gian hàng tại: {link}\n"
+        "- Số điện thoại quản trị không đổi được sau khi tạo shop, mình chọn số dùng lâu dài ạ.\n"
+        "- Tài khoản ngân hàng đứng tên công ty hoặc hộ kinh doanh.\n"
+        "Vướng chỗ nào mình cứ để đó, nhân viên gọi sẽ hướng dẫn. Gian hàng chỉ mở khi hồ sơ được duyệt ạ.")
     public_url: str = ""  # ví dụ https://sellbird.example.vn, dùng cho link trong tin báo
     zalo_bot_token: str = ""
     zalo_chat_ids: str = ""  # cách nhau bằng dấu phẩy

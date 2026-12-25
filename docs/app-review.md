@@ -34,14 +34,15 @@ Phụ thuộc giữa các quyền ngoài `ads_management` lấy từ bản tóm 
   (product, photo, business registration, phone, preferred call time) and sends pre-approved answers. Questions about
   fees, contracts or complaints, and anything outside the approved knowledge base, are answered by our staff from a
   shared inbox. When someone who appears to want to sell comments on our post, the assistant sends one private reply
-  within 7 days and continues only if they answer. We only message within the 24-hour window. Users can ask for a
+  within 7 days and continues only if they answer. When a seller has given all the details and agreed to a call, the
+  assistant may send a link to our own form for submitting shop documents. We only message within the 24-hour window. Users can ask for a
   person at any time, and stop at any time by sending "Dừng".
 - **pages_manage_metadata:** Subscribe our own Page to webhooks so incoming messages and comments reach the inbox.
 - **pages_show_list:** Identify the Pages we manage and obtain their access tokens.
 - **pages_read_engagement:** Read comments on our Page posts so our automated assistant, or our staff, can send one
   private reply to people who ask about selling on Hi1.
 
-Mô tả trên đúng khi Page bật **Phễu tự động** và **Tự nhắn người bình luận**. Quay video với hai công tắc đang bật;
+Mô tả trên đúng khi Page bật **Phễu tự động**, **Tự nhắn người bình luận** và **Tự gửi link nộp hồ sơ**. Quay video với ba công tắc đang bật;
 nếu quyết định không bật thì sửa lại mô tả trước khi nộp.
 
 Nếu form hỏi loại trải nghiệm, khai là **kết hợp bot và người (hybrid)**, vì phí và hợp đồng do nhân viên trả lời.
