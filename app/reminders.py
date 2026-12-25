@@ -57,7 +57,7 @@ def run(sessions: sessionmaker, settings, now=None, sender=send_text) -> None:
             slot = flow.missing(contact) if in_flow else None
             if slot:  # trong phễu: tự nhắc đúng điều còn thiếu
                 script = flow.load(settings.flow_path)
-                question, buttons = flow.question(script, slot)
+                question, buttons = flow.question(script, settings, slot, facts)
                 draft = Draft(conversation_id=conversation.id, kind="kich_ban", quick_replies=buttons,
                               text=f"{script['nhac']}\n\n{question}", reason="Tự nhắc một lần.",
                               needs_human=False)

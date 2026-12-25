@@ -28,7 +28,8 @@ SEGMENTS = {
     "diem_ban_ocop": "Điểm bán OCOP",
     "ho_kinh_doanh": "Hộ kinh doanh",
 }
-FACTS = {"san_pham": "Sản phẩm", "gia": "Giá", "tinh": "Tỉnh", "dkkd": "Đăng ký kinh doanh",
+FACTS = {"san_pham": "Sản phẩm", "gia": "Giá", "quy_cach": "Quy cách",
+         "noi_san_xuat": "Nơi sản xuất", "tinh": "Tỉnh", "dkkd": "Đăng ký kinh doanh",
          "anh": "Bài mẫu",
          "nguoi_quyet_dinh": "Người quyết định"}
 

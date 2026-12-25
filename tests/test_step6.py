@@ -16,6 +16,8 @@ from app.meta.send import quick_reply
 from app.models import Consent, Contact, Conversation, Draft, Handoff, Message, Page, utcnow
 
 IMAGE = "https://scontent.xx.fbcdn.net/v/man.jpg"
+MAN = {"san_pham": "Mận sấy dẻo", "gia": "90.000đ", "quy_cach": "túi 500 g", "noi_san_xuat": "Sơn La",
+       "hop_nganh": "co"}
 
 
 class Bot(FakeBrain):
@@ -23,7 +25,7 @@ class Bot(FakeBrain):
 
     def __init__(self, said=None, **kwargs):
         super().__init__(**kwargs)
-        self.said, self.title = said or {}, "Mận sấy Sơn La"
+        self.said, self.description, self.asked_with = said or {}, "Quả dẻo, màu nâu đỏ.", []
 
     def classify(self, history, docs):
         last = history[-1][1]
@@ -31,7 +33,8 @@ class Bot(FakeBrain):
         return super().classify(history, docs)
 
     def sample(self, image, media_type, said):
-        return Sample(title=self.title, description="Mận sấy dẻo, đóng gói.", unclear=False)
+        self.asked_with.append(said)
+        return Sample(description=self.description, unclear=False)
 
 
 def fetch(url):
@@ -71,9 +74,10 @@ class Chat:
         return self.event(message={"mid": f"in_{self.n}", "text": title,
                                    "quick_reply": {"payload": payload}})
 
-    def photo(self):
+    def photo(self, caption=None, url=IMAGE):
+        text = {"text": caption} if caption else {}
         return self.event(message={"mid": f"in_{self.n}", "attachments": [
-            {"type": "image", "payload": {"url": IMAGE}}]})
+            {"type": "image", "payload": {"url": url}}]} | text)
 
     def start(self):
         return self.event(postback={"mid": f"pb_{self.n}", "title": "Bắt đầu", "payload": "GET_STARTED"})
@@ -84,13 +88,13 @@ class Chat:
 
 
 def test_full_path_to_handoff(shop, client):
-    chat = Chat(shop, client)
+    chat = Chat(shop, client, Bot({"mận sấy": MAN}))
     first = chat.start()
-    assert "trợ lý" in first and "sản phẩm gì" in first
-    assert chat.sender.buttons[-1][-1] == "NHAN_VIEN" and "SP:dac_san" in chat.sender.buttons[-1]
-    assert "ảnh" in chat.tap("SP:dac_san")
-    sample = chat.photo()
-    assert "BẢN XEM TRƯỚC" in sample and "Mận sấy Sơn La" in sample and "đăng ký kinh doanh" in sample
+    assert "trợ lý" in first and all(w in first for w in ("ảnh", "tên", "giá", "quy cách", "nơi sản xuất", "Ví dụ"))
+    assert chat.sender.buttons[-1] == ["ANH:bo_qua", "NHAN_VIEN"]
+    sample = chat.photo(caption="mận sấy 90k, túi 500 g, Sơn La")
+    assert "BẢN XEM TRƯỚC" in sample and "Mận sấy dẻo\nQuả dẻo" in sample and "đăng ký kinh doanh" in sample
+    assert "Giá: 90.000đ\nQuy cách: túi 500 g\nNơi sản xuất: Sơn La" in sample and "Thông tin đúng chưa ạ?" in sample
     assert "số điện thoại" in chat.tap("DKKD:co")
     assert "user_phone_number" in chat.sender.buttons[-1]
     assert "lúc nào" in chat.tap("+84912345678", "+84912345678")
@@ -109,15 +113,15 @@ def test_skips_what_customer_already_said(shop, client):
     bot = Bot({"mận": {"san_pham": "mận sấy", "dkkd": "co"}})
     chat = Chat(shop, client, bot)
     reply_text = chat.type("chị làm mận sấy, có hộ kinh doanh rồi")
-    assert "ảnh" in reply_text and "sản phẩm gì" not in reply_text
+    assert "ảnh" in reply_text and "đăng ký" not in reply_text
     assert chat.one(Contact).stage == "du_dieu_kien"
 
 
 def test_pulls_back_twice_then_hands_to_staff(shop, client):
     chat = Chat(shop, client)
     chat.start()
-    assert "sản phẩm gì" in chat.type("alo")
-    assert "sản phẩm gì" in chat.type("hmm")
+    assert "1 ảnh sản phẩm" in chat.type("alo")
+    assert "1 ảnh sản phẩm" in chat.type("hmm")
     assert "nhân viên" in chat.type("kệ đi")
     assert chat.one(Contact).facts["flow_off"] == "keo_2_lan" and chat.one(Conversation).needs_human
     count = len(chat.sender.sent)
@@ -133,7 +137,7 @@ def test_answers_side_question_then_asks_one_thing(shop, client):
     chat = Chat(shop, client, Bot({"thế nào": {"la_cau_hoi": True, "faq_id": "faq-mo-shop"}}))
     chat.start()
     text = chat.type("mở shop thế nào em?")
-    assert text.index("nhân viên sẽ hướng dẫn") < text.index("sản phẩm gì")
+    assert text.index("nhân viên sẽ hướng dẫn") < text.index("1 ảnh sản phẩm")
     assert chat.sender.buttons[-1][-1] == "NHAN_VIEN"
 
 
@@ -174,12 +178,11 @@ def test_stop_word_still_wins(shop, client):
 
 
 def test_sample_with_invented_claim_goes_to_staff(shop, client):
-    bot = Bot()
-    bot.title = "Mận sấy OCOP"
+    bot = Bot({"mận": MAN})
+    bot.description = "Mận đạt OCOP."
     chat = Chat(shop, client, bot)
     chat.start()
-    chat.tap("SP:dac_san")
-    text = chat.photo()
+    text = chat.photo(caption="mận sấy")
     assert "OCOP" not in text and "đăng ký kinh doanh" in text
     assert chat.one(Contact).facts["anh"] == "cho_nhan_vien" and chat.one(Conversation).needs_human
 

@@ -5,7 +5,9 @@ Bật theo từng Page ở trang Thiết lập (mặc định tắt). Chạy m�
 
     docker compose run --rm web python -m app.cli setup-messenger <PAGE_ID>
 
-Lời agent nằm ở `playbooks/luong-tu-dong.yaml`.
+Lời agent nằm ở `playbooks/luong-tu-dong.yaml`. Riêng lời xin ảnh, hỏi tên và sửa bài mẫu nằm ở cấu hình
+(`ASK_PHOTO_TEXT`, `ASK_NAME_TEXT`, `SAMPLE_CHECK_TEXT`, `ASK_FIX_TEXT`): câu `hoi.anh` trong tệp kịch bản chỉ còn dùng khi
+đã biết tên và phải xin ảnh lần nữa.
 
 ## Cách chạy
 
@@ -46,7 +48,7 @@ Nhà bán đủ 5 điều và chọn giờ gọi thì câu xác nhận kèm link
 
 - có đăng ký kinh doanh và đúng nhóm hàng Hi1 nhận;
 - không còn việc hay câu hỏi nào chờ nhân viên;
-- biết rõ sản phẩm: khách tự nói tên, hoặc agent đã làm được bài mẫu từ ảnh;
+- biết rõ sản phẩm: khách tự nói tên, không chỉ bấm nút nhóm hàng;
 - không thấy dấu hiệu thực phẩm chức năng, thuốc, mỹ phẩm, rượu bia, hóa chất trong lời khách và bài mẫu.
 
 Còn lại khách chỉ nhận câu xác nhận như cũ. Phiếu Merchant ghi giờ đã gửi link, hoặc vì sao chưa gửi để Merchant tự
@@ -69,7 +71,15 @@ không, người bình luận trả lời rồi vẫn phải chờ nhân viên d
 
 ## Bài mẫu
 
-Claude xem ảnh và viết tiêu đề, mô tả, luôn ghi "bản xem trước". Có từ công dụng, chứng nhận (OCOP,
+Câu mở đầu xin một lần: ảnh, tên, giá, quy cách, nơi sản xuất, kèm một dòng ví dụ (Khanni yêu cầu 25/12/2026).
+Bắt buộc chỉ ảnh và tên; điều khác thiếu thì để "…" trong bài, không hỏi thêm. Chỉ có ảnh thì agent hỏi tên, không
+đoán theo ảnh. Tên, giá, quy cách, nơi sản xuất lấy đúng lời nhà bán; Claude chỉ viết phần mô tả. Ảnh khác hẳn tên
+nhà bán nói thì chuyển nhân viên.
+
+Cuối bài hỏi "Thông tin đúng chưa ạ?". Nhà bán sửa thì làm lại bài, tối đa 3 lần rồi chuyển nhân viên. Nhà bán không
+sửa mà trả lời câu tiếp theo thì coi như đúng.
+
+Bài luôn ghi "bản xem trước". Có từ công dụng, chứng nhận (OCOP,
 hữu cơ...) mà khách không nói thì không gửi, chuyển nhân viên. Bộ lọc theo từ khóa không bắt được mọi
 mô tả sai: tuần đầu nên đọc lại các bài đã gửi. Ảnh không được lưu trên máy chủ, chỉ lưu đường dẫn Meta.
 

@@ -2,7 +2,7 @@
 
 import pytest
 from test_step2 import env, every, one, set_page  # noqa: F401
-from test_step6 import Bot, Chat, shop  # noqa: F401
+from test_step6 import MAN, Bot, Chat, shop  # noqa: F401
 from test_step8 import Flaky
 from test_web import login
 
@@ -51,22 +51,20 @@ def test_off_by_default(shop, client):  # noqa: F811
 
 
 def test_photo_sample_names_the_product(linked, client):
-    chat = Chat(linked, client)
+    chat = Chat(linked, client, Bot({"mận": MAN}))
     chat.start()
-    chat.tap("SP:dac_san")
-    chat.photo()
+    chat.photo(caption="mận sấy")
     chat.tap("DKKD:co")
     chat.type(PHONE)
     assert LINK in chat.tap("GIO:sang_mai")
 
 
-@pytest.mark.parametrize("title", ["Rượu mận Sơn La", "Serum mận"])
-def test_regulated_goods_seen_in_the_photo_wait(linked, client, title):
-    chat = Chat(linked, client)
-    chat.bot.title = title
+@pytest.mark.parametrize("description", ["Chai rượu mận.", "Lọ serum mận."])
+def test_regulated_goods_seen_in_the_photo_wait(linked, client, description):
+    chat = Chat(linked, client, Bot({"mận": MAN}))
+    chat.bot.description = description
     chat.start()
-    chat.tap("SP:dac_san")
-    chat.photo()
+    chat.photo(caption="mận nhà làm")
     chat.tap("DKKD:co")
     chat.type(PHONE)
     assert LINK not in chat.tap("GIO:sang_mai")
@@ -94,6 +92,7 @@ def test_unsure_products_wait_for_merchant(linked, client, facts, note):
 def test_changed_product_forgets_the_old_group(linked, client):
     chat = Chat(linked, client, Bot({"đồ điện": {"san_pham": "đồ điện cũ"}}))
     chat.start()
+    chat.tap("ANH:bo_qua")
     chat.tap("SP:nong_san")
     chat.type("à chị bán đồ điện")
     assert LINK not in finish(chat)

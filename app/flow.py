@@ -20,8 +20,10 @@ from app.textutil import find_phone, opt_out_level, regulated_goods
 
 log = logging.getLogger("hi1.flow")
 
-SLOTS = ("san_pham", "anh", "dkkd", "sdt", "gio")
+SLOTS = ("anh", "san_pham", "dkkd", "sdt", "gio")  # ảnh trước: câu xin ảnh xin luôn tên và các điều khác
 MAX_PULLS = 2
+MAX_FIXES = 3  # làm lại bài mẫu quá số lần này thì chuyển nhân viên
+DETAILS = {"san_pham": "Tên sản phẩm", "gia": "Giá", "quy_cach": "Quy cách", "noi_san_xuat": "Nơi sản xuất"}
 PRODUCT_GROUPS = {"nong_san": "Nông sản", "dac_san": "Đặc sản chế biến", "thu_cong": "Đồ thủ công"}
 TIMES = {"sang_mai": "sáng mai", "chieu_mai": "chiều mai", "toi_mai": "tối mai"}
 # Lời khen hay chứng nhận mà AI không được tự thêm vào bài mẫu, trừ khi nhà bán tự nói.
@@ -34,19 +36,31 @@ def load(path: str) -> dict:
     return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
 
 
+def product_name(facts: dict) -> str:
+    """Tên sản phẩm do nhà bán nói. Nút nhóm hàng ("Nông sản") chưa phải là tên."""
+    name = facts.get("san_pham") or ""
+    return "" if name in PRODUCT_GROUPS.values() else name
+
+
 def missing(contact: Contact) -> str | None:
     facts = contact.facts or {}
     for slot in SLOTS:
+        if slot == "san_pham" and facts.get("anh") == "cho_ten" and not product_name(facts):
+            return slot
         if not (contact.phone_enc if slot == "sdt" else facts.get("gio_goi" if slot == "gio" else slot)):
             return slot
     return None
 
 
-def question(script: dict, slot: str) -> tuple[str, list]:
+def question(script: dict, settings, slot: str, facts: dict) -> tuple[str, list]:
     spec = script["hoi"][slot]
-    buttons = [list(b) for b in spec.get("nut") or []]
+    text, buttons = spec["cau"], [list(b) for b in spec.get("nut") or []]
+    if slot == "anh" and (facts.get("asked") != "anh" or not product_name(facts)):
+        text = settings.ask_photo_text
+    elif slot == "san_pham" and facts.get("anh") == "cho_ten":
+        text, buttons = settings.ask_name_text, []
     buttons.append([script["nut_nhan_vien"], "NHAN_VIEN"])
-    return spec["cau"], buttons
+    return text, buttons
 
 
 CAUTION = {
@@ -160,9 +174,17 @@ class Turn:
             return
         self.flag(note)
 
+    def last_image(self) -> str:
+        with self.sessions() as session:
+            return session.scalar(select(Message.image_url).where(
+                Message.conversation_id == self.conversation_id, Message.direction == "in",
+                Message.image_url != "").order_by(Message.id.desc()).limit(1)) or ""
+
     def sample(self, image_url: str, said: str, fetch) -> str | None:
-        """Bài mẫu từ ảnh, hoặc None nếu phải để người làm."""
+        """Bài mẫu từ ảnh và điều nhà bán đã nói, hoặc None nếu phải để người làm."""
         facts = self.contact().facts or {}
+        known = [f"{label}: {facts[key]}" for key, label in DETAILS.items() if facts.get(key)]
+        said = "\n".join([*known, said]).strip()
         try:
             data, media_type = fetch(image_url)
             result = self.brain.sample(data, media_type, said)
@@ -171,14 +193,12 @@ class Turn:
                 raise  # cả lượt sẽ chạy lại sau ít phút
             log.warning("Không làm được bài mẫu: %s", type(exc).__name__)
             return None
-        body = f"{result.title}\n{result.description}".strip()
+        lines = [f"{label}: {facts.get(key) or '…'}" for key, label in DETAILS.items() if key != "san_pham"]
+        body = "\n".join([facts["san_pham"], result.description.strip()[:700], *lines])
         added = [m.group() for m in CLAIMS.finditer(body) if m.group().lower() not in said.lower()]
-        if result.unclear or added or find_phone(body) or not result.title:
+        if result.unclear or added or find_phone(body) or not result.description.strip():
             return None
-        if not facts.get("san_pham"):
-            self.remember(san_pham=result.title[:300])
-        price = facts.get("gia") or "mình cho em biết giá ạ"
-        return f"{self.script['dau_bai_mau']}\n\n{body[:1200]}\nGiá: {price}"
+        return f"{self.script['dau_bai_mau']}\n\n{body}\n\n{self.settings.sample_check_text}"
 
 
 def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_image) -> str:
@@ -193,7 +213,8 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
              and not re.fullmatch(r"[\s+\d().-]{8,}", m.text)]
     said = "\n".join(typed)
     before = missing(turn.contact())
-    asked = (turn.contact().facts or {}).get("asked")
+    had = turn.contact().facts or {}
+    asked = had.get("asked")
 
     if "NHAN_VIEN" in payloads:
         turn.stop("nhan_vien", "Khách muốn gặp nhân viên.", turn.script["chuyen_nhan_vien"])
@@ -232,6 +253,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
             return ""
         heard = {"san_pham": result.san_pham, "tinh": result.tinh, "gia": result.gia,
                  "nguoi_quyet_dinh": result.nguoi_quyet_dinh,
+                 "quy_cach": result.quy_cach, "noi_san_xuat": result.noi_san_xuat,
                  "gio_goi": result.gio_goi if asked == "gio" else "",
                  "dkkd": "" if result.dkkd == "chua_ro" else result.dkkd}
         heard = {k: v.strip()[:300] for k, v in heard.items() if v and v.strip()}
@@ -246,10 +268,24 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
 
     turn.ticket()  # trước khi làm bài mẫu hay gửi tin, để việc đó hỏng cũng không mất số
     facts = turn.contact().facts or {}
-    sample = None
-    if image and facts.get("anh") != "da_gui_mau":
-        sample = turn.sample(image, said, fetch)
-        turn.remember(anh="da_gui_mau" if sample else "cho_nhan_vien")
+    sample, vague = None, False
+    fix = result.sua_bai_mau if result and facts.get("anh") == "da_gui_mau" else "khong"
+    if fix != "khong":
+        fixes = int(facts.get("lan_sua") or 0) + 1
+        if fixes > MAX_FIXES:
+            turn.stop("sua_mau", "Khách vẫn báo bài mẫu sai: nhân viên sửa giúp.", turn.script["chuyen_nhan_vien"])
+            return ""
+        vague = fix == "chua_ro"
+    if (image and facts.get("anh") != "da_gui_mau") or facts.get("anh") == "cho_ten" or fix == "co":
+        if product_name(facts):
+            sample = turn.sample(image or turn.last_image(), said, fetch)
+            turn.remember(anh="da_gui_mau" if sample else "cho_nhan_vien")
+            if not sample:
+                turn.flag("Cần người làm bài mẫu cho ảnh khách gửi.")
+        else:
+            turn.remember(anh="cho_ten")  # chưa biết tên thì hỏi, không đoán theo ảnh
+    if fix != "khong":
+        turn.remember(lan_sua=fixes)
 
     facts = turn.contact().facts or {}
     if facts.get("dkkd") == "chua":
@@ -264,7 +300,9 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
     is_question = bool(result and (result.la_cau_hoi or result.needs_human or "?" in said))
     start = "GET_STARTED" in payloads
     # "Theo" nghĩa là điều vừa hỏi đã có, hoặc khách đang làm đúng việc được hỏi.
-    followed = not asked or start or other_product or after != before or asked != after
+    told = any(facts.get(key) and not had.get(key) for key in DETAILS)
+    followed = (not asked or start or other_product or after != before or asked != after or told
+                or bool(sample) or fix != "khong")
     pulls = 0 if followed else int(facts.get("pulls") or 0) + 1  # chỉ ghi khi câu hỏi thật sự đi
 
     if is_question:
@@ -272,29 +310,30 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
             answered = answer(result)
         except AiUnavailable:
             if sample:  # bài mẫu chưa tới khách: lượt sau làm lại
-                turn.remember(anh="")
+                turn.remember(anh="cho_ten")
             raise
         return reply_then_ask(turn, answered, after, pulls, sample, can_auto)
+    if vague:
+        turn.send(turn.settings.ask_fix_text, [[turn.script["nut_nhan_vien"], "NHAN_VIEN"]])
+        return ""
     if other_product:
         if turn.send(turn.script["san_pham_khac"], [[turn.script["nut_nhan_vien"], "NHAN_VIEN"]]) == "":
             turn.remember(asked="san_pham", pulls=pulls)
         return ""
     if after is None:
-        finish(turn)
+        finish(turn, sample)
         return ""
     if pulls > MAX_PULLS:
         turn.stop("keo_2_lan", "Đã hỏi lại 2 lần mà khách chưa theo.", turn.script["chuyen_nhan_vien"])
         return ""
-    text, buttons = question(turn.script, after)
+    text, buttons = question(turn.script, turn.settings, after, facts)
     if sample:
         text = f"{sample}\n\n{text}"
     if turn.send(text, buttons, kind="mau_bai" if sample else "kich_ban") == outbox.SUPERSEDED:
         if sample:  # bài mẫu chưa tới khách: lượt sau làm lại
-            turn.remember(anh="")
+            turn.remember(anh="cho_ten")
         return ""
     turn.remember(asked=after, pulls=pulls)
-    if facts.get("anh") == "cho_nhan_vien" and image:
-        turn.flag("Cần người làm bài mẫu cho ảnh khách gửi.")
     return ""
 
 
@@ -312,7 +351,7 @@ def reply_then_ask(turn: Turn, answered: tuple, after: str | None, pulls: int, s
     parts = [fields["text"], sample]
     asking = {"pulls": pulls}
     if after and pulls <= MAX_PULLS:
-        text, fields["quick_replies"] = question(turn.script, after)
+        text, fields["quick_replies"] = question(turn.script, turn.settings, after, turn.contact().facts or {})
         parts.append(text)
         asking["asked"] = after
     fields["text"] = "\n\n".join(p for p in parts if p)[:outbox.MAX_CHARS]
@@ -323,7 +362,7 @@ def reply_then_ask(turn: Turn, answered: tuple, after: str | None, pulls: int, s
     error = outbox.deliver(turn.sessions, turn.settings, draft_id, sender=turn.sender) if auto else ""
     if error == outbox.SUPERSEDED:
         if sample:
-            turn.remember(anh="")
+            turn.remember(anh="cho_ten")
         return ""
     turn.remember(**asking)
     if not auto or error not in ("", outbox.RETRYING):
@@ -342,7 +381,7 @@ def link_blocker(session, contact: Contact, conversation: Conversation) -> str:
         return "chưa rõ đăng ký kinh doanh"
     if facts.get("hop_nganh") != "co":
         return "chưa rõ có đúng nhóm hàng Hi1 nhận không"
-    if facts.get("san_pham") in PRODUCT_GROUPS.values() and facts.get("anh") != "da_gui_mau":
+    if not product_name(facts):
         return "khách mới chọn nhóm hàng, chưa nói rõ sản phẩm"
     said = [facts.get("san_pham") or "", *session.scalars(select(Message.text).where(
         Message.conversation_id == conversation.id, Message.direction == "in")),
@@ -353,7 +392,7 @@ def link_blocker(session, contact: Contact, conversation: Conversation) -> str:
     return ""
 
 
-def finish(turn: Turn) -> None:
+def finish(turn: Turn, sample: str | None = None) -> None:
     """Đủ thông tin và đã đồng ý cho gọi: xác nhận với khách rồi tự lập phiếu bàn giao."""
     facts = turn.contact().facts or {}
     when = TIMES.get(facts.get("gio_goi"), facts.get("gio_goi"))
@@ -366,8 +405,11 @@ def finish(turn: Turn) -> None:
     with_link = enabled and not blocker
     if with_link:
         text = f"{text}\n\n{turn.settings.onboarding_text.replace('{link}', url)}"
-    error = turn.send(text)
+    # Mỗi lượt chỉ gửi được một tin, nên bài mẫu vừa sửa đi cùng câu xác nhận.
+    error = turn.send(f"{sample}\n\n{text}" if sample else text, kind="mau_bai" if sample else "kich_ban")
     if error == outbox.SUPERSEDED:
+        if sample:
+            turn.remember(anh="cho_ten")
         return  # khách vừa nhắn thêm (có thể là rút lại): chưa bàn giao vội
 
     def change(session, contact):

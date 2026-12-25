@@ -187,7 +187,7 @@ def test_flow_question_survives_a_meta_outage(shop, client):  # noqa: F811
     soon(shop)
     while reply.run_one(shop.state.sessions, shop.state.settings, chat.bot, chat.sender):
         pass
-    assert len(chat.sender.sent) == 1 and "sản phẩm gì" in chat.sender.sent[0]
+    assert len(chat.sender.sent) == 1 and "1 ảnh sản phẩm" in chat.sender.sent[0]
 
 
 def test_handoff_is_kept_when_confirmation_fails(shop, client):  # noqa: F811
@@ -276,11 +276,10 @@ def test_message_during_claude_outage_leaves_one_job(env, client):  # noqa: F811
 
 
 def test_sample_waits_for_claude(shop, client):  # noqa: F811
-    chat = Chat(shop, client, Tired(1, "sample"))
+    chat = Chat(shop, client, Tired(1, "sample", said={"mận": {"san_pham": "mận sấy"}}))
     chat.start()
-    chat.tap("SP:dac_san")
     before = len(chat.sender.sent)
-    chat.photo()
+    chat.photo(caption="mận sấy")
     assert len(chat.sender.sent) == before and "anh" not in chat.one(Contact).facts
     soon(shop)
     while reply.run_one(shop.state.sessions, shop.state.settings, chat.bot, chat.sender,
