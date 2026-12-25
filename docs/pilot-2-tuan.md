@@ -9,7 +9,8 @@
 - [ ] Chính sách quyền riêng tư đã đăng; luật sư đã xem việc chuyển dữ liệu ra nước ngoài (Claude API).
 - [ ] App có Advanced Access (hoặc pilot chỉ với người có vai trò trong app).
 - [ ] Đã thử trên Page thật: nhận tin, gửi tin, bình luận, "Dừng", bàn giao, báo Zalo hoặc email, gửi số về Hub.
-- [ ] Đã khôi phục thử một bản sao lưu.
+- [ ] Đã khôi phục thử một bản sao lưu; `backups/` được chép sang nơi thứ hai mỗi ngày.
+- [ ] Đã nhận được cảnh báo thử: `docker compose stop worker`, chờ 11 phút, rồi bật lại.
 
 ## Việc hằng ngày
 

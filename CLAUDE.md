@@ -25,7 +25,7 @@ Trả lời chủ dự án bằng tiếng Việt, ngắn, rõ. Giao diện và t
 
 ## Lệnh
 
-    pip install -e ".[dev]"
+    uv sync --locked --extra dev   # Python 3.12, phiên bản theo uv.lock
     pytest
     ruff check .
     alembic upgrade head

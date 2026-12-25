@@ -50,8 +50,9 @@ def run(sessions: sessionmaker, settings, now=None, sender=send_text) -> None:
                 categories=("nha_ban", "chua_phan_loai")):
             page = session.get(Page, contact.page_id)
             facts = contact.facts or {}
-            in_flow = page.auto_flow and not facts.get("flow_off") and facts.get("asked")
-            if not _silent(session, conversation.id) or (contact.category != "nha_ban" and not in_flow):
+            in_flow = page.auto_flow and not page.auto_send_paused and not facts.get("flow_off") and facts.get("asked")
+            wanted = (contact.category == "nha_ban" or in_flow) and not facts.get("yeu_cau_xoa")
+            if not wanted or not _silent(session, conversation.id):
                 continue
             slot = flow.missing(contact) if in_flow else None
             if slot:  # trong phễu: tự nhắc đúng điều còn thiếu
@@ -82,4 +83,9 @@ def run(sessions: sessionmaker, settings, now=None, sender=send_text) -> None:
             conversation.note = "Im lặng, đã hết cửa sổ: gọi điện (nhà bán đã đồng ý)."
         session.commit()
     for draft_id in automatic:
-        outbox.deliver(sessions, settings, draft_id, sender=sender)
+        error = outbox.deliver(sessions, settings, draft_id, sender=sender)
+        if error not in ("", outbox.SUPERSEDED, outbox.RETRYING):
+            with sessions() as session:
+                conversation = session.get(Conversation, session.get(Draft, draft_id).conversation_id)
+                conversation.needs_human, conversation.note = True, f"Tin nhắc chưa gửi được: {error}"
+                session.commit()

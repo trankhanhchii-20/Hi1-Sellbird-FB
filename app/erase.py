@@ -6,6 +6,7 @@ Giữ lại: mốc giai đoạn, mã CTA, nguồn, phân loại (để số đã
 
 from datetime import timedelta
 
+from cryptography.fernet import InvalidToken
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -33,15 +34,24 @@ class EraseError(ValueError):
     pass
 
 
+def _phone(key: str, contact: Contact) -> str | None:
+    try:
+        return decrypt(key, contact.phone_enc)
+    except InvalidToken:  # mã hóa bằng khóa cũ: không đối chiếu được, nhưng không được chặn việc xóa
+        return None
+
+
 def same_person(session: Session, contact: Contact, key: str) -> list[Contact]:
     """Các liên hệ cùng SĐT (nhắn hai Page, hoặc điền form rồi nhắn tin)."""
     if not contact.phone_enc:
         return [contact]
     if not key:
         raise EraseError("Thiếu ENCRYPTION_KEY, chưa đối chiếu được SĐT.")
-    phone = decrypt(key, contact.phone_enc)
+    phone = _phone(key, contact)
+    if phone is None:
+        return [contact]
     others = session.scalars(select(Contact).where(Contact.phone_enc.is_not(None)))
-    return [c for c in others if decrypt(key, c.phone_enc) == phone]
+    return [c for c in others if _phone(key, c) == phone]
 
 
 def _wipe(session: Session, contact: Contact) -> None:
@@ -64,6 +74,13 @@ def _wipe(session: Session, contact: Contact) -> None:
         (Comment.page_id == contact.page_id) & (Comment.from_id == contact.psid))
     for comment in session.scalars(select(Comment).where(mine)):
         _wipe_comment(comment)
+    # Sự kiện lỗi còn giữ nguyên nội dung tin; sự kiện đã xử lý thì payload đã trống từ trước.
+    for event in session.scalars(select(WebhookEvent).where(
+            WebhookEvent.payload.is_not(None), WebhookEvent.status == "failed")):
+        ids = {str((event.payload.get(side) or {}).get("id") or "") for side in ("sender", "recipient")}
+        author = str(((event.payload.get("value") or {}).get("from") or {}).get("id") or "")
+        if contact.psid in ids | {author}:
+            event.payload = None
     refused = session.scalar(select(OptOut).where(
         OptOut.page_id == contact.page_id, OptOut.psid == contact.psid))
     if refused:
@@ -118,5 +135,26 @@ def run_retention(sessions: sessionmaker, settings, now=None) -> int:
             for comment in session.scalars(select(Comment).where(
                     Comment.created_at < cutoff, Comment.from_id != "").limit(BATCH)):
                 _wipe_comment(comment)
+        session.commit()
+    return done
+
+
+def erase_again(sessions: sessionmaker, settings, lines: list[str]) -> int:
+    """Sau khi khôi phục bản sao lưu: xóa lại những người đã xóa. Mỗi dòng: "id,thời điểm tạo (giây)".
+
+    Đối chiếu cả thời điểm tạo, vì sau khi khôi phục một id có thể được cấp lại cho người khác.
+    """
+    done = 0
+    with sessions() as session:
+        for line in lines:
+            contact_id, _, created = line.strip().partition(",")
+            if not (contact_id.isdecimal() and created.isdecimal()):
+                continue
+            contact = session.get(Contact, int(contact_id), with_for_update=True)
+            if contact is None or contact.erased_at or int(contact.created_at.timestamp()) != int(created):
+                continue
+            erase(session, [contact], same_person(session, contact, settings.encryption_key), None,
+                  "xoa_lai_sau_khoi_phuc")
+            done += 1
         session.commit()
     return done

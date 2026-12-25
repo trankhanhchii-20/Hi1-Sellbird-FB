@@ -5,7 +5,7 @@ from datetime import timedelta
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.meta.send import SendError, send_private_reply
+from app.meta.send import SendError, TemporarySendError, send_private_reply
 from app.models import AuditLog, Comment, Contact, Conversation, Message, OptOut, Page, StageEvent, utcnow
 from app.security import decrypt
 
@@ -42,15 +42,17 @@ def reply(sessions: sessionmaker, settings, comment_pk: int, text: str, user_id:
         comment_id = comment.comment_id
         session.commit()
 
-    error, psid, mid = "", "", ""
+    error, psid, mid, failed = "", "", "", "loi_gui"
     try:
         psid, mid = sender(settings.graph_version, token, comment_id, body)
+    except TemporarySendError as exc:  # chưa gửi: để nhân viên bấm lại được
+        error, failed = f"{exc} Tin chưa đi, hãy thử lại sau ít phút.", "moi"
     except SendError as exc:
         error = str(exc)
 
     with sessions() as session:
         comment = session.get(Comment, comment_pk)
-        comment.status, comment.error = ("loi_gui", error) if error else ("da_gui", None)
+        comment.status, comment.error = (failed, error) if error else ("da_gui", None)
         if not error:
             comment.private_replied_at = utcnow()
             if psid:

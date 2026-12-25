@@ -1,12 +1,13 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import channels_web, pipeline_web, web
+from app import channels_web, health, pipeline_web, web
 from app.config import Settings, get_settings
 from app.db import make_sessionmaker
 from app.meta import webhook
@@ -25,7 +26,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     if len(settings.session_secret) < 32:
         raise RuntimeError("SESSION_SECRET phải dài ít nhất 32 ký tự.")
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # Tiến trình web canh worker: worker chết thì không tự báo được.
+        stop = health.start_watchdog(app.state.sessions, settings)
+        yield
+        stop.set()
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.sessions = make_sessionmaker(settings.database_url)
     app.state.limiter = LoginLimiter()
@@ -46,8 +55,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return RedirectResponse("/dang-nhap", status_code=303)
 
     @app.get("/healthz")
-    def health():
+    def alive():
         return {"ok": True}
+
+    @app.get("/healthz/worker")
+    def worker_health():
+        """Cho dịch vụ theo dõi bên ngoài: 503 khi có sự cố. Không lộ chi tiết."""
+        ok = not health.check(app.state.sessions)
+        return JSONResponse({"ok": ok}, status_code=200 if ok else 503)
 
     app.include_router(webhook.router)
     app.include_router(web.router)

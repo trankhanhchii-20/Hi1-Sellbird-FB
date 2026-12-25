@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.meta.parse import Incoming, parse_event, split_events
 from app.models import (
+    AuditLog,
     Comment,
     Contact,
     Conversation,
@@ -22,11 +23,12 @@ from app.models import (
     utcnow,
 )
 from app.security import encrypt
-from app.textutil import find_phone, opt_out_level
+from app.textutil import erase_request, find_phone, opt_out_level
 
 log = logging.getLogger("hi1.ingest")
 WINDOW = timedelta(hours=24)
 MAX_ATTEMPTS = 5
+ERASE_NOTE = "Yêu cầu xóa dữ liệu: admin xác minh, xóa, rồi báo lại người gửi."
 
 
 def enqueue(session: Session, body: dict) -> int:
@@ -55,7 +57,7 @@ def opt_out(session: Session, contact: Contact, conversation: Conversation, phra
                            actor="he_thong"))
     contact.stage = "tu_choi_lien_he"
     session.add(OptOut(page_id=contact.page_id, psid=contact.psid, phrase=phrase[:200]))
-    conversation.needs_human = False
+    conversation.needs_human = "yeu_cau_xoa" in (contact.facts or {})
     cancel_drafts(session, conversation.id)
 
 
@@ -108,9 +110,17 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, ke
             pass
         elif outbound:
             cancel_drafts(session, conversation.id)  # nhân viên đã tự trả lời ở nơi khác
-            conversation.needs_human = False
+            conversation.needs_human = "yeu_cau_xoa" in (contact.facts or {})
             if page.auto_flow:  # người đã vào cuộc thì agent thôi kéo
                 contact.facts = dict(contact.facts or {}) | {"flow_off": "nhan_vien"}
+        elif not payload and erase_request(item.text):
+            # Trước cả kiểm "đã Dừng" hay "đã bàn giao": yêu cầu này lúc nào cũng phải tới tay người.
+            cancel_drafts(session, conversation.id)
+            contact.facts = dict(contact.facts or {}) | {"yeu_cau_xoa": item.at.isoformat()}
+            if not contact.opted_out_at and opt_out_level(item.text) == "ro":
+                opt_out(session, contact, conversation, item.text)
+            conversation.needs_human, conversation.note = True, ERASE_NOTE
+            session.add(AuditLog(action="yeu_cau_xoa", target=f"contact:{contact.id}"))
         elif not contact.opted_out_at:
             phone = find_phone(item.text) or find_phone(payload)
             if phone and key:

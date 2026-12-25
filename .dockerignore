@@ -4,3 +4,9 @@
 __pycache__
 tests
 data
+backups
+.claude
+.github
+deploy
+docs
+.DS_Store

@@ -2,7 +2,7 @@
 
 Agent phát triển nhà bán cho sàn Hi1 qua Facebook Messenger. Thay thế Hi1-Sellbird bản email + Zalo.
 
-## Đã có (Bước 1 đến 5)
+## Đã có (Bước 1 đến 6)
 
 - Webhook Messenger có kiểm chữ ký, hàng đợi trong Postgres, Hộp thư, đăng nhập theo vai trò.
 - Nhận "Dừng": dừng ngay, không gửi thêm. Câu mơ hồ ("không cần", "thôi") giữ cho người.
@@ -31,7 +31,11 @@ Webhook của Page cần đăng ký: `messages`, `messaging_postbacks`, `messagi
 - Nhắc một lần khi nhà bán im lặng (chờ duyệt); hết cửa sổ và đã đồng ý thì tạo việc gọi điện.
 - Admin xóa dữ liệu theo yêu cầu; tự xóa sau `RETENTION_DAYS` ngày không tương tác.
 
-Chưa có: tự gửi câu hỏi theo kịch bản, tên người nhắn Messenger.
+- Phễu tự động theo kịch bản, bật theo từng Page (xem docs/pheu-tu-dong.md).
+- Claude hoặc Meta lỗi tạm thời: tự thử lại, hết lượt mới chuyển người. Không gửi lại khi chưa rõ tin đã đi chưa.
+- Cảnh báo khi worker hỏng, hàng đợi kẹt, sao lưu trễ. Sao lưu mã hóa mỗi ngày.
+
+Chưa có: tên người nhắn Messenger.
 
 Tài liệu: [triển khai](docs/trien-khai.md), [App Review](docs/app-review.md), [pilot](docs/pilot-2-tuan.md),
 [chính sách quyền riêng tư (nháp)](docs/chinh-sach-rieng-tu-nhap.md).
@@ -64,12 +68,17 @@ Cold email, tìm cơ sở trên Maps/OSM, verify email, hàng chờ Zalo, MCP ca
 
 Khi app chưa có Advanced Access, chỉ tin từ người có vai trò trong app mới về webhook.
 
-## Sao lưu (chạy hằng ngày, tệp ra phải được mã hóa và giữ ngoài máy chủ)
+## Sao lưu
 
-    docker compose exec -T db pg_dump -U hi1 hi1 | gzip > hi1-$(date +%F).sql.gz
+Dịch vụ `backup` tự chạy mỗi ngày, ghi tệp mã hóa vào `backups/`, giữ 30 ngày. Phải tự chép tệp sang nơi thứ hai.
+Cách khôi phục: [triển khai, mục 5](docs/trien-khai.md).
 
 ## Phát triển
 
-    pip install -e ".[dev]"
+    uv sync --locked --extra dev      # đúng phiên bản trong uv.lock, tạo .venv với Python 3.12
+    source .venv/bin/activate
     pytest
     ruff check .
+
+Đổi phiên bản thư viện: sửa `pyproject.toml` hoặc chạy `uv lock --upgrade`, chạy lại test, rồi commit `uv.lock`.
+GitHub Actions chạy lint, test và build Docker cho mỗi pull request và mỗi lần đẩy `main`.

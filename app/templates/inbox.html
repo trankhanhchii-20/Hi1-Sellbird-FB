@@ -21,6 +21,7 @@
     <span>{{ user.email }}</span> <button>Đăng xuất</button>
   </form>
 </header>
+{% for a in alarms %}<p class="error pad">{{ a }}</p>{% endfor %}
 <div class="layout">
   <nav>
     {% for r in rows %}

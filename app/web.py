@@ -11,7 +11,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select, update
 
-from app import erase, knowledge, outbox
+from app import erase, health, knowledge, outbox
 from app.ai import month_spend
 from app.ingest import opt_out, schedule_reply
 from app.models import (
@@ -177,6 +177,7 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
                     Draft.conversation_id == selected_id, Draft.status.in_(("cho_duyet", "loi_gui")))
                     .order_by(Draft.id.desc()).limit(3)))
         pages = list(session.scalars(select(Page).order_by(Page.name)))
+        alarms = health.problems(session)
     if phone:
         with request.app.state.sessions() as session:
             session.add(AuditLog(user_id=user.id, action="xem_sdt", target=f"hoi_thoai:{selected_id}"))
@@ -186,6 +187,7 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
         "stage": stage if stage in STAGES else "", "selected": selected, "messages": messages,
         "csrf": csrf_token(request), "drafts": drafts, "phone": phone, "cho": bool(cho), "error": loi[:200],
         "categories": CATEGORY_LABELS, "kinds": KIND_LABELS,
+        "alarms": alarms,
     })
 
 
@@ -264,6 +266,11 @@ def change_conversation(request: Request, conversation_id: int, action: str = Fo
                 session.add(Consent(contact_id=contact.id, purpose="goi_huong_dan_mo_shop",
                                     text_shown="Nhân viên ghi nhận: nhà bán đồng ý cho gọi."))
         elif action == "xong":
+            contact = session.get(Contact, conversation.contact_id, with_for_update=True)
+            if "yeu_cau_xoa" in (contact.facts or {}):
+                if user.role != "admin":
+                    return _back(conversation_id, "Yêu cầu xóa dữ liệu: chỉ admin đóng được.")
+                contact.facts = {k: v for k, v in contact.facts.items() if k != "yeu_cau_xoa"}
             conversation.needs_human, conversation.note = False, ""
         else:
             raise HTTPException(400)

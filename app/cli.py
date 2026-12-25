@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 from sqlalchemy import select, update
 
-from app import faq_import, flow, hub
+from app import erase, faq_import, flow, hub
 from app.config import get_settings
 from app.db import make_sessionmaker
 from app.meta.send import SendError, setup_messenger
@@ -48,6 +48,8 @@ def main(argv: list[str] | None = None) -> None:
     faq.add_argument("csv_path")
     menu = sub.add_parser("setup-messenger", help="Đặt nút Bắt đầu và menu Gặp nhân viên cho Page")
     menu.add_argument("fb_page_id")
+    again = sub.add_parser("erase-again", help="Sau khi khôi phục sao lưu: xóa lại những người đã xóa")
+    again.add_argument("list_path", help="tệp da-xoa.csv trong thư mục sao lưu")
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -71,6 +73,10 @@ def main(argv: list[str] | None = None) -> None:
         except SendError as exc:
             raise SystemExit(str(exc)) from None
         print("Xong.")
+        return
+    if args.command == "erase-again":
+        lines = Path(args.list_path).read_text(encoding="utf-8").splitlines()
+        print(f"Đã xóa lại {erase.erase_again(make_sessionmaker(settings.database_url), settings, lines)} liên hệ.")
         return
     if args.command == "send-hub":
         print(hub.send(make_sessionmaker(settings.database_url), settings) or "Đã gửi.")

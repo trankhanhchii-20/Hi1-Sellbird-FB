@@ -1,5 +1,6 @@
 x-app: &app
   build: .
+  init: true
   env_file: .env
   restart: unless-stopped
   volumes: [./knowledge:/srv/knowledge:ro, ./playbooks:/srv/playbooks:ro]
@@ -33,6 +34,19 @@ services:
   worker:
     <<: *app
     command: ["python", "-m", "app.worker"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  backup:
+    build: {context: deploy, dockerfile: Dockerfile.backup}
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: hi1
+      PGDATABASE: hi1
+      PGPASSWORD: ${POSTGRES_PASSWORD:?thiếu POSTGRES_PASSWORD}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?thiếu BACKUP_PASSPHRASE}
+    volumes: [./backups:/backups]
     depends_on:
       migrate: {condition: service_completed_successfully}
 

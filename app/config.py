@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = ""
     merchant_emails: str = ""
+    alert_emails: str = ""  # người nhận cảnh báo kỹ thuật; để trống thì chỉ hiện trong Hộp thư
+    alert_zalo_chat_ids: str = ""
 
 
 @lru_cache

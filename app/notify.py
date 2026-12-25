@@ -29,8 +29,8 @@ def send_zalo(token: str, chat_id: str, text: str, post=httpx.post) -> bool:
         return False
 
 
-def send_email(settings, subject: str, body: str, smtp=smtplib.SMTP) -> bool:
-    recipients = _list(settings.merchant_emails)
+def send_email(settings, subject: str, body: str, smtp=smtplib.SMTP, to: str | None = None) -> bool:
+    recipients = _list(settings.merchant_emails if to is None else to)
     if not settings.smtp_host or not recipients:
         return False
     message = EmailMessage()
@@ -61,6 +61,15 @@ def notify(settings, handoff_id: int, zalo=send_zalo, email=send_email) -> tuple
     parts = [f"Zalo {reached}/{len(chats)}" if chats else "Zalo chưa cấu hình",
              "đã gửi email" if by_email else "email không gửi được"]
     return bool(reached or by_email), ", ".join(parts) + "."
+
+
+def alert(settings, text: str, zalo=send_zalo, email=send_email) -> bool:
+    """Cảnh báo kỹ thuật, gửi cả hai kênh đã cấu hình. True nếu ít nhất một kênh nhận."""
+    chats = _list(settings.alert_zalo_chat_ids) if settings.zalo_bot_token else []
+    reached = [zalo(settings.zalo_bot_token, chat, text) for chat in chats]
+    if settings.alert_emails:
+        reached.append(email(settings, "Hi1 Sellbird: cảnh báo hệ thống", text, to=settings.alert_emails))
+    return any(reached)
 
 
 def run_job(sessions: sessionmaker, settings, job_id: int, handoff_id: int) -> None:

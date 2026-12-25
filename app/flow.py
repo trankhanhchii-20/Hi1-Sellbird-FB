@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 
 from app import handoff, outbox, stages
-from app.ai import AiUnavailable
+from app.ai import AiTemporary, AiUnavailable
 from app.meta.media import fetch_image
 from app.models import Consent, Contact, Conversation, utcnow
 from app.textutil import find_phone, opt_out_level
@@ -50,11 +50,13 @@ def question(script: dict, slot: str) -> tuple[str, list]:
 class Turn:
     """Một lượt: đọc những tin khách vừa gửi, cập nhật thông tin, gửi nhiều nhất một tin."""
 
-    def __init__(self, sessions, settings, brain, conversation_id, last_id, sender, say, first=False):
+    def __init__(self, sessions, settings, brain, conversation_id, last_id, sender, say, first=False,
+                 last_try=True):
         self.sessions, self.settings, self.brain = sessions, settings, brain
         self.conversation_id, self.last_id, self.sender = conversation_id, last_id, sender
         self.save = say
         self.script = load(settings.flow_path)
+        self.last_try = last_try  # Claude lỗi nữa thì chuyển người, không chờ thêm
         self.first = first  # chưa từng nhắn người này: phải tự giới thiệu
 
     def edit(self, change) -> None:
@@ -62,6 +64,8 @@ class Turn:
         with self.sessions() as session:
             conversation = session.get(Conversation, self.conversation_id)
             contact = session.get(Contact, conversation.contact_id, with_for_update=True)
+            if contact.erased_at:  # dữ liệu vừa bị xóa theo yêu cầu: không ghi lại
+                return
             change(session, contact)
             session.commit()
 
@@ -91,7 +95,7 @@ class Turn:
         if draft_id is None:
             return outbox.SUPERSEDED
         error = outbox.deliver(self.sessions, self.settings, draft_id, sender=self.sender)
-        if error and error != outbox.SUPERSEDED:
+        if error and error not in (outbox.SUPERSEDED, outbox.RETRYING):
             self.flag(f"Chưa tự gửi được: {error}")
         return error
 
@@ -115,6 +119,8 @@ class Turn:
             data, media_type = fetch(image_url)
             result = self.brain.sample(data, media_type, said)
         except (AiUnavailable, ValueError, OSError) as exc:
+            if isinstance(exc, AiTemporary) and not self.last_try:
+                raise  # cả lượt sẽ chạy lại sau ít phút
             log.warning("Không làm được bài mẫu: %s", type(exc).__name__)
             return None
         body = f"{result.title}\n{result.description}".strip()
@@ -207,7 +213,13 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
     pulls = 0 if followed else int(facts.get("pulls") or 0) + 1  # chỉ ghi khi câu hỏi thật sự đi
 
     if is_question:
-        return reply_then_ask(turn, answer(result), after, pulls, sample, can_auto)
+        try:
+            answered = answer(result)
+        except AiUnavailable:
+            if sample:  # bài mẫu chưa tới khách: lượt sau làm lại
+                turn.remember(anh="")
+            raise
+        return reply_then_ask(turn, answered, after, pulls, sample, can_auto)
     if other_product:
         if turn.send(turn.script["san_pham_khac"], [[turn.script["nut_nhan_vien"], "NHAN_VIEN"]]) == "":
             turn.remember(asked="san_pham", pulls=pulls)
@@ -259,7 +271,7 @@ def reply_then_ask(turn: Turn, answered: tuple, after: str | None, pulls: int, s
             turn.remember(anh="")
         return ""
     turn.remember(**asking)
-    if not auto or error:
+    if not auto or error not in ("", outbox.RETRYING):
         turn.flag("Chờ duyệt câu trả lời.")
     if after and pulls > MAX_PULLS:
         turn.stop("keo_2_lan", "Đã hỏi lại 2 lần mà khách chưa theo.")
@@ -270,7 +282,8 @@ def finish(turn: Turn) -> None:
     """Đủ thông tin và đã đồng ý cho gọi: xác nhận với khách rồi tự lập phiếu bàn giao."""
     facts = turn.contact().facts or {}
     when = TIMES.get(facts.get("gio_goi"), facts.get("gio_goi"))
-    if turn.send(turn.script["hoan_tat"].replace("{gio}", str(when))) == outbox.SUPERSEDED:
+    error = turn.send(turn.script["hoan_tat"].replace("{gio}", str(when)))
+    if error == outbox.SUPERSEDED:
         return  # khách vừa nhắn thêm (có thể là rút lại): chưa bàn giao vội
 
     def change(session, contact):
@@ -286,3 +299,6 @@ def finish(turn: Turn) -> None:
         turn.edit(change)
     except stages.StageError as exc:
         turn.flag(f"Chưa lập được phiếu: {exc}")
+        return
+    if error:  # sau bàn giao không tự gửi nữa, nên người phải báo khách
+        turn.flag("Đã lập phiếu, nhưng câu xác nhận chưa tới khách: nhân viên báo giúp giờ hẹn gọi.")

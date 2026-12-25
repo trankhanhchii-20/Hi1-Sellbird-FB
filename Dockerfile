@@ -1,8 +1,12 @@
 FROM python:3.12-slim
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 WORKDIR /srv
-COPY pyproject.toml ./
+ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy UV_NO_CACHE=1 PATH="/srv/.venv/bin:$PATH"
+# Phiên bản thư viện lấy đúng theo uv.lock; lệch với pyproject.toml thì build dừng.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-install-project
 COPY app ./app
-RUN pip install --no-cache-dir .
+RUN uv sync --locked --no-editable
 COPY alembic ./alembic
 COPY alembic.ini ./
 COPY knowledge ./knowledge

@@ -9,7 +9,8 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
 from app import flow, knowledge, leads, notify, outbox, stages
-from app.ai import AiUnavailable, Brain
+from app.ai import AiTemporary, AiUnavailable, Brain
+from app.ingest import ERASE_NOTE
 from app.meta.media import fetch_image
 from app.meta.send import send_text
 from app.models import Contact, Conversation, Draft, Job, Message, MissingQuestion, Page, utcnow
@@ -20,6 +21,7 @@ log = logging.getLogger("hi1.reply")
 NOT_IN_KNOWLEDGE = "Dạ em ghi nhận câu hỏi ạ. Em kiểm tra và báo lại mình sau nhé."
 DISCLOSURE = "Em là trợ lý của Hi1 ạ. "
 STUCK_AFTER = timedelta(minutes=5)
+AI_RETRY_DELAYS = (30, 120, 300)  # giây; hết lượt thì chuyển người
 
 
 def stage_guide(path: str, stage: str, offer: str = "") -> str:
@@ -35,7 +37,7 @@ def stage_guide(path: str, stage: str, offer: str = "") -> str:
         return ""
 
 
-def claim_job(sessions: sessionmaker) -> tuple[int, str, dict] | None:
+def claim_job(sessions: sessionmaker) -> tuple[int, str, dict, int] | None:
     with sessions() as session:
         session.execute(update(Job).where(Job.status == "running", Job.run_at < utcnow() - STUCK_AFTER)
                         .values(status="pending"))
@@ -46,7 +48,7 @@ def claim_job(sessions: sessionmaker) -> tuple[int, str, dict] | None:
             return None
         job.status, job.run_at, job.attempts = "running", utcnow(), job.attempts + 1
         session.commit()
-        return job.id, job.kind, job.payload
+        return job.id, job.kind, job.payload, job.attempts
 
 
 def run_one(sessions: sessionmaker, settings, brain: Brain, sender=send_text,
@@ -54,17 +56,25 @@ def run_one(sessions: sessionmaker, settings, brain: Brain, sender=send_text,
     claimed = claim_job(sessions)
     if claimed is None:
         return False
-    job_id, kind, payload = claimed
+    job_id, kind, payload, attempts = claimed
     if kind == "bao_merchant":
         notify.run_job(sessions, settings, job_id, payload["handoff_id"])
         return True
     if kind == "lay_lead":
         leads.run_job(sessions, settings, job_id, payload)
         return True
+    if kind == "gui_lai":
+        outbox.run_retry(sessions, settings, job_id, payload, sender)
+        return True
     conversation_id = payload["conversation_id"]
     status = "done"
     try:
-        respond(sessions, settings, brain, conversation_id, sender, fetch)
+        respond(sessions, settings, brain, conversation_id, sender, fetch,
+                last_try=attempts > len(AI_RETRY_DELAYS))
+    except AiTemporary as exc:
+        log.warning("Việc %s: %s, thử lại sau", job_id, exc)
+        retry_later(sessions, job_id, conversation_id, AI_RETRY_DELAYS[attempts - 1])
+        return True
     except Exception as exc:  # không để một hội thoại hỏng chặn hàng đợi
         log.error("Việc %s lỗi %s", job_id, type(exc).__name__)
         status = "failed"
@@ -73,6 +83,16 @@ def run_one(sessions: sessionmaker, settings, brain: Brain, sender=send_text,
         session.get(Job, job_id).status = status
         session.commit()
     return True
+
+
+def retry_later(sessions: sessionmaker, job_id: int, conversation_id: int, delay: int) -> None:
+    with sessions() as session:
+        job = session.get(Job, job_id)
+        # Khách nhắn thêm trong lúc chờ thì đã có việc mới lo cả hội thoại.
+        newer = any(j.payload.get("conversation_id") == conversation_id for j in session.scalars(
+            select(Job).where(Job.kind == "tra_loi", Job.status == "pending")))
+        job.status, job.run_at = "done" if newer else "pending", utcnow() + timedelta(seconds=delay)
+        session.commit()
 
 
 def flag(sessions: sessionmaker, conversation_id: int, note: str) -> None:
@@ -123,7 +143,7 @@ def compose(sessions, settings, brain, conversation_id, page, stage, history, do
 
 
 def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_text,
-            fetch=fetch_image) -> None:
+            fetch=fetch_image, last_try: bool = True) -> None:
     with sessions() as session:
         conversation = session.get(Conversation, conversation_id)
         contact = session.get(Contact, conversation.contact_id)
@@ -131,6 +151,9 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
         messages = list(session.scalars(select(Message).where(Message.conversation_id == conversation_id)
                                         .order_by(Message.created_at.desc(), Message.id.desc()).limit(12)))[::-1]
     if contact.opted_out_at or not messages or messages[-1].direction != "in":
+        return
+    if (contact.facts or {}).get("yeu_cau_xoa"):
+        flag(sessions, conversation_id, ERASE_NOTE)
         return
     if contact.stage == "da_chuyen_merchant":
         flag(sessions, conversation_id, "Đã chuyển Merchant: nhân viên Merchant trả lời.")
@@ -160,6 +183,8 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
         result = brain.classify(history, docs)
         with sessions() as session:
             row = session.get(Contact, contact.id, with_for_update=True)
+            if row.erased_at:
+                return result
             if result.category != "chua_ro" and row.category == "chua_phan_loai":
                 row.category = result.category
             if not in_flow:
@@ -175,7 +200,8 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
                                question, result), mask_pii(question)
 
             first = not any(direction == "out" for direction, _ in history)
-            turn = flow.Turn(sessions, settings, brain, conversation_id, last.id, sender, save_draft, first)
+            turn = flow.Turn(sessions, settings, brain, conversation_id, last.id, sender, save_draft, first,
+                             last_try)
             if flow.run(turn, trailing, classify, answer, lambda f: can_auto(f, page, settings),
                         fetch) == "cho_nguoi":
                 hold(sessions, settings, conversation_id, last.id, sender)
@@ -200,6 +226,8 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
         fields = compose(sessions, settings, brain, conversation_id, page, stage, history, docs, question,
                          result)
     except AiUnavailable as exc:
+        if isinstance(exc, AiTemporary) and not last_try:
+            raise
         flag(sessions, conversation_id, str(exc))
         hold(sessions, settings, conversation_id, last.id, sender)
         return
@@ -209,7 +237,8 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
         return
     # Khách đã xin gặp người hay đang bực: từ đó không tự gửi nữa.
     auto = not (page.auto_flow and flow_off) and can_auto(fields, page, settings)
-    if auto and outbox.deliver(sessions, settings, draft_id, sender=sender) in ("", outbox.SUPERSEDED):
+    if auto and outbox.deliver(sessions, settings, draft_id, sender=sender) in (
+            "", outbox.SUPERSEDED, outbox.RETRYING):
         return
     flag(sessions, conversation_id, "Cần người trả lời." if fields["needs_human"] else "Chờ duyệt.")
     if fields["needs_human"]:

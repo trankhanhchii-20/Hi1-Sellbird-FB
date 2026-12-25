@@ -54,9 +54,14 @@ _SENSITIVE_PLAIN = re.compile(
     r"lua dao|hoan tien|thanh toan|doi soat)\b")
 
 
+def erase_request(text: str) -> bool:
+    """Người gửi muốn xóa dữ liệu của mình. Thà báo nhầm cho người còn hơn bỏ sót."""
+    return bool(re.search(r"\b(xoa|go)\b.{0,30}\b(du lieu|thong tin|so dien thoai|sdt|so cua)\b", fold(text)))
+
+
 def needs_human_topic(text: str) -> bool:
     """Chủ đề luôn cần người. Thà giữ nhầm còn hơn tự gửi nhầm."""
-    if re.search(r"\b(xoa|go)\b.{0,30}\b(du lieu|thong tin|so dien thoai|sdt|so cua)\b", fold(text)):
+    if erase_request(text):
         return True
     lowered = unicodedata.normalize("NFC", str(text or "")).lower()
     lowered = re.sub(r"mi[ễe]n ph[íi]", " ", lowered)

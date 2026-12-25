@@ -61,17 +61,69 @@ Lệnh thứ hai gọi Claude thật và tốn tiền.
 
 ## 5. Sao lưu
 
-Thêm vào `crontab -e` (chạy 2 giờ sáng, giữ 30 ngày; sửa đường dẫn):
+Đặt `BACKUP_PASSPHRASE` trong `.env` (chuỗi dài ngẫu nhiên). **Giữ một bản ở nơi thứ hai, cùng `ENCRYPTION_KEY`:**
+mất chuỗi này là không mở được bản sao lưu nào.
 
+Dịch vụ `backup` tự chạy từ 2 giờ sáng mỗi ngày, ghi `backups/hi1-<ngày>.dump.enc` (mã hóa AES-256), đọc thử lại
+rồi mới tính là xong, giữ 30 ngày. Hỏng thì một giờ sau làm lại; trễ quá 30 giờ thì có cảnh báo. Làm ngay một bản:
+
+```bash
+docker compose exec backup backup.sh now
 ```
-0 2 * * * cd /opt/hi1 && mkdir -p backups && docker compose exec -T db pg_dump -U hi1 hi1 | gzip > backups/hi1-$(date +\%F).sql.gz && find backups -name '*.sql.gz' -mtime +30 -delete
+
+Tệp vẫn nằm trên chính máy chủ này: **phải tự chép thư mục `backups/` sang nơi thứ hai tại Việt Nam** mỗi ngày.
+
+### Khôi phục (thử ít nhất một lần trước pilot)
+
+Trên máy chủ mới, sau khi có mã, `.env` cũ và thư mục `backups/`:
+
+```bash
+docker compose up -d db && docker compose build
 ```
 
-Bản sao lưu chứa dữ liệu cá nhân: chỉ admin đọc được, chép sang nơi thứ hai cũng đặt tại Việt Nam.
-**Dữ liệu đã xóa vẫn còn trong bản sao lưu tối đa 30 ngày.** Ghi các lần xóa theo yêu cầu (ngày, mã liên hệ) ở
-ngoài hệ thống; nếu phải khôi phục bản sao lưu thì xóa lại.
+```bash
+docker compose run --rm --no-deps backup restore /backups/hi1-<ngày>.dump.enc
+```
 
-## 6. Cập nhật và sự cố
+Xóa lại những người đã xóa dữ liệu sau ngày sao lưu đó, **trước khi** mở web và worker:
+
+```bash
+docker compose run --rm --no-deps -v ./backups/da-xoa.csv:/tmp/da-xoa.csv:ro --user root web python -m app.cli erase-again /tmp/da-xoa.csv
+```
+
+```bash
+docker compose up -d
+```
+
+`da-xoa.csv` chỉ chứa mã số và thời điểm tạo, cập nhật mỗi giờ. Người được xóa trong giờ cuối trước sự cố có thể chưa
+có trong tệp: đối chiếu với sổ ghi yêu cầu xóa (mục 6). Dữ liệu đã xóa vẫn còn trong bản sao lưu tối đa 30 ngày.
+
+## 6. Yêu cầu xóa dữ liệu
+
+1. Người gửi nhắn "xóa dữ liệu của tôi": agent im lặng, hội thoại vào hàng **Chờ người** với ghi chú yêu cầu xóa,
+   kể cả khi người đó đã nhắn Dừng hoặc đã chuyển Merchant.
+2. Admin xác minh đúng người, mở hội thoại, chọn **Xóa dữ liệu cá nhân**. Nhầm (họ nói chuyện khác) thì admin bấm **Đã xử lý**.
+3. Ghi vào sổ ngoài hệ thống: ngày nhận, ngày xóa, mã liên hệ. Báo lại người gửi nếu còn trong cửa sổ 24 giờ.
+
+Quá `RETENTION_DAYS` (mặc định 365) ngày không có tin nào, dữ liệu tự bị xóa theo cùng cách.
+
+## 7. Cảnh báo
+
+Đặt trong `.env`: `ALERT_EMAILS` (cách nhau bằng dấu phẩy, cần `SMTP_*`) và/hoặc `ALERT_ZALO_CHAT_IDS` (cần
+`ZALO_BOT_TOKEN`). Web kiểm mỗi phút và báo khi: worker ngừng quá 10 phút hoặc lỗi liên tục, tin đến kẹt, có việc
+hỏng hẳn, sao lưu trễ, mất cơ sở dữ liệu. Nhắc lại sau 6 giờ, và báo khi đã hết. Dòng cảnh báo cũng hiện trong Hộp thư.
+
+Web chết thì không tự báo được: dùng một dịch vụ theo dõi bên ngoài gọi `https://<tên miền>/healthz/worker`
+(trả 503 khi có sự cố, không lộ chi tiết).
+
+## 8. Khi Claude hoặc Meta lỗi tạm thời
+
+- Claude quá tải, mất mạng: thử lại sau 30 giây, 2 phút, 5 phút; vẫn hỏng thì chuyển người.
+- Meta từ chối vì giới hạn tốc độ hoặc không kết nối được: gửi lại sau 30 giây, 2 phút, 10 phút. Mỗi lần đều kiểm lại
+  "Dừng", tin mới và cửa sổ 24 giờ.
+- Không rõ tin đã đi chưa (đứt mạng giữa chừng): **không** gửi lại, giao nhân viên xem trên Page.
+
+## 9. Cập nhật và sự cố
 
 - Cập nhật: chép mã mới, `docker compose up -d --build`. Migration tự chạy.
 - Log: `docker compose logs -f web worker`.

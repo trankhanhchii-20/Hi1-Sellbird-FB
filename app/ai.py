@@ -28,6 +28,10 @@ class AiUnavailable(Exception):
     """Không có kết quả dùng được; hội thoại chuyển cho người."""
 
 
+class AiTemporary(AiUnavailable):
+    """Claude quá tải, giới hạn tốc độ hoặc mất mạng: gọi lại sau có thể được."""
+
+
 class Classification(BaseModel):
     category: Literal["nha_ban", "nguoi_mua", "doi_tac_khac", "spam", "chua_ro"]
     faq_id: str  # id câu mẫu trả lời đúng câu hỏi, hoặc ""
@@ -138,13 +142,15 @@ class Brain:
         if self._client is None:
             if not self.settings.anthropic_api_key:
                 raise AiUnavailable("Chưa có khóa Claude API.")
-            self._client = anthropic.Anthropic(api_key=self.settings.anthropic_api_key, timeout=60)
+            self._client = anthropic.Anthropic(api_key=self.settings.anthropic_api_key, timeout=60, max_retries=1)
         request["output_config"] = {"effort": "low", "format": {
             "type": "json_schema", "schema": anthropic.transform_schema(schema)}}
         try:
             response = self._client.beta.messages.create(model=model, **request)
         except anthropic.APIError as exc:
-            raise AiUnavailable(f"Lỗi gọi Claude: {type(exc).__name__}") from exc
+            status = getattr(exc, "status_code", None)
+            temporary = isinstance(exc, anthropic.APIConnectionError) or status in (408, 429) or (status or 0) >= 500
+            raise (AiTemporary if temporary else AiUnavailable)(f"Lỗi gọi Claude: {type(exc).__name__}") from exc
         cost, tokens = cost_of(response.model, response.usage)
         with self.sessions() as session:
             session.add(AiUsage(model=response.model, cost_usd=cost, **tokens))
