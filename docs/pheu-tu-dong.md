@@ -36,8 +36,11 @@ mỗi đêm một lần. Nhân viên đã vào trả lời thì agent không g�
 
 Khanni chốt ngày 25/12/2026. Công tắc riêng theo Page ở trang Thiết lập, mặc định tắt, chỉ chạy cùng Phễu tự động.
 
-**Chưa bật với khách thật** cho tới khi web thu hồ sơ nhận hồ sơ thật. Ngày 25/12/2026 web còn ghi "Bản mô phỏng:
-chưa nối Google Drive" và có nút "Điền dữ liệu mẫu".
+**Trước khi bật:** nộp thử một hồ sơ trên web và xem hồ sơ có tới nơi không. Ngày 25/12/2026 web đã cài địa chỉ
+nhận hồ sơ (Google Apps Script, đẩy về Google Drive) nhưng chưa ai nộp thử.
+
+Link gửi đi là link trơn, không gắn mã phiếu hay SĐT vì web không đọc tham số. Merchant đối chiếu hồ sơ với phiếu
+bằng SĐT.
 
 Nhà bán đủ 5 điều và chọn giờ gọi thì câu xác nhận kèm link, một lần, trong Messenger. Chỉ gửi khi:
 

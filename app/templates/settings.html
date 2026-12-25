@@ -16,7 +16,7 @@
     <label>Mức tự chủ <select name="level">{% for key, label in levels.items() %}<option value="{{ key }}" {% if key == p.autonomy_level %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label><input type="checkbox" name="auto_flow" value="co" {% if p.auto_flow %}checked{% endif %}> Phễu tự động: tự chào, hỏi, làm bài mẫu, nhắc và bàn giao không chờ duyệt</label>
     <label><input type="checkbox" name="auto_comment" value="co" {% if p.auto_comment %}checked{% endif %}> Tự nhắn người bình luận: chỉ người có vẻ muốn bán hàng, mỗi người một tin. Nên bật cùng Phễu tự động để agent trả lời tiếp</label>
-    <label><input type="checkbox" name="auto_link" value="co" {% if p.auto_link %}checked{% endif %}> Tự gửi link nộp hồ sơ khi nhà bán đủ điều kiện (cần Phễu tự động). Chỉ bật khi web thu hồ sơ đã nhận hồ sơ thật</label>
+    <label><input type="checkbox" name="auto_link" value="co" {% if p.auto_link %}checked{% endif %}> Tự gửi link nộp hồ sơ khi nhà bán đủ điều kiện (cần Phễu tự động). Nộp thử một hồ sơ trên web và thấy hồ sơ tới nơi rồi hãy bật</label>
     <fieldset><legend>Câu mẫu được tự gửi</legend>
       {% for d in docs if d.answer and d.auto %}<label><input type="checkbox" name="groups" value="{{ d.id }}" {% if d.id in p.auto_groups %}checked{% endif %}> {{ d.topic }}</label>
       {% else %}<span>Kho chưa có câu mẫu đã duyệt nào cho phép tự gửi.</span>{% endfor %}
