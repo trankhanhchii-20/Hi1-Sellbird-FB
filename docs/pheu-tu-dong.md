@@ -13,7 +13,11 @@ Lời agent nằm ở `playbooks/luong-tu-dong.yaml`.
 - Khách hỏi ngang: trả lời trước, rồi hỏi một điều còn thiếu.
 - Không theo: hỏi lại tối đa 2 lần, sau đó chuyển nhân viên.
 - Ngừng ngay khi khách bấm "Gặp nhân viên", tỏ ý không muốn, nhắn "Dừng", hoặc nhân viên nhắn từ Page.
-- Đủ thông tin và khách chọn giờ gọi: ghi đồng ý, tự lập phiếu bàn giao, báo Merchant.
+- **Khách vừa cho SĐT là lập phiếu và báo Merchant ngay**, dù còn thiếu điều khác. Agent vẫn hỏi tiếp.
+- Có thêm thông tin thì cập nhật chính phiếu đó, không báo lại. Khách chọn giờ gọi hoặc Merchant bấm
+  "Tôi đã nhận phiếu" thì chuyển giai đoạn "Đã chuyển Merchant" và agent thôi hỏi.
+- Khách chọn "Không gọi", tỏ ý bực, nhắn "Dừng" hay xin xóa dữ liệu: phiếu ghi rõ; hai trường hợp sau ẩn luôn SĐT.
+- Page tắt phễu hoặc đang "Dừng tự gửi": không tự lập phiếu, nhân viên bấm Chuyển Merchant.
 
 ## Gửi không chờ duyệt
 

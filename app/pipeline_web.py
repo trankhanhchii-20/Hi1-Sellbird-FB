@@ -112,10 +112,12 @@ def handoff_detail(request: Request, handoff_id: int, user: User = Depends(curre
         session.add(AuditLog(user_id=user.id, action="xem_phieu", target=f"handoff:{handoff_id}"))
         session.commit()
     phone = ""
-    if contact.phone_enc and state.settings.encryption_key:
+    refused = bool(contact.opted_out_at or (contact.facts or {}).get("yeu_cau_xoa"))
+    if contact.phone_enc and not refused and state.settings.encryption_key:
         phone = decrypt(state.settings.encryption_key, contact.phone_enc)
     return templates.TemplateResponse(request, "handoff.html", {
         "user": user, "h": ticket, "contact": contact, "page": page, "phone": phone, "assignee": assignee,
+        "refused": refused,
         "segment": handoff.SEGMENTS.get(contact.segment, ""), "checklist": handoff.CHECKLIST,
         "name": handoff.display_name(contact, page), "csrf": csrf_token(request)})
 
@@ -131,6 +133,9 @@ def accept(request: Request, handoff_id: int, csrf: str = Form(""), user: User =
             raise HTTPException(404)
         if not ticket.accepted_at:
             ticket.accepted_at, ticket.accepted_by = utcnow(), user.id
+            contact = session.get(Contact, ticket.contact_id, with_for_update=True)
+            if not contact.opted_out_at and not contact.erased_at:
+                handoff.take_over(session, contact, user.email)
             session.add(AuditLog(user_id=user.id, action="nhan_phieu", target=f"handoff:{handoff_id}"))
             session.commit()
     return RedirectResponse(f"/ban-giao/{handoff_id}", status_code=303)

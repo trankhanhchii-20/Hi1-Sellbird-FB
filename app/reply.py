@@ -218,6 +218,12 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
             if row.opted_out_at:
                 return
             category, stage = row.category, row.stage
+            if (page.auto_flow and not page.auto_send_paused and not result.khong_muon
+                    and category in ("nha_ban", "chua_phan_loai")):
+                # Agent đã thôi hỏi (nhân viên đang nói chuyện) mà khách cho số: vẫn báo Merchant.
+                row = session.get(Contact, contact.id, with_for_update=True)
+                flow.sync_ticket(session, row, flow.load(settings.flow_path))
+                session.commit()
         if category == "spam":
             return
         if category == "nguoi_mua":

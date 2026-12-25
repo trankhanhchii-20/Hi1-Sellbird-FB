@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import AuditLog, Contact, Conversation, Handoff, Job, Message, Page, User
-from app.stages import StageError, _record
+from app.stages import FUNNEL, StageError, _record
 from app.textutil import mask_pii
 
 VIETNAM = timezone(timedelta(hours=7))
@@ -48,6 +48,29 @@ def draft_summary(session: Session, contact: Contact) -> str:
     return "\n".join(lines)
 
 
+def open_ticket(session: Session, contact: Contact) -> Handoff | None:
+    """Phiếu chưa ai nhận. Mỗi nhà bán chỉ có một phiếu như vậy; có thêm thông tin thì cập nhật nó."""
+    return session.scalar(select(Handoff).where(Handoff.contact_id == contact.id, Handoff.accepted_at.is_(None))
+                          .order_by(Handoff.id.desc()).limit(1))
+
+
+def announce(session: Session, handoff: Handoff) -> None:
+    """Xếp việc báo Merchant, trừ khi phiếu này đã báo hoặc đang chờ báo."""
+    if handoff.notified_at:
+        return
+    waiting = session.scalars(select(Job).where(Job.kind == "bao_merchant", Job.status.in_(("pending", "running"))))
+    if not any(job.payload.get("handoff_id") == handoff.id for job in waiting):
+        session.add(Job(kind="bao_merchant", payload={"handoff_id": handoff.id}))
+
+
+def take_over(session: Session, contact: Contact, actor: str) -> None:
+    """Merchant phụ trách từ đây: agent thôi hỏi và thôi tự gửi."""
+    if contact.stage in FUNNEL[:-1]:
+        _record(session, contact, "da_chuyen_merchant", actor)
+        conversation = session.scalar(select(Conversation).where(Conversation.contact_id == contact.id))
+        conversation.handled_by = "merchant"
+
+
 def create(session: Session, contact: Contact, user: User | None, *, summary: str, items: list[str],
            segment: str, assignee_id: int | None) -> Handoff:
     """Lập phiếu, chuyển giai đoạn, dừng tin tự động và xếp việc báo nhân viên Merchant."""
@@ -63,15 +86,15 @@ def create(session: Session, contact: Contact, user: User | None, *, summary: st
     if assignee_id and (not assignee or not assignee.active or assignee.role != "merchant"):
         raise StageError("Người phụ trách phải là nhân viên Merchant.")
     contact.segment = segment if segment in SEGMENTS else None
-    handoff = Handoff(contact_id=contact.id, summary=summary.strip()[:8000],
-                      checklist={k: k in items for k in CHECKLIST},
-                      assignee_id=assignee.id if assignee else None)
+    handoff = open_ticket(session, contact) or Handoff(contact_id=contact.id)
+    handoff.summary, handoff.checklist = summary.strip()[:8000], {k: k in items for k in CHECKLIST}
+    handoff.assignee_id = assignee.id if assignee else None
     session.add(handoff)
     _record(session, contact, "da_chuyen_merchant", user.email if user else "agent")
     conversation = session.scalar(select(Conversation).where(Conversation.contact_id == contact.id))
     conversation.handled_by, conversation.needs_human, conversation.note = "merchant", False, ""
     session.flush()
-    session.add(Job(kind="bao_merchant", payload={"handoff_id": handoff.id}))
+    announce(session, handoff)
     session.add(AuditLog(user_id=user.id if user else None, action="ban_giao", target=f"handoff:{handoff.id}"))
     return handoff
 

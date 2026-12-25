@@ -3,6 +3,7 @@
 <header><strong>Phiếu bàn giao #{{ h.id }}</strong><a href="/ban-giao">Danh sách</a></header>
 <main class="settings">
   <h2>{{ name }}</h2>
+  {% if refused %}<p class="error">Người này đã từ chối liên hệ hoặc yêu cầu xóa dữ liệu. Không gọi, không nhắn.</p>{% endif %}
   <p>SĐT: <b>{{ phone or "chưa có" }}</b> · Page: {{ page.name }} · Nhóm: {{ segment or "chưa rõ" }} · Mã CTA: {{ contact.first_cta_ref }}<br>
      Người phụ trách: {{ assignee.email if assignee else "cả đội Merchant" }} · Lập lúc {{ h.created_at|gio }} · {{ h.notify_result or "đang báo" }}</p>
   <h3>Tóm tắt</h3><pre>{{ h.summary }}</pre>

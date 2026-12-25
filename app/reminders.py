@@ -5,7 +5,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import flow, outbox
+from app import flow, handoff, outbox
 from app.meta.send import send_text
 from app.models import Contact, Conversation, Draft, Message, Page, utcnow
 
@@ -76,8 +76,8 @@ def run(sessions: sessionmaker, settings, now=None, sender=send_text) -> None:
         for contact, conversation in _candidates(
                 session, CALL_STAGES, Contact.call_task_at.is_(None), Contact.consent_at.is_not(None),
                 Contact.phone_enc.is_not(None), Conversation.window_expires_at <= now):
-            if not _silent(session, conversation.id):
-                continue
+            if not _silent(session, conversation.id) or handoff.open_ticket(session, contact):
+                continue  # đã có phiếu thì Merchant gọi, không giao thêm cho người khác
             contact.call_task_at = now
             conversation.needs_human = True
             conversation.note = "Im lặng, đã hết cửa sổ: gọi điện (nhà bán đã đồng ý)."

@@ -9,11 +9,13 @@ import re
 from pathlib import Path
 
 import yaml
+from sqlalchemy import select
 
 from app import handoff, outbox, stages
 from app.ai import AiTemporary, AiUnavailable
 from app.meta.media import fetch_image
-from app.models import Consent, Contact, Conversation, utcnow
+from app.models import AuditLog, Consent, Contact, Conversation, Handoff, utcnow
+from app.policy import VIETNAM
 from app.textutil import find_phone, opt_out_level
 
 log = logging.getLogger("hi1.flow")
@@ -45,6 +47,48 @@ def question(script: dict, slot: str) -> tuple[str, list]:
     buttons = [list(b) for b in spec.get("nut") or []]
     buttons.append([script["nut_nhan_vien"], "NHAN_VIEN"])
     return spec["cau"], buttons
+
+
+CAUTION = {
+    "khong_goi": "KHÔNG GỌI ĐIỆN: khách chọn trả lời qua Messenger.",
+    "khong_muon": "CẨN THẬN: khách tỏ ý không muốn hoặc đang bực. Đọc hội thoại trước khi liên hệ.",
+    "nguoi_mua": "Có thể là người mua, không phải nhà bán.",
+}
+
+
+def sync_ticket(session, contact: Contact, script: dict, create: bool = True) -> None:
+    """Có SĐT là lập phiếu và báo Merchant ngay, dù còn thiếu điều khác. Agent vẫn hỏi tiếp.
+
+    Mỗi nhà bán báo một lần: lần sau chỉ cập nhật tóm tắt của phiếu chưa ai nhận.
+    """
+    facts = contact.facts or {}
+    if not contact.phone_enc or contact.opted_out_at or contact.erased_at or contact.stage not in stages.FUNNEL[:-1]:
+        return
+    ticket = handoff.open_ticket(session, contact)
+    if ticket is None:
+        ever = session.scalar(select(Handoff.id).where(Handoff.contact_id == contact.id).limit(1))
+        if ever or not create:
+            return
+    if facts.get("gio_goi") == "khong_goi":
+        contact.consent_at = None
+    elif contact.consent_at is None and facts.get("asked") == "sdt":
+        # Câu xin số đã nói rõ: số dùng để nhân viên Hi1 gọi.
+        contact.consent_at = utcnow()
+        session.add(Consent(contact_id=contact.id, purpose="goi_huong_dan_mo_shop",
+                            text_shown=script["hoi"]["sdt"]["cau"]))
+    caution = CAUTION.get("khong_goi" if facts.get("gio_goi") == "khong_goi" else facts.get("flow_off"))
+    lines = [caution or "Hẹn gọi: khách chưa chọn giờ."]
+    if not contact.consent_at and not caution:
+        lines.append("Khách tự gửi số, chưa được hỏi có đồng ý cho gọi không: xin phép khi liên hệ.")
+    summary = "\n".join([*lines, "", handoff.draft_summary(session, contact)])[:8000]
+    if ticket:
+        ticket.summary = summary
+        return
+    ticket = Handoff(contact_id=contact.id, summary=summary, checklist={k: k == "3" for k in handoff.CHECKLIST})
+    session.add(ticket)
+    session.flush()
+    handoff.announce(session, ticket)
+    session.add(AuditLog(action="lap_phieu_khi_co_sdt", target=f"handoff:{ticket.id}"))
 
 
 class Turn:
@@ -105,9 +149,13 @@ class Turn:
             conversation.needs_human, conversation.note = True, note
             session.commit()
 
+    def ticket(self, create: bool = True) -> None:
+        self.edit(lambda session, contact: sync_ticket(session, contact, self.script, create))
+
     def stop(self, reason: str, note: str, text: str = "") -> None:
         """Ngừng kéo. Từ đây chỉ nhân viên dẫn tiếp."""
         self.remember(flow_off=reason)
+        self.ticket(create=reason not in ("khong_muon", "nguoi_mua"))
         if text and self.send(text) == outbox.SUPERSEDED:
             return
         self.flag(note)
@@ -190,6 +238,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
         if heard:
             turn.remember(**heard)
 
+    turn.ticket()  # trước khi làm bài mẫu hay gửi tin, để việc đó hỏng cũng không mất số
     facts = turn.contact().facts or {}
     sample = None
     if image and facts.get("anh") != "da_gui_mau":
@@ -291,7 +340,8 @@ def finish(turn: Turn) -> None:
             contact.consent_at = utcnow()
             session.add(Consent(contact_id=contact.id, purpose="goi_huong_dan_mo_shop",
                                 text_shown=turn.script["hoi"]["gio"]["cau"]))
-        summary = handoff.draft_summary(session, contact) + f"\n\nHẹn gọi: {when}"
+        summary = handoff.draft_summary(session, contact)
+        summary = f"Hẹn gọi: {when} (chọn ngày {utcnow().astimezone(VIETNAM):%d/%m})\n\n{summary}"
         handoff.create(session, contact, None, summary=summary, items=["3"],
                        segment="", assignee_id=None)
 

@@ -78,8 +78,9 @@ def env(app, tmp_path):
 def say(app, client, text, mid=None, ago=0, **message):
     at = int((time.time() - ago) * 1000)
     mid = mid or f"m_{at}_{abs(hash(text))}"
+    sender, recipient = ("111000", "9000001234") if message.get("is_echo") else ("9000001234", "111000")
     post_webhook(client, {"object": "page", "entry": [{"id": "111000", "messaging": [{
-        "sender": {"id": "9000001234"}, "recipient": {"id": "111000"}, "timestamp": at,
+        "sender": {"id": sender}, "recipient": {"id": recipient}, "timestamp": at,
         "message": {"mid": mid, "text": text} | message}]}]})
     while process_one(app.state.sessions, 0, app.state.settings.encryption_key):
         pass
