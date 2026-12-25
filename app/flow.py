@@ -324,7 +324,7 @@ def reply_then_ask(turn: Turn, answered: tuple, after: str | None, pulls: int, s
         turn.flag("Chờ duyệt câu trả lời.")
     if after and pulls > MAX_PULLS:
         turn.stop("keo_2_lan", "Đã hỏi lại 2 lần mà khách chưa theo.")
-    return ""
+    return "" if auto else "cho_nguoi"
 
 
 def finish(turn: Turn) -> None:

@@ -7,6 +7,8 @@ Trả lời chủ dự án bằng tiếng Việt, ngắn, rõ. Giao diện và t
 
 - Không chép mã Sellbird/Harvey (AGPL). Mã ở đây được viết mới.
 - Không cào Facebook, không tự động hóa tài khoản cá nhân Facebook/Zalo, không nhắn người chưa nhắn Page.
+  Ngoại lệ (Khanni chốt 25/12/2026): một tin trả lời riêng bình luận qua tính năng chính thức của Meta, khi Page bật
+  "Tự nhắn người bình luận".
 - Gửi tin chỉ qua Send API, và phải kiểm cửa sổ 24 giờ. HUMAN_AGENT chỉ dùng cho người trả lời tay.
 - Nhóm luôn cần người: phí, hoa hồng, giá, cam kết doanh số, hợp đồng, khiếu nại, bực bội, câu ngoài kho.
 - Không tự bịa chính sách, phí, cam kết. Trả lời lấy từ `knowledge/` đã duyệt.

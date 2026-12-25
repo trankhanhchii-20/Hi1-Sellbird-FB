@@ -94,6 +94,7 @@ def _wipe(session: Session, contact: Contact) -> None:
 
 def _wipe_comment(comment: Comment) -> None:
     comment.text, comment.from_name, comment.from_id = "", "", ""
+    comment.reply_text = ""
     if comment.status == "moi":
         comment.status = "bo_qua"
 

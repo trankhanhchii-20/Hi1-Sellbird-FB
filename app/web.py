@@ -320,7 +320,8 @@ def settings_page(request: Request, user: User = Depends(inbox_user)):
 
 @router.post("/thiet-lap/{page_id}")
 def change_page(request: Request, page_id: int, action: str = Form(""), level: str = Form(""),
-                groups: list[str] = Form([]), auto_flow: str = Form(""), csrf: str = Form(""),
+                groups: list[str] = Form([]), auto_flow: str = Form(""),
+                auto_comment: str = Form(""), csrf: str = Form(""),
                 user: User = Depends(inbox_user)):
     """Ai trong đội cũng dừng tự gửi được; bật lại và đổi mức thì chỉ admin."""
     check_csrf(request, csrf)
@@ -336,10 +337,10 @@ def change_page(request: Request, page_id: int, action: str = Form(""), level: s
             page.auto_send_paused = False
         elif action == "luu" and level in AUTONOMY_LEVELS:
             page.autonomy_level, page.auto_groups = level, groups
-            page.auto_flow = auto_flow == "co"
+            page.auto_flow, page.auto_comment = auto_flow == "co", auto_comment == "co"
         else:
             raise HTTPException(400)
-        session.add(AuditLog(user_id=user.id, action=f"page_{action}",
-                             target=f"page:{page_id} {level} {auto_flow} {','.join(groups)}".strip()))
+        target = f"page:{page_id} {level} phễu={auto_flow} bình_luận={auto_comment} {','.join(groups)}"
+        session.add(AuditLog(user_id=user.id, action=f"page_{action}", target=target.strip()))
         session.commit()
     return RedirectResponse("/thiet-lap", status_code=303)

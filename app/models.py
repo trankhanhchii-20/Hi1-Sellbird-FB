@@ -65,6 +65,7 @@ class Page(Id, Base):
     autonomy_level: Mapped[str] = mapped_column(Text, default="duyet_tat_ca")
     auto_send_paused: Mapped[bool] = mapped_column(default=False)
     auto_flow: Mapped[bool] = mapped_column(default=False, server_default="false")  # phễu tự động
+    auto_comment: Mapped[bool] = mapped_column(default=False, server_default="false")  # tự nhắn người bình luận
     auto_groups: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")  # id câu mẫu được bật
 
 
@@ -135,7 +136,8 @@ class Comment(Id, Base):
     from_name: Mapped[str] = mapped_column(Text, default="", server_default="")
     text: Mapped[str] = mapped_column(Text, default="", server_default="")
     status: Mapped[str] = mapped_column(Text, default="moi", server_default="moi")
-    error: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)  # lỗi gửi, hoặc vì sao agent để lại cho nhân viên
+    reply_text: Mapped[str] = mapped_column(Text, default="", server_default="")  # để nhận ra echo của chính tin này
     contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id"))
     created_at: Mapped[datetime] = mapped_column(default=utcnow, server_default=func.now())
 

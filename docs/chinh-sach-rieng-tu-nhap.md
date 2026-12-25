@@ -18,7 +18,8 @@ danh tính). Chúng tôi chỉ gọi điện khi bạn đồng ý. Chúng tôi k
 ## Trợ lý tự động
 
 Phần mềm dùng AI để phân loại và soạn câu trả lời; nhân viên duyệt trước khi gửi, trừ một số câu trả lời mẫu đã
-được duyệt sẵn, các câu hỏi thu thập thông tin và bài đăng mẫu tự động (nếu bật). Bạn có thể yêu cầu nói chuyện với nhân viên.
+được duyệt sẵn, các câu hỏi thu thập thông tin và bài đăng mẫu tự động (nếu bật). Khi bạn bình luận dưới bài của chúng tôi và có vẻ muốn bán hàng, trợ lý tự động có
+thể gửi cho bạn một tin nhắn riêng; nếu bạn không trả lời, chúng tôi không nhắn thêm. Bạn có thể yêu cầu nói chuyện với nhân viên.
 
 ## Bên nhận dữ liệu
 

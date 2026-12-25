@@ -8,6 +8,7 @@
   <article>
     <b>{{ c.from_name or "Người bình luận" }}</b><small>{{ page }} · {{ c.created_at|gio }}</small>
     <p>{{ c.text or "(không có chữ)" }}</p>
+    {% if c.status == "moi" and c.error %}<p class="sap_het">{{ c.error }}</p>{% endif %}
     {% if c.status == "loi_gui" %}<p class="error">Gửi lỗi: {{ c.error }}</p>{% endif %}
     <form method="post" action="/binh-luan/{{ c.id }}" class="stack">
       <input type="hidden" name="csrf" value="{{ csrf }}">

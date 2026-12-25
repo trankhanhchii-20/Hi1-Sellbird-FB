@@ -212,7 +212,7 @@ def test_approved_answer_is_auto_sent_verbatim_only_when_enabled(env, client):
     say(env, client, "mở shop thế nào", mid="b")
     work(env, brain)
     assert len(env.state.sender.sent) == 1
-    assert env.state.sender.sent[0].startswith("Em là trợ lý của Hi1 ạ. Dạ mình gửi em")
+    assert env.state.sender.sent[0].startswith("Em là trợ lý tự động của Hi1 ạ. Dạ mình gửi em")
 
 
 @pytest.mark.parametrize("change", [

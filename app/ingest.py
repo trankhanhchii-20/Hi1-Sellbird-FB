@@ -106,6 +106,10 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, ke
         ours = outbound and session.scalar(select(Draft.id).where(
             Draft.conversation_id == conversation.id, Draft.text == item.text,
             Draft.status.in_(("dang_gui", "da_gui"))).limit(1))
+        # Tin trả lời riêng bình luận: echo có thể về trước khi app.comments kịp ghi lại tin đã gửi.
+        ours = ours or (outbound and item.text and session.scalar(select(Comment.id).where(
+            Comment.page_id == page.id, Comment.reply_text == item.text,
+            Comment.status.in_(("dang_gui", "da_gui", "loi_gui"))).limit(1)))
         if ours:
             pass
         elif outbound:
@@ -155,10 +159,14 @@ def apply_change(session: Session, payload: dict, page: Page) -> None:
         at = min(datetime.fromtimestamp(int(value.get("created_time")), UTC), utcnow())
     except (TypeError, ValueError, OverflowError, OSError):
         at = utcnow()
-    session.add(Comment(
+    comment = Comment(
         page_id=page.id, comment_id=comment_id, post_id=str(value.get("post_id") or ""),
         from_id=str(author.get("id") or ""), from_name=str(author.get("name") or "")[:200],
-        text=str(value.get("message") or "")[:4000], created_at=at))
+        text=str(value.get("message") or "")[:4000], created_at=at)
+    session.add(comment)
+    if page.auto_comment:
+        session.flush()
+        session.add(Job(kind="binh_luan", payload={"comment_pk": comment.id}))
 
 
 def process_one(sessions: sessionmaker, reply_delay: int = 8, key: str = "") -> bool:

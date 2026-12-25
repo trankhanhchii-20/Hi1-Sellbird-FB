@@ -21,7 +21,7 @@ Agent phát triển nhà bán cho sàn Hi1 qua Facebook Messenger. Thay thế Hi
    Chat nhóm của Zalo Bot còn thử nghiệm, nên dùng chat riêng.
 3. Đặt `PUBLIC_URL`, và `SMTP_*`, `MERCHANT_EMAILS` làm dự phòng.
 
-- Mã CTA (`m.me?ref=`), trả lời riêng bình luận (người bấm gửi), nhận Lead Ads, gửi số phễu về Marketing Hub.
+- Mã CTA (`m.me?ref=`), trả lời riêng bình luận (người bấm gửi, hoặc agent tự gửi nếu Page bật), nhận Lead Ads, gửi số phễu về Marketing Hub.
 - Nhập kho câu hỏi: `python -m app.cli import-faq <tệp.csv>`. Gửi lại số: `python -m app.cli send-hub`.
 
 Webhook của Page cần đăng ký: `messages`, `messaging_postbacks`, `messaging_referrals`, `message_echoes`,

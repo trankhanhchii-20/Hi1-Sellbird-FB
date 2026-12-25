@@ -25,6 +25,27 @@ Câu kịch bản, bài mẫu, tin nhắc một lần, câu xác nhận. Câu tr
 Page; phí, hợp đồng, khiếu nại, câu ngoài kho luôn chờ người (khi đó agent chưa hỏi tiếp).
 Nút "Dừng tự gửi" tắt cả phễu.
 
+## Câu hẹn khi phải chờ nhân viên
+
+Câu hỏi phải chờ người (phí, hợp đồng, ngoài kho) thì agent gửi ngay "Dạ em ghi nhận câu hỏi ạ. Nhân viên Hi1 trả
+lời mình trong giờ làm việc.", mỗi giờ tối đa một lần. Ngoài giờ duyệt, nếu đã đặt `HOLDING_MESSAGE` thì dùng câu đó,
+mỗi đêm một lần. Nhân viên đã vào trả lời thì agent không gửi nữa.
+Đổi câu bằng `HOLDING_MESSAGE_FLOW`; để trống là tắt.
+
+## Tự nhắn người bình luận
+
+Khanni chốt ngày 25/12/2026. Bật ở trang Thiết lập, theo từng Page, mặc định tắt. Nên bật cùng Phễu tự động; nếu
+không, người bình luận trả lời rồi vẫn phải chờ nhân viên duyệt từng tin.
+
+- Chỉ nhắn người có vẻ muốn bán hàng, qua tính năng trả lời riêng bình luận của Meta, trong 7 ngày.
+- Mỗi người một tin, dù bình luận nhiều lần. Người đó trả lời thì agent mới nhắn tiếp, trong 24 giờ.
+- Tin đầu nói rõ là trợ lý tự động và cách từ chối (nhắn "Dừng"). Đổi câu bằng `COMMENT_AUTO_TEXT`.
+- Không chắc, có vẻ bực, không có chữ, hoặc người đã có hội thoại: để lại ở trang Bình luận, có ghi lý do.
+- Người đã nhắn "Dừng": bỏ qua. ID ở bình luận có thể khác ID nhắn tin, nên chỉ nhận ra khi hai ID trùng nhau hoặc
+  người đó từng được nhắn riêng qua bình luận.
+- Không rõ tin đã đi chưa thì không gửi lại; nhân viên kiểm trên Page.
+- "Dừng tự gửi" tắt cả phần này. Bình luận có từ trước khi bật không được nhắn tự động.
+
 ## Bài mẫu
 
 Claude xem ảnh và viết tiêu đề, mô tả, luôn ghi "bản xem trước". Có từ công dụng, chứng nhận (OCOP,

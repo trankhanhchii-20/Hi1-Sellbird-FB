@@ -142,7 +142,8 @@ def test_fee_question_waits_for_staff(shop, client):
     chat.start()
     count = len(chat.sender.sent)
     chat.type("phí bao nhiêu em?")
-    assert len(chat.sender.sent) == count and chat.one(Conversation).needs_human
+    assert len(chat.sender.sent) == count + 1 and "ghi nhận câu hỏi" in chat.sender.sent[-1]  # chỉ câu hẹn
+    assert chat.one(Conversation).needs_human
     with shop.state.sessions() as session:
         draft = session.scalar(select(Draft).where(Draft.status == "cho_duyet"))
     assert draft.quick_replies[-1][1] == "NHAN_VIEN"

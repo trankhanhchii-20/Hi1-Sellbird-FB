@@ -7,7 +7,7 @@ from app.models import Contact, Conversation, Page, utcnow
 VIETNAM = timezone(timedelta(hours=7))
 
 
-FLOW_KINDS = ("kich_ban", "mau_bai")
+FLOW_KINDS = ("kich_ban", "mau_bai", "hen")
 
 
 def refusal(contact: Contact, conversation: Conversation, page: Page, *, auto: bool,

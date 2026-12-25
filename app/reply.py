@@ -8,18 +8,18 @@ import yaml
 from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
-from app import flow, knowledge, leads, notify, outbox, stages
+from app import comments, flow, knowledge, leads, notify, outbox, stages
 from app.ai import AiTemporary, AiUnavailable, Brain
 from app.ingest import ERASE_NOTE
 from app.meta.media import fetch_image
-from app.meta.send import send_text
+from app.meta.send import send_private_reply, send_text
 from app.models import Contact, Conversation, Draft, Job, Message, MissingQuestion, Page, utcnow
 from app.policy import VIETNAM, off_hours, refusal
 from app.textutil import mask_pii, needs_human_topic, opt_out_level
 
 log = logging.getLogger("hi1.reply")
 NOT_IN_KNOWLEDGE = "Dạ em ghi nhận câu hỏi ạ. Em kiểm tra và báo lại mình sau nhé."
-DISCLOSURE = "Em là trợ lý của Hi1 ạ. "
+DISCLOSURE = "Em là trợ lý tự động của Hi1 ạ. "
 STUCK_AFTER = timedelta(minutes=5)
 AI_RETRY_DELAYS = (30, 120, 300)  # giây; hết lượt thì chuyển người
 
@@ -52,7 +52,7 @@ def claim_job(sessions: sessionmaker) -> tuple[int, str, dict, int] | None:
 
 
 def run_one(sessions: sessionmaker, settings, brain: Brain, sender=send_text,
-            fetch=fetch_image) -> bool:
+            fetch=fetch_image, private_sender=send_private_reply) -> bool:
     claimed = claim_job(sessions)
     if claimed is None:
         return False
@@ -65,6 +65,9 @@ def run_one(sessions: sessionmaker, settings, brain: Brain, sender=send_text,
         return True
     if kind == "gui_lai":
         outbox.run_retry(sessions, settings, job_id, payload, sender)
+        return True
+    if kind == "binh_luan":
+        comments.run_job(sessions, settings, brain, job_id, payload["comment_pk"], attempts, private_sender)
         return True
     conversation_id = payload["conversation_id"]
     status = "done"
@@ -267,21 +270,30 @@ def save_draft(sessions, conversation_id: int, last_id: int, fields: dict) -> in
 
 
 def hold(sessions, settings, conversation_id: int, last_id: int, sender) -> None:
-    """Ngoài giờ duyệt: gửi một câu hẹn đã duyệt, tối đa một lần mỗi đêm. Bản soạn chính vẫn chờ người."""
+    """Câu hỏi phải chờ người: gửi ngay một câu hẹn. Bản soạn chính vẫn chờ duyệt.
+
+    Ngoài giờ tối đa một lần mỗi đêm. Trong giờ chỉ gửi ở Page chạy phễu, khi agent còn đang dẫn, mỗi giờ một lần.
+    """
     now = utcnow()
-    if not settings.holding_message or not off_hours(now, settings.review_hour_start, settings.review_hour_end):
-        return
+    night = off_hours(now, settings.review_hour_start, settings.review_hour_end)
     with sessions() as session:
         conversation = session.get(Conversation, conversation_id, with_for_update=True)
         contact = session.get(Contact, conversation.contact_id)
         page = session.get(Page, contact.page_id)
-        if conversation.held_at and now - conversation.held_at < timedelta(hours=16):
+        in_flow = page.auto_flow and not (contact.facts or {}).get("flow_off")
+        text = (settings.holding_message if night else "") or (settings.holding_message_flow if in_flow else "")
+        if not text:
             return
-        if refusal(contact, conversation, page, auto=True, now=now):
+        if conversation.held_at and now - conversation.held_at < timedelta(hours=16 if night else 1):
             return
+        if refusal(contact, conversation, page, auto=True, now=now, flow=in_flow):
+            return
+        if in_flow and not session.scalar(select(Message.id).where(
+                Message.conversation_id == conversation_id, Message.direction == "out").limit(1)):
+            text = f"{flow.load(settings.flow_path)['chao']} {text}"
         conversation.held_at = now
-        draft = Draft(conversation_id=conversation_id, in_reply_to=last_id, text=settings.holding_message,
-                      kind="hen", needs_human=False, reason="Câu hẹn ngoài giờ.")
+        draft = Draft(conversation_id=conversation_id, in_reply_to=last_id, text=text,
+                      kind="hen", needs_human=False, reason="Câu hẹn trong lúc chờ nhân viên.")
         session.add(draft)
         session.commit()
         draft_id = draft.id

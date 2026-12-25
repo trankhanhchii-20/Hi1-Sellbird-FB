@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     offer_text: str = ""  # chỉ điền khi Hi1 đã xác nhận ưu đãi
     auto_confidence: float = 0.85
     holding_message: str = ""  # câu hẹn ngoài giờ đã duyệt; để trống thì không gửi
+    holding_message_flow: str = (  # Page chạy phễu: gửi ngay khi câu hỏi phải chờ nhân viên
+        "Dạ em ghi nhận câu hỏi ạ. Nhân viên Hi1 trả lời mình trong giờ làm việc.")
     reply_delay_seconds: int = 8
     graph_version: str = "v27.0"
     knowledge_dir: str = "knowledge"
@@ -37,6 +39,9 @@ class Settings(BaseSettings):
     comment_reply_text: str = (
         "Dạ em là trợ lý của Hi1. Em thấy mình vừa bình luận trên trang. "
         "Mình đang bán sản phẩm gì để em hỗ trợ ạ?")
+    comment_auto_text: str = (  # agent tự gửi, nên phải nói rõ là tự động
+        "Dạ em chào mình, em là trợ lý tự động của Hi1 ạ. Em thấy mình vừa bình luận trên trang. "
+        "Mình đang bán sản phẩm gì để em hỗ trợ mở gian hàng ạ? Không muốn nhận tin thì mình nhắn Dừng giúp em.")
     public_url: str = ""  # ví dụ https://sellbird.example.vn, dùng cho link trong tin báo
     zalo_bot_token: str = ""
     zalo_chat_ids: str = ""  # cách nhau bằng dấu phẩy

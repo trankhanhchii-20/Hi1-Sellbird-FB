@@ -15,6 +15,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Mức tự chủ <select name="level">{% for key, label in levels.items() %}<option value="{{ key }}" {% if key == p.autonomy_level %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label><input type="checkbox" name="auto_flow" value="co" {% if p.auto_flow %}checked{% endif %}> Phễu tự động: tự chào, hỏi, làm bài mẫu, nhắc và bàn giao không chờ duyệt</label>
+    <label><input type="checkbox" name="auto_comment" value="co" {% if p.auto_comment %}checked{% endif %}> Tự nhắn người bình luận: chỉ người có vẻ muốn bán hàng, mỗi người một tin. Nên bật cùng Phễu tự động để agent trả lời tiếp</label>
     <fieldset><legend>Câu mẫu được tự gửi</legend>
       {% for d in docs if d.answer and d.auto %}<label><input type="checkbox" name="groups" value="{{ d.id }}" {% if d.id in p.auto_groups %}checked{% endif %}> {{ d.topic }}</label>
       {% else %}<span>Kho chưa có câu mẫu đã duyệt nào cho phép tự gửi.</span>{% endfor %}

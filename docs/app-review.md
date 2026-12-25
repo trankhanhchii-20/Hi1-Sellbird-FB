@@ -15,10 +15,10 @@
 
 | Quyền | Dùng để | Màn hình cần quay |
 |---|---|---|
-| `pages_messaging` | Nhận và trả lời tin nhà bán; trả lời riêng bình luận | Gửi tin từ Messenger → Hộp thư → Duyệt và gửi → tin tới điện thoại |
+| `pages_messaging` | Nhận và trả lời tin nhà bán; trả lời riêng bình luận | Gửi tin từ Messenger → agent tự hỏi theo kịch bản; hỏi phí → câu hẹn → nhân viên trả lời ở Hộp thư → tin tới điện thoại |
 | `pages_manage_metadata` | Đăng ký webhook cho Page | Đăng ký webhook, sự kiện về tới app |
 | `pages_show_list` | Lấy Page và token của Hi1 | Chọn Page khi cấp token |
-| `pages_read_engagement` | Đọc bình luận trên bài của Page | Bình luận trên bài → trang Bình luận → gửi tin riêng |
+| `pages_read_engagement` | Đọc bình luận trên bài của Page | Bình luận trên bài → agent tự gửi một tin riêng → người đó trả lời, agent hỏi tiếp; một bình luận không chắc → nhân viên gửi ở trang Bình luận |
 
 **Đợt 2, Lead Ads** (`leads_retrieval`, `pages_manage_ads`, `ads_management`): để sau. Theo trang
 [Permissions](https://developers.facebook.com/docs/permissions/reference), `ads_management` đòi video cho thấy
@@ -29,16 +29,22 @@ Phụ thuộc giữa các quyền ngoài `ads_management` lấy từ bản tóm 
 
 ## Mô tả dùng quyền (dán vào form, tiếng Anh)
 
-- **pages_messaging:** Hi1 is a Vietnamese marketplace. Our staff answer sellers who message our own Page about
-  opening a shop. The app shows the conversation in a shared inbox, drafts a reply from an approved knowledge base,
-  and a staff member reviews it before sending. We only reply within the 24-hour window. Users can stop at any time
-  by sending "Dừng".
+- **pages_messaging:** Hi1 is a Vietnamese marketplace. Sellers message our own Page about opening a shop,
+  or comment on its posts. An automated assistant, which introduces itself as automated, asks a few scripted questions
+  (product, photo, business registration, phone, preferred call time) and sends pre-approved answers. Questions about
+  fees, contracts or complaints, and anything outside the approved knowledge base, are answered by our staff from a
+  shared inbox. When someone who appears to want to sell comments on our post, the assistant sends one private reply
+  within 7 days and continues only if they answer. We only message within the 24-hour window. Users can ask for a
+  person at any time, and stop at any time by sending "Dừng".
 - **pages_manage_metadata:** Subscribe our own Page to webhooks so incoming messages and comments reach the inbox.
 - **pages_show_list:** Identify the Pages we manage and obtain their access tokens.
-- **pages_read_engagement:** Read comments on our Page posts so staff can send one private reply to people who ask
-  about selling on Hi1.
+- **pages_read_engagement:** Read comments on our Page posts so our automated assistant, or our staff, can send one
+  private reply to people who ask about selling on Hi1.
 
-Nếu sau này bật tự gửi, phải sửa câu "a staff member reviews it before sending" cho đúng.
+Mô tả trên đúng khi Page bật **Phễu tự động** và **Tự nhắn người bình luận**. Quay video với hai công tắc đang bật;
+nếu quyết định không bật thì sửa lại mô tả trước khi nộp.
+
+Nếu form hỏi loại trải nghiệm, khai là **kết hợp bot và người (hybrid)**, vì phí và hợp đồng do nhân viên trả lời.
 
 ## Việc cần có trước khi nộp
 
