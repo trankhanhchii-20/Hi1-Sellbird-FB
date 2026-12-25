@@ -2,6 +2,14 @@
 
 Agent phát triển nhà bán cho sàn Hi1 qua Facebook Messenger. Thay thế Hi1-Sellbird bản email + Zalo.
 
+## Sơ đồ full luồng
+
+Từ dựng ads/content, điểm agent vào guồng, vòng lặp, đến bàn giao cho nhân viên Merchant. Gọi chỉnh sửa theo mã ô (A1, C5, D4...).
+
+![Sơ đồ full luồng từ quảng cáo đến bàn giao](docs/workflow/so-do-full-luong.png)
+
+[Bản trực tuyến](https://claude.ai/artifact/QAvrjVha3DvsWXYSfKE75a) · [Tệp HTML](docs/workflow/so-do-full-luong.html). Sơ đồ khớp mã tại f7535e5 (25/12/2026).
+
 ## Đã có (Bước 1 đến 6)
 
 - Webhook Messenger có kiểm chữ ký, hàng đợi trong Postgres, Hộp thư, đăng nhập theo vai trò.
