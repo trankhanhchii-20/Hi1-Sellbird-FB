@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 {% block body %}
-<header><strong>Hi1 Sellbird · Bàn giao</strong>{% if user.role != "merchant" %}<a href="/pipeline">Pipeline</a><a href="/">Hộp thư</a>{% endif %}</header>
-<main class="settings">
-  <ul>
+<header><h1>Bàn giao</h1></header>
+<main class="narrow">
+  <p class="lead">Phiếu chưa nhận nằm trên cùng. Mở phiếu để xem số điện thoại và gọi nhà bán.</p>
+  <div class="tickets">
   {% for i in items %}
-    <li><a href="/ban-giao/{{ i.h.id }}">#{{ i.h.id }} · {{ i.name }}</a> · {{ i.page }} · {{ i.h.created_at|gio }} · {{ i.assignee or "cả đội" }}
-      · {% if i.h.accepted_at %}<span class="ok">Đã nhận</span>{% else %}<span class="sap_het">Chờ nhận</span>{% endif %}
-      {% if not i.h.notified_at %}<span class="het">· chưa báo được{% if i.h.notify_result %}: {{ i.h.notify_result }}{% endif %}</span>{% endif %}</li>
-  {% else %}<li>Chưa có phiếu nào.</li>{% endfor %}
-  </ul>
+    <a href="/ban-giao/{{ i.h.id }}" class="{{ '' if i.h.accepted_at else 'new' }}">
+      <b>{{ i.name }}</b>
+      <span>{% if i.h.accepted_at %}<i class="ok">Đã nhận</i>{% else %}<i class="need">Chờ nhận</i>{% endif %}</span>
+      <small>Phiếu {{ i.h.id }}, {{ i.page }}, {{ i.assignee or "cả đội Merchant" }}</small><time>{{ i.h.created_at|gio }}</time>
+      {% if not i.h.notified_at %}<small class="het">Chưa báo được{% if i.h.notify_result %}: {{ i.h.notify_result }}{% endif %}</small>{% endif %}
+    </a>
+  {% else %}<p class="empty">Chưa có phiếu nào. Khi nhà bán cho số điện thoại, phiếu sẽ tự hiện ở đây.</p>{% endfor %}
+  </div>
 </main>
 {% endblock %}

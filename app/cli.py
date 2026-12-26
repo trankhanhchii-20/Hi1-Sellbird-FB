@@ -5,15 +5,16 @@ import getpass
 from pathlib import Path
 
 import httpx
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 from app import erase, faq_import, flow, hub
 from app.config import get_settings
 from app.db import make_sessionmaker
 from app.meta.send import SendError, setup_messenger
-from app.models import ROLES, AuditLog, Page, User, WebhookEvent
+from app.models import ROLES, AuditLog, Page, User
 from app.notify import ZALO_API
-from app.security import decrypt, encrypt, hash_password
+from app.pages import save_page
+from app.security import decrypt, hash_password
 
 
 def print_zalo_chats(token: str) -> None:
@@ -91,16 +92,8 @@ def main(argv: list[str] | None = None) -> None:
             row.role, row.password_hash, row.active = args.role, hash_password(password), True
             session.add(row)
         else:
-            row = session.scalar(select(Page).where(Page.fb_page_id == args.fb_page_id)) or Page(
-                fb_page_id=args.fb_page_id)
-            row.name = args.name
             token = getpass.getpass("Page Access Token (Enter để bỏ qua ở Bước 1): ").strip()
-            if token:
-                row.token_enc = encrypt(settings.encryption_key, token)
-            session.add(row)
-            session.execute(update(WebhookEvent).where(
-                WebhookEvent.fb_page_id == args.fb_page_id, WebhookEvent.status == "ignored",
-                WebhookEvent.payload.is_not(None)).values(status="pending", attempts=0))
+            save_page(session, args.fb_page_id, args.name, token, settings.encryption_key)
         target = args.email if args.command == "create-user" else args.fb_page_id
         session.add(AuditLog(action=args.command, target=target))
         session.commit()

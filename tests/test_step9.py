@@ -65,7 +65,7 @@ def test_phone_volunteered_first_has_no_consent_yet(shop, client, told):  # noqa
     assert told == [1] and "xin phép khi liên hệ" in one(shop, Handoff).summary
     assert every(shop, Consent) == [] and one(shop, Contact).consent_at is None
     chat.tap("DKKD:co")
-    assert "Đăng ký kinh doanh: co" in one(shop, Handoff).summary and told == [1]
+    assert "Đăng ký kinh doanh: Có rồi" in one(shop, Handoff).summary and told == [1]
 
 
 def test_wants_staff_and_leaves_phone(shop, client, told):  # noqa: F811

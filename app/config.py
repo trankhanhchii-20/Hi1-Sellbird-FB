@@ -7,7 +7,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str
+    meta_app_id: str = ""  # cần cho nút Kết nối Page
     meta_app_secret: str = ""
+    meta_login_config_id: str = ""  # Facebook Login for Business; để trống thì xin từng quyền
     meta_verify_token: str = ""
     encryption_key: str = ""
     session_secret: str
@@ -65,6 +67,15 @@ class Settings(BaseSettings):
     merchant_emails: str = ""
     alert_emails: str = ""  # người nhận cảnh báo kỹ thuật; để trống thì chỉ hiện trong Hộp thư
     alert_zalo_chat_ids: str = ""
+    # Trang /chinh-sach-rieng-tu và /xoa-du-lieu: thiếu một mục hoặc chưa duyệt thì chỉ admin xem được.
+    privacy_company: str = ""
+    privacy_address: str = ""
+    privacy_contact: str = ""
+    privacy_email: str = ""
+    privacy_host: str = ""  # nhà cung cấp máy chủ và nơi đặt
+    privacy_documents: str = ""  # web thu hồ sơ lưu giấy tờ ở đâu, có ở ngoài Việt Nam không
+    privacy_erase_days: int = 0
+    privacy_approved: bool = False  # chỉ bật khi luật sư đã duyệt
 
 
 @lru_cache

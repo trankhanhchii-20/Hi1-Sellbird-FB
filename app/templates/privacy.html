@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="policy">
+  {% if draft %}<p class="error"><b>Bản nháp, chỉ admin thấy.</b> Điền đủ các mục PRIVACY_ trong cấu hình máy chủ và để luật sư duyệt, rồi đặt PRIVACY_APPROVED=true.</p>{% endif %}
+  <h1>Chính sách quyền riêng tư: trợ lý tư vấn mở shop Hi1</h1>
+  <p><b>Bên kiểm soát dữ liệu:</b> {{ company }}, {{ address }}. Người liên hệ: {{ contact }}, {{ email }}.</p>
+  <h2>Chúng tôi thu thập gì</h2>
+  <p>Khi bạn nhắn tin hoặc bình luận trên Facebook Page của Hi1, hoặc điền biểu mẫu quảng cáo: mã định danh do Facebook cấp cho Page, tên (nếu có), nội dung tin nhắn hoặc bình luận, số điện thoại và thông tin bạn tự cung cấp (sản phẩm, tỉnh, người quyết định).</p>
+  <h2>Dùng để làm gì</h2>
+  <p>Trả lời câu hỏi, hướng dẫn mở gian hàng, chuyển hồ sơ cho nhân viên phụ trách và thống kê số lượng (không kèm danh tính). Chúng tôi chỉ gọi điện khi bạn đồng ý. Chúng tôi không bán dữ liệu.</p>
+  <h2>Trợ lý tự động</h2>
+  <p>Phần mềm dùng AI để phân loại và soạn câu trả lời; nhân viên duyệt trước khi gửi, trừ một số câu trả lời mẫu đã được duyệt sẵn, các câu hỏi thu thập thông tin và bài đăng mẫu tự động (nếu bật). Khi bạn bình luận dưới bài của chúng tôi và có vẻ muốn bán hàng, trợ lý tự động có thể gửi cho bạn một tin nhắn riêng; nếu bạn không trả lời, chúng tôi không nhắn thêm. Bạn có thể yêu cầu nói chuyện với nhân viên.</p>
+  <h2>Bên nhận dữ liệu</h2>
+  <ul>
+    <li>Meta (Facebook, Messenger).</li>
+    <li>Anthropic (dịch vụ AI Claude), máy chủ ngoài Việt Nam. Số điện thoại và email được che trước khi gửi; nội dung khác của tin nhắn, kể cả tên nếu bạn viết trong tin, được gửi đi. Ảnh sản phẩm bạn gửi cũng được gửi đi (nguyên ảnh, không che) để làm bài đăng mẫu.</li>
+    <li>Tin báo nội bộ qua Zalo hoặc email chỉ chứa đường dẫn, không chứa dữ liệu của bạn.</li>
+    <li>Web thu hồ sơ mở gian hàng, nếu bạn nộp hồ sơ ở đó: {{ documents }}.</li>
+    <li>Máy chủ của chúng tôi đặt tại {{ host }}.</li>
+  </ul>
+  <h2>Thời gian lưu</h2>
+  <p>{% if retention_days %}Sau {{ retention_days }} ngày không tương tác, dữ liệu cá nhân bị xóa.{% else %}Dữ liệu cá nhân được lưu cho tới khi bạn yêu cầu xóa.{% endif %} Bản sao lưu được xóa sau tối đa 30 ngày.</p>
+  <h2>Từ chối nhận tin</h2>
+  <p>Nhắn <b>Dừng</b>. Chúng tôi ngừng gửi ngay.</p>
+  {% include "_erase.html" %}
+  <h2>Quyền của bạn</h2>
+  <p>Được biết, xem, sửa, xóa, rút lại đồng ý và khiếu nại theo pháp luật Việt Nam. Liên hệ {{ email }}.</p>
+</main>
+{% endblock %}

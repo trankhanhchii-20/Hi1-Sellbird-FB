@@ -1,34 +1,47 @@
 {% extends "base.html" %}
 {% block body %}
-<header><strong>Hi1 Sellbird · Thiết lập</strong><a href="/">Về Hộp thư</a></header>
-<main class="settings">
-  <p>Chi phí AI tháng này: <b>${{ "%.2f"|format(spend) }}</b> / ${{ "%.0f"|format(budget) }}{% if spend >= budget * 0.8 %} <span class="het">Sắp hoặc đã hết hạn mức</span>{% endif %}</p>
+<header><h1>Thiết lập</h1>{% if user.role == "admin" %}<a class="button primary" href="/ket-noi-page">Kết nối Page</a>{% endif %}</header>
+<main class="split">
+  <div>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  {% if done %}<p class="ok">{{ done }}</p>{% endif %}
   {% for p in pages %}
-  <h2>{{ p.name }} {% if p.auto_send_paused %}<small class="het">đã dừng tự gửi</small>{% endif %}</h2>
-  {% if p.notice %}<p class="het">{{ p.notice }}</p>{% endif %}
-  <form method="post" action="/thiet-lap/{{ p.id }}">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    {% if p.auto_send_paused %}<button name="action" value="bat_lai">Cho tự gửi lại</button>
-    {% else %}<button name="action" value="dung">Dừng tự gửi</button>{% endif %}
-  </form>
-  {% if user.role == "admin" %}
-  <form method="post" action="/thiet-lap/{{ p.id }}" class="stack">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>Mức tự chủ <select name="level">{% for key, label in levels.items() %}<option value="{{ key }}" {% if key == p.autonomy_level %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-    <label><input type="checkbox" name="auto_flow" value="co" {% if p.auto_flow %}checked{% endif %}> Phễu tự động: tự chào, hỏi, làm bài mẫu, nhắc và bàn giao không chờ duyệt</label>
-    <label><input type="checkbox" name="auto_comment" value="co" {% if p.auto_comment %}checked{% endif %}> Tự nhắn người bình luận: chỉ người có vẻ muốn bán hàng, mỗi người một tin. Nên bật cùng Phễu tự động để agent trả lời tiếp</label>
-    <label><input type="checkbox" name="auto_link" value="co" {% if p.auto_link %}checked{% endif %}> Tự gửi link nộp hồ sơ khi nhà bán đủ điều kiện (cần Phễu tự động). Nộp thử một hồ sơ trên web và thấy hồ sơ tới nơi rồi hãy bật</label>
-    <fieldset><legend>Câu mẫu được tự gửi</legend>
-      {% for d in docs if d.answer and d.auto %}<label><input type="checkbox" name="groups" value="{{ d.id }}" {% if d.id in p.auto_groups %}checked{% endif %}> {{ d.topic }}</label>
-      {% else %}<span>Kho chưa có câu mẫu đã duyệt nào cho phép tự gửi.</span>{% endfor %}
-    </fieldset>
-    <button name="action" value="luu">Lưu</button>
-  </form>
-  {% else %}<p>Mức tự chủ: {{ levels[p.autonomy_level] }} (chỉ admin đổi được).</p>{% endif %}
-  {% endfor %}
-  <h2>Kho kiến thức đang dùng ({{ docs|length }})</h2>
-  <ul>{% for d in docs %}<li>{{ d.topic }} · duyệt: {{ d.approved_by }}{% if d.expires %} · hạn {{ d.expires }}{% endif %}</li>{% else %}<li>Chưa có tệp nào được duyệt.</li>{% endfor %}</ul>
-  <h2>Câu hỏi thiếu trong kho</h2>
+  <div class="pagecard">
+    <h2>{{ p.name }}</h2>
+    <p>{% if p.token_enc %}<i class="ok">Đã kết nối Facebook</i>{% else %}<i class="need">Chưa kết nối Facebook</i>{% endif %} {% if p.auto_send_paused %}<i class="het">Đã dừng tự gửi</i>{% endif %}</p>
+    {% if p.notice %}<p class="error">{{ p.notice }}</p>{% endif %}
+    {% if user.role == "admin" %}
+    <form method="post" action="/thiet-lap/{{ p.id }}" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="switch"><input type="checkbox" name="auto_flow" value="co" {% if p.auto_flow %}checked{% endif %}><span><b>Phễu tự động</b>Tự chào, hỏi, làm bài mẫu, nhắc và bàn giao, không chờ duyệt.</span></label>
+      <label class="switch"><input type="checkbox" name="auto_comment" value="co" {% if p.auto_comment %}checked{% endif %}><span><b>Tự nhắn người bình luận</b>Chỉ người có vẻ muốn bán hàng, mỗi người một tin. Nên bật cùng Phễu tự động để agent trả lời tiếp.</span></label>
+      <label class="switch"><input type="checkbox" name="auto_link" value="co" {% if p.auto_link %}checked{% endif %}><span><b>Tự gửi link nộp hồ sơ</b>Khi nhà bán đủ điều kiện, cần Phễu tự động. Nộp thử một hồ sơ và thấy hồ sơ tới nơi rồi hãy bật.</span></label>
+      <label>Câu hỏi ngoài phễu <select name="level">{% for key, label in levels.items() %}<option value="{{ key }}" {% if key == p.autonomy_level %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <fieldset><legend>Câu mẫu được tự gửi</legend>
+        {% for d in docs if d.answer and d.auto %}<label class="check"><input type="checkbox" name="groups" value="{{ d.id }}" {% if d.id in p.auto_groups %}checked{% endif %}> {{ d.topic }}</label>
+        {% else %}<span>Kho chưa có câu mẫu đã duyệt nào cho phép tự gửi.</span>{% endfor %}
+      </fieldset>
+      <button name="action" value="luu" class="primary">Lưu</button>
+    </form>
+    {% else %}<p>Câu hỏi ngoài phễu: {{ levels[p.autonomy_level] }} (chỉ admin đổi được).</p>{% endif %}
+    <form method="post" action="/thiet-lap/{{ p.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if p.auto_send_paused %}<button name="action" value="bat_lai">Cho tự gửi lại</button>
+      {% else %}<button class="danger" name="action" value="dung">Dừng tự gửi</button>{% endif %}
+    </form>
+  </div>
+  {% else %}<p class="empty">Chưa có Page nào. Bấm Kết nối Page để bắt đầu.</p>{% endfor %}
+  </div>
+  <div>
+  <h2>Chi phí AI tháng này</h2>
+  <p class="spend"><b>${{ "%.2f"|format(spend) }}</b> trên ${{ "%.0f"|format(budget) }}{% if spend >= budget * 0.8 %} <i class="het">Sắp hoặc đã hết hạn mức</i>{% endif %}</p>
+  <progress class="wide" max="{{ budget }}" value="{{ spend }}"></progress>
+  <h2>Câu hỏi agent chưa trả lời được</h2>
   <ul>{% for q in missing %}<li>{{ q.question }}</li>{% else %}<li>Chưa có.</li>{% endfor %}</ul>
+  <h2>Kho kiến thức đang dùng <small>{{ docs|length }}</small></h2>
+  <ul>{% for d in docs %}<li>{{ d.topic }} <small>{{ d.approved_by }} duyệt{% if d.expires %}, hạn {{ d.expires }}{% endif %}</small></li>{% else %}<li>Chưa có tệp nào được duyệt.</li>{% endfor %}</ul>
+  {% if user.role == "admin" %}<h2>Trang công khai</h2>
+  <ul><li><a href="/chinh-sach-rieng-tu">Chính sách riêng tư</a></li><li><a href="/xoa-du-lieu">Hướng dẫn xóa dữ liệu</a></li></ul>{% endif %}
+  </div>
 </main>
 {% endblock %}

@@ -1,0 +1,14 @@
+{% macro icon(name) -%}
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if name == "inbox" %}<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>
+{%- elif name == "comment" %}<path d="M12 4c5 0 9 3.1 9 7s-4 7-9 7c-1 0-2-.1-2.9-.4L4 20l1.3-3.9C3.9 14.8 3 13 3 11c0-3.9 4-7 9-7z"/>
+{%- elif name == "board" %}<path d="M4 5h4.5v14H4zM10 5h4.5v9H10zM16 5h4v6h-4z"/>
+{%- elif name == "ticket" %}<path d="M7 3h10v18l-2.5-1.8L12 21l-2.5-1.8L7 21z"/><path d="M10 8h4M10 12h4"/>
+{%- elif name == "chart" %}<path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/>
+{%- elif name == "gear" %}<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>
+{%- elif name == "check" %}<path d="M5 12.5l4.5 4.5L19 7.5"/>
+{%- elif name == "photo" %}<path d="M4 5h16v14H4z"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4 3.5 2.5L16 12l4 4"/>
+{%- elif name == "phone" %}<path d="M6 4h3.5l1.5 4.5-2 1.5a11 11 0 0 0 5 5l1.5-2 4.5 1.5V18a2 2 0 0 1-2 2C11 20 4 13 4 6a2 2 0 0 1 2-2z"/>
+{%- elif name == "back" %}<path d="M15 5l-7 7 7 7"/>
+{%- endif %}</svg>
+{%- endmacro %}

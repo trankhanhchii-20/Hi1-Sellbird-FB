@@ -28,6 +28,7 @@ def board(request: Request, loi: str = "", user: User = Depends(inbox_user)):
             columns.setdefault(contact.stage, []).append({
                 "id": contact.id, "conversation": conversation.id, "page": page.name,
                 "name": handoff.display_name(contact, page), "tinh": (contact.facts or {}).get("tinh", ""),
+                "nguoi": contact.name or "",
                 "proposed": contact.proposed_stage, "locked": bool(contact.opted_out_at)})
     return templates.TemplateResponse(request, "pipeline.html", {
         "user": user, "columns": columns, "stages": STAGES, "reasons": stages.LOST_REASONS,

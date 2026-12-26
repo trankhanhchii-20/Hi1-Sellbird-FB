@@ -1,24 +1,32 @@
 {% extends "base.html" %}
 {% block body %}
-<header><strong>Hi1 Sellbird · Số liệu</strong><a href="/">Hộp thư</a><a href="/pipeline">Pipeline</a></header>
-<main class="settings">
+{% set labels = {"new_leads": "Lead mới", "qualified": "Đủ điều kiện", "interested": "Muốn mở shop", "handed_to_merchant": "Chuyển Merchant", "opted_out": "Từ chối"} %}
+<header><h1>Số liệu</h1></header>
+<main>
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
-  {% set labels = {"new_leads": "Lead mới", "qualified": "Đủ điều kiện", "interested": "Muốn mở shop", "handed_to_merchant": "Chuyển Merchant", "opted_out": "Từ chối"} %}
-  <h2>Tổng từ đầu</h2>
-  <p>{% for f in fields %}{{ labels[f] }}: <b>{{ totals[f] }}</b>{% if not loop.last %} · {% endif %}{% endfor %}</p>
-  <form method="post" action="/so-lieu/gui"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Gửi lại về Marketing Hub</button></form>
-  <p><small>{{ hub.get("result", "Chưa gửi lần nào.") }} {{ hub.get("tried_on", "") }}</small></p>
-  <table>
-    <tr><th>Ngày</th><th>Mã CTA</th><th>Nguồn</th>{% for f in fields %}<th>{{ labels[f] }}</th>{% endfor %}</tr>
-    {% for r in rows %}<tr><td>{{ r.date }}</td><td>{{ r.cta_ref }}</td><td>{{ r.source }}</td>{% for f in fields %}<td>{{ r[f] }}</td>{% endfor %}</tr>{% endfor %}
-  </table>
+  <div class="funnel">
+    {% for f in fields %}<div class="{{ f }}"><span>{{ labels[f] }}</span><progress max="{{ [totals['new_leads'], 1]|max }}" value="{{ totals[f] }}"></progress><b>{{ totals[f] }}</b></div>{% endfor %}
+  </div>
+  <div class="split">
+  <div>
+  <h2>Theo ngày và mã CTA</h2>
+  <div class="scroll"><table>
+    <tr><th>Ngày</th><th>Mã CTA</th><th>Nguồn</th>{% for f in fields %}<th class="num">{{ labels[f] }}</th>{% endfor %}</tr>
+    {% for r in rows %}<tr><td>{{ r.date[8:] }}/{{ r.date[5:7] }}</td><td>{{ r.cta_ref }}</td><td>{{ {"messenger": "Tin nhắn", "comment": "Bình luận", "lead_ads": "Form ads"}.get(r.source, r.source) }}</td>{% for f in fields %}<td class="num">{{ r[f] }}</td>{% endfor %}</tr>{% endfor %}
+  </table></div>
+  <form method="post" action="/so-lieu/gui" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Gửi lại về Marketing Hub</button><small>{{ hub.get("result", "Chưa gửi lần nào.") }} {{ hub.get("tried_on", "") }}</small></form>
+  </div>
+  <div>
   <h2>Mã CTA</h2>
+  <p><small>Mỗi chiến dịch một mã, để biết nhà bán đến từ quảng cáo nào.</small></p>
   <form method="post" action="/so-lieu/ma-cta" class="stack">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Mã <input name="ref" required minlength="4" maxlength="40" placeholder="moshop-ocop-1218"></label>
     <label>Chiến dịch <input name="campaign" maxlength="200"></label>
     <button>Thêm mã</button>
   </form>
-  <ul>{% for r in refs %}<li><b>{{ r.ref }}</b> {{ r.campaign }}{% for p in pages %}<br><small>{{ p.name }}: https://m.me/{{ p.fb_page_id }}?ref={{ r.ref }}</small>{% endfor %}</li>{% endfor %}</ul>
+  <ul class="refs">{% for r in refs %}<li><b>{{ r.ref }}</b> {{ r.campaign }}{% for p in pages %}<small>https://m.me/{{ p.fb_page_id }}?ref={{ r.ref }}</small>{% endfor %}</li>{% endfor %}</ul>
+  </div>
+  </div>
 </main>
 {% endblock %}

@@ -5,7 +5,7 @@
 ## Cần chuẩn bị
 
 - VPS đặt tại Việt Nam: Ubuntu 24.04, khoảng 2 vCPU, 4 GB RAM, 40 GB đĩa. Cài Docker và Docker Compose.
-- Một tên miền, ví dụ `sellbird.hi1.vn`, bản ghi A trỏ về VPS. Mở cổng 80 và 443.
+- Một tên miền, dự kiến `sellbird.sichat.vn` (Khanni chọn sichat.vn ngày 26/12/2026, cần xác nhận đã đăng ký tên này), bản ghi A trỏ về VPS. Mở cổng 80 và 443.
 - App Meta trong Business Manager của Hi1, khóa Claude API, (tùy chọn) bot Zalo, tài khoản SMTP.
 
 ## 1. Cài
@@ -38,6 +38,24 @@ docker compose run --rm web python -m app.cli add-page <PAGE_ID> "<Tên Page>"
 ```
 
 Lệnh hỏi Page Access Token, gõ vào đó (không hiện trên màn hình).
+
+### Hoặc bấm Kết nối Page (thay cho dán token)
+
+Mới thử với Meta giả lập, chưa thử với app Meta thật.
+
+1. Trong app Meta, thêm Facebook Login và khai báo Valid OAuth Redirect URI: `https://<tên miền>/ket-noi-page/ve`.
+2. Thêm vào cấu hình máy chủ: `META_APP_ID`, và `PUBLIC_URL=https://<tên miền>`. Nếu dùng Facebook Login for Business
+   thì thêm `META_LOGIN_CONFIG_ID` (cấu hình loại user access token, đủ các quyền trong [app-review.md](app-review.md)).
+3. Admin vào **Thiết lập > Kết nối Page**, đăng nhập Facebook, chọn Page. App tự lưu token và đăng ký sự kiện cho Page.
+   Người đăng nhập phải có quyền nhắn tin và kiểm duyệt trên Page. Page mới luôn ở chế độ duyệt tất cả.
+
+Bước 3 bên dưới vẫn cần làm một lần: khai báo URL webhook và Verify Token cho app.
+
+### Trang chính sách và hướng dẫn xóa dữ liệu
+
+`/chinh-sach-rieng-tu` và `/xoa-du-lieu` chỉ admin xem được (bản nháp) cho tới khi điền đủ `PRIVACY_COMPANY`,
+`PRIVACY_ADDRESS`, `PRIVACY_CONTACT`, `PRIVACY_EMAIL`, `PRIVACY_HOST`, `PRIVACY_DOCUMENTS`, `PRIVACY_ERASE_DAYS` và đặt
+`PRIVACY_APPROVED=true`. Chỉ đặt mục cuối khi luật sư đã duyệt.
 
 ## 3. Webhook Meta
 

@@ -1,17 +1,26 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block body %}
-<header><strong>Phiếu bàn giao #{{ h.id }}</strong><a href="/ban-giao">Danh sách</a></header>
-<main class="settings">
-  <h2>{{ name }}</h2>
-  {% if refused %}<p class="error">Người này đã từ chối liên hệ hoặc yêu cầu xóa dữ liệu. Không gọi, không nhắn.</p>{% endif %}
-  <p>SĐT: <b>{{ phone or "chưa có" }}</b> · Page: {{ page.name }} · Nhóm: {{ segment or "chưa rõ" }} · Mã CTA: {{ contact.first_cta_ref }}<br>
-     Người phụ trách: {{ assignee.email if assignee else "cả đội Merchant" }} · Lập lúc {{ h.created_at|gio }} · {{ h.notify_result or "đang báo" }}</p>
-  <h3>Tóm tắt</h3><pre>{{ h.summary }}</pre>
-  <h3>Checklist 9 mục</h3>
-  <ul>{% for k, l in checklist.items() %}<li>{{ "✔ Có" if h.checklist.get(k) else "✘ Chưa" }} · {{ k }}. {{ l }}</li>{% endfor %}</ul>
-  {% if h.accepted_at %}<p class="ok">Đã nhận lúc {{ h.accepted_at|gio }}.</p>
-  {% elif user.role in ("merchant", "admin") %}
-  <form method="post" action="/ban-giao/{{ h.id }}/nhan"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Tôi đã nhận phiếu</button></form>
-  {% endif %}
+<header><a class="backlink show" href="/ban-giao" aria-label="Về danh sách phiếu">{{ icon("back") }}</a><h1>{{ name }}</h1><p>Phiếu bàn giao {{ h.id }}</p></header>
+<main class="split">
+  <div>
+    {% if refused %}<p class="error">Người này đã từ chối liên hệ hoặc yêu cầu xóa dữ liệu. Không gọi, không nhắn.</p>{% endif %}
+    <p class="bigphone">{{ icon("phone") }} {% if phone %}<a href="tel:{{ phone }}">{{ phone }}</a>{% else %}Chưa có số điện thoại{% endif %}</p>
+    {% if h.accepted_at %}<p class="ok">Đã nhận lúc {{ h.accepted_at|gio }}.</p>
+    {% elif user.role in ("merchant", "admin") %}
+    <form method="post" action="/ban-giao/{{ h.id }}/nhan"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">Tôi đã nhận phiếu</button></form>
+    {% endif %}
+    <h2>Tóm tắt</h2><pre>{{ h.summary }}</pre>
+  </div>
+  <div>
+    <dl>
+      <dt>Page</dt><dd>{{ page.name }}</dd><dt>Nhóm</dt><dd>{{ segment or "Chưa rõ" }}</dd>
+      <dt>Mã CTA</dt><dd>{{ contact.first_cta_ref }}</dd>
+      <dt>Phụ trách</dt><dd>{{ assignee.email if assignee else "Cả đội Merchant" }}</dd>
+      <dt>Lập lúc</dt><dd>{{ h.created_at|gio }}</dd><dt>Báo tin</dt><dd>{{ h.notify_result or "Đang báo" }}</dd>
+    </dl>
+    <h2>Checklist 9 mục</h2>
+    <ol class="steps">{% for k, l in checklist.items() %}<li class="{{ 'has' if h.checklist.get(k) else '' }}">{{ icon("check") if h.checklist.get(k) }}<span>{{ l }}</span><b>{{ "Có" if h.checklist.get(k) else "Chưa" }}</b></li>{% endfor %}</ol>
+  </div>
 </main>
 {% endblock %}

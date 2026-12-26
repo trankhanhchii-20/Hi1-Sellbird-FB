@@ -9,20 +9,23 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
-from app import erase, health, knowledge, outbox
+from app import erase, flow, handoff, health, knowledge, outbox
 from app.ai import month_spend
+from app.comments import REPLY_WINDOW
 from app.ingest import opt_out, schedule_reply
 from app.models import (
     AUTONOMY_LEVELS,
     CATEGORY_LABELS,
     STAGES,
     AuditLog,
+    Comment,
     Consent,
     Contact,
     Conversation,
     Draft,
+    Handoff,
     Message,
     MissingQuestion,
     Page,
@@ -30,6 +33,7 @@ from app.models import (
     utcnow,
 )
 from app.security import check_password, decrypt, hash_password
+from app.stages import FUNNEL
 
 LEVEL_LABELS = {
     "duyet_tat_ca": "Duyệt tất cả",
@@ -39,8 +43,32 @@ LEVEL_LABELS = {
 KIND_LABELS = {"ai": "Agent soạn", "faq": "Câu mẫu", "hen": "Câu hẹn", "nhac": "Tin nhắc",
                "kich_ban": "Câu phễu", "mau_bai": "Bài mẫu"}
 
+BEATS = {"san_pham": 1, "ten": 1, "anh": 1, "moi": 2, "dkkd": 3, "sdt": 3, "gio": 3}
+CALL_TIMES = {**{key: label.capitalize() for key, label in flow.TIMES.items()}, "khong_goi": "Không gọi"}
+
+
+def navigation(request: Request) -> dict:
+    """Thanh điều hướng: người đang đăng nhập và số việc đang chờ."""
+    user = getattr(request.state, "user", None)
+    if user is None:
+        return {"me": None}
+    with request.app.state.sessions() as session:
+        def count(query):
+            return session.scalar(select(func.count()).select_from(query.subquery()))
+
+        tickets = count(select(Handoff.id).where(Handoff.accepted_at.is_(None)))
+        waiting = comments = 0
+        if user.role in INBOX_ROLES:
+            waiting = count(select(Conversation.id).join(Contact, Contact.id == Conversation.contact_id)
+                            .where(Conversation.needs_human, Contact.erased_at.is_(None)))
+            comments = count(select(Comment.id).where(
+                Comment.status.in_(("moi", "loi_gui")), Comment.created_at > utcnow() - REPLY_WINDOW))
+    return {"me": user, "nav": {"path": request.url.path, "waiting": waiting, "comments": comments,
+                                "tickets": tickets, "csrf": csrf_token(request)}}
+
+
 router = APIRouter()
-templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+templates = Jinja2Templates(directory=Path(__file__).parent / "templates", context_processors=[navigation])
 VIETNAM = timezone(timedelta(hours=7))
 INBOX_ROLES = ("seller_dev", "admin")
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
@@ -82,6 +110,7 @@ def current_user(request: Request) -> User:
         with request.app.state.sessions() as session:
             user = session.get(User, uid)
             if user and user.active:
+                request.state.user = user
                 return user
     raise NeedLogin
 
@@ -157,7 +186,7 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
             last = session.scalar(select(Message.text).where(Message.conversation_id == conv.id)
                                   .order_by(Message.created_at.desc(), Message.id.desc()).limit(1))
             rows.append(_row(conv, contact, fb_page, last or ""))
-        selected, messages, drafts, phone = None, [], [], ""
+        selected, messages, drafts, phone, dossier = None, [], [], "", None
         if selected_id:
             found = session.execute(
                 select(Conversation, Contact, Page)
@@ -165,7 +194,7 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
                 .join(Page, Contact.page_id == Page.id)
                 .where(Conversation.id == selected_id, Contact.erased_at.is_(None))).first()
             if found:
-                selected = _row(*found, "")
+                selected, dossier = _row(*found, ""), _dossier(found[1])
                 key = request.app.state.settings.encryption_key
                 allowed = found[1].first_source == "lead_ads" or found[1].consent_at
                 if allowed and found[1].phone_enc and key:
@@ -187,8 +216,22 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
         "stage": stage if stage in STAGES else "", "selected": selected, "messages": messages,
         "csrf": csrf_token(request), "drafts": drafts, "phone": phone, "cho": bool(cho), "error": loi[:200],
         "categories": CATEGORY_LABELS, "kinds": KIND_LABELS,
-        "alarms": alarms,
+        "alarms": alarms, "dossier": dossier,
     })
+
+
+def _dossier(contact: Contact) -> dict:
+    """Năm điều agent cần hỏi và chi tiết sản phẩm nhà bán đã nói."""
+    facts = contact.facts or {}
+    call = facts.get("gio_goi") or ""
+    slots = [("Sản phẩm", handoff.fact(contact, "san_pham")), ("Ảnh", handoff.fact(contact, "anh")),
+             ("Đăng ký kinh doanh", handoff.fact(contact, "dkkd")),
+             ("Số điện thoại", "Đã cho" if contact.phone_enc else ""), ("Giờ gọi", CALL_TIMES.get(call, call))]
+    extra = [(label, facts[key]) for key, label in (
+        ("gia", "Giá"), ("quy_cach", "Quy cách"), ("noi_san_xuat", "Nơi sản xuất"), ("tinh", "Tỉnh")) if facts.get(key)]
+    talking = contact.category == "nha_ban" and contact.stage in FUNNEL[:-1]
+    return {"slots": slots, "done": sum(bool(value) for _, value in slots), "extra": extra,
+            "beat": BEATS.get(flow.step(contact), 3) if talking else None}
 
 
 def _row(conv: Conversation, contact: Contact, page: Page, last: str) -> dict:
@@ -210,6 +253,8 @@ def _row(conv: Conversation, contact: Contact, page: Page, last: str) -> dict:
         "at": conv.last_message_at,
         "last": last[:90],
         "window": label,
+        "hours": round(max(0, (conv.window_expires_at - utcnow()).total_seconds()) / 3600, 1)
+        if conv.window_expires_at else 0,
         "level": level,
     }
 
@@ -304,7 +349,7 @@ def erase_contact(request: Request, contact_id: int, xac_nhan: str = Form(""), c
 
 
 @router.get("/thiet-lap")
-def settings_page(request: Request, user: User = Depends(inbox_user)):
+def settings_page(request: Request, loi: str = "", xong: str = "", user: User = Depends(inbox_user)):
     state = request.app.state
     docs = knowledge.load(Path(state.settings.knowledge_dir), utcnow().astimezone(VIETNAM).date())
     with state.sessions() as session:
@@ -314,7 +359,7 @@ def settings_page(request: Request, user: User = Depends(inbox_user)):
     return templates.TemplateResponse(request, "settings.html", {
         "user": user, "pages": pages, "docs": docs, "missing": missing, "levels": LEVEL_LABELS,
         "spend": month_spend(state.sessions), "budget": state.settings.ai_monthly_budget_usd,
-        "csrf": csrf_token(request),
+        "csrf": csrf_token(request), "error": loi[:500], "done": xong[:500],
     })
 
 

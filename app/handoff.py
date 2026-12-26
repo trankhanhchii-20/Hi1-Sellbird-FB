@@ -32,6 +32,16 @@ FACTS = {"san_pham": "Sản phẩm", "gia": "Giá", "quy_cach": "Quy cách",
          "noi_san_xuat": "Nơi sản xuất", "tinh": "Tỉnh", "dkkd": "Đăng ký kinh doanh",
          "anh": "Bài mẫu",
          "nguoi_quyet_dinh": "Người quyết định"}
+VALUES = {
+    "anh": {"da_gui_mau": "Đã gửi bài mẫu", "bo_qua": "Khách chưa có ảnh", "cho_ten": "Có ảnh, chờ tên"},
+    "dkkd": {"co": "Có rồi", "chua": "Chưa đăng ký"},
+}
+
+
+def fact(contact: Contact, key: str) -> str:
+    """Điều nhà bán đã nói, viết cho người đọc; "" khi chưa có."""
+    value = (contact.facts or {}).get(key) or ""
+    return VALUES.get(key, {}).get(value, value)
 
 
 def draft_summary(session: Session, contact: Contact) -> str:
@@ -40,7 +50,7 @@ def draft_summary(session: Session, contact: Contact) -> str:
     messages = list(session.scalars(
         select(Message).where(Message.conversation_id == conversation.id)
         .order_by(Message.created_at.desc(), Message.id.desc()).limit(12)))[::-1]
-    lines = [f"{label}: {(contact.facts or {}).get(key) or 'chưa hỏi được'}" for key, label in FACTS.items()]
+    lines = [f"{label}: {fact(contact, key) or 'chưa hỏi được'}" for key, label in FACTS.items()]
     lines += ["", "Nhu cầu: ", "", "Trao đổi gần nhất:"]
     lines += [
         f"- {m.created_at.astimezone(VIETNAM):%d/%m %H:%M} "

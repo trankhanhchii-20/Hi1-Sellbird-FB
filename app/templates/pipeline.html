@@ -1,34 +1,42 @@
 {% extends "base.html" %}
 {% block head %}<script src="/static/pipeline.js" defer></script>{% endblock %}
-{% block body %}
-<header><strong>Hi1 Sellbird · Pipeline</strong><a href="/">Hộp thư</a><a href="/ban-giao">Bàn giao</a></header>
-{% if error %}<p class="error pad">{{ error }}</p>{% endif %}
-<main class="board">
-  {% for key, label in stages.items() %}
+{% macro column(key) %}
   <section class="col" data-stage="{{ key }}">
-    <h2>{{ label }} <small>{{ columns[key]|length }}</small></h2>
+    <h2>{{ stages[key] }} <small>{{ columns[key]|length }}</small></h2>
     {% for c in columns[key] %}
-    <article {% if not c.locked and key != "da_chuyen_merchant" %}draggable="true"{% endif %}>
+    {% set movable = not c.locked and key != "da_chuyen_merchant" %}
+    <article {% if movable %}draggable="true"{% endif %}>
       <a href="/?hoi_thoai={{ c.conversation }}"><b>{{ c.name }}</b></a>
-      <small>{{ c.page }}{% if c.tinh %} · {{ c.tinh }}{% endif %}</small>
-      {% if not c.locked and key != "da_chuyen_merchant" %}
+      {% if c.nguoi and c.nguoi != c.name %}<span>{{ c.nguoi }}</span>{% endif %}
+      <small>{{ c.page }}{% if c.tinh %}, {{ c.tinh }}{% endif %}</small>
+      {% if movable %}
       {% if c.proposed %}
       <form method="post" action="/lien-he/{{ c.id }}/giai-doan">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="to" value="{{ c.proposed }}">
         {% if c.proposed in lost %}<input type="hidden" name="reason" value="khong_hop_nganh_hang">{% endif %}
-        <button>Xác nhận: {{ stages[c.proposed] }}</button>
+        <button class="need">Xác nhận: {{ stages[c.proposed] }}</button>
       </form>
       {% endif %}
+      <details><summary>Chuyển giai đoạn</summary>
       <form method="post" action="/lien-he/{{ c.id }}/giai-doan" class="move">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <select name="to" aria-label="Chuyển tới">{% for k, l in stages.items() if k != "tu_choi_lien_he" %}<option value="{{ k }}" {% if k == key %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
         <select name="reason" aria-label="Lý do dừng"><option value="">Lý do (nếu dừng)</option>{% for k, l in reasons.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
         <button>Chuyển</button>
-      </form>
+      </form></details>
       {% endif %}
     </article>
     {% endfor %}
   </section>
-  {% endfor %}
+{% endmacro %}
+{% block body %}
+<header><h1>Pipeline</h1><p>Kéo thẻ sang cột khác, hoặc bấm Chuyển giai đoạn trên thẻ.</p></header>
+{% if error %}<p class="alarm">{{ error }}</p>{% endif %}
+<main class="board">
+  {% for key in stages if not key.startswith("khong_") and key != "tu_choi_lien_he" %}{{ column(key) }}{% endfor %}
 </main>
+<h2 class="boardtitle">Đã dừng</h2>
+<div class="board stopped">
+  {% for key in stages if key.startswith("khong_") or key == "tu_choi_lien_he" %}{{ column(key) }}{% endfor %}
+</div>
 {% endblock %}

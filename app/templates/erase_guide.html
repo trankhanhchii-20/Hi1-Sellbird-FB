@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="policy">
+  {% if draft %}<p class="error"><b>Bản nháp, chỉ admin thấy.</b></p>{% endif %}
+  <h1>Xóa dữ liệu của bạn khỏi trợ lý Hi1</h1>
+  {% include "_erase.html" %}
+  <h2>How to delete your data</h2>
+  <p>Send "Xóa dữ liệu của tôi" (Delete my data) to our Facebook Page, or email {{ email }}. We verify the request and complete it within {{ erase_days }} days.</p>
+  <p><a href="/chinh-sach-rieng-tu">Chính sách quyền riêng tư</a></p>
+</main>
+{% endblock %}

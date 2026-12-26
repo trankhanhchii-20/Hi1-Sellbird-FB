@@ -1,3 +1,4 @@
+{% from "_icons.html" import icon %}
 <!doctype html>
 <html lang="vi">
 <head>
@@ -7,5 +8,22 @@
   <title>Hi1 Sellbird</title>
   <link rel="stylesheet" href="/static/app.css">
 </head>
-<body>{% block body %}{% endblock %}</body>
+<body class="{{ 'app' if me else 'plain' }}">
+{% if me %}
+<nav class="rail" aria-label="Màn hình">
+  <a class="brand" href="/"><b>Hi1</b> Sellbird</a>
+  {% set screens = [("/", "inbox", "Hộp thư", nav.waiting), ("/binh-luan", "comment", "Bình luận", nav.comments), ("/pipeline", "board", "Pipeline", 0), ("/ban-giao", "ticket", "Bàn giao", nav.tickets), ("/so-lieu", "chart", "Số liệu", 0), ("/thiet-lap", "gear", "Thiết lập", 0)] %}
+  {% for href, name, label, count in screens if me.role != "merchant" or href == "/ban-giao" %}
+  <a href="{{ href }}" {% if nav.path == href or (href != "/" and nav.path.startswith(href)) or (href == "/pipeline" and nav.path.startswith("/lien-he")) or (href == "/thiet-lap" and nav.path.startswith("/ket-noi")) %}aria-current="page"{% endif %}>{{ icon(name) }}<span>{{ label }}</span>{% if count %}<em>{{ count }}</em>{% endif %}</a>
+  {% endfor %}
+  <form method="post" action="/dang-xuat" class="who">
+    <input type="hidden" name="csrf" value="{{ nav.csrf }}">
+    <span>{{ me.email }}</span><button>Đăng xuất</button>
+  </form>
+</nav>
+{% endif %}
+<div class="page">
+{% block body %}{% endblock %}
+</div>
+</body>
 </html>

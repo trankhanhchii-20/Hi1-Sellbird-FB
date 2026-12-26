@@ -1,22 +1,22 @@
 {% extends "base.html" %}
 {% block body %}
-<header><strong>Hi1 Sellbird · Bình luận</strong><a href="/">Hộp thư</a><a href="/so-lieu">Số liệu</a></header>
-<main class="settings">
+<header><h1>Bình luận</h1></header>
+<main class="narrow">
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
-  <p>Mỗi bình luận trả lời riêng được một lần, trong 7 ngày. Chỉ gửi cho người có vẻ muốn bán hàng.</p>
+  <p class="lead">Những bình luận agent để lại cho bạn. Mỗi người nhận được một tin riêng, trong 7 ngày kể từ lúc bình luận. Chỉ gửi cho người có vẻ muốn bán hàng.</p>
   {% for c, page in rows %}
-  <article>
-    <b>{{ c.from_name or "Người bình luận" }}</b><small>{{ page }} · {{ c.created_at|gio }}</small>
-    <p>{{ c.text or "(không có chữ)" }}</p>
-    {% if c.status == "moi" and c.error %}<p class="sap_het">{{ c.error }}</p>{% endif %}
+  <article class="comment">
+    <div class="top"><b>{{ c.from_name or "Người bình luận" }}</b><time>{{ page }}, {{ c.created_at|gio }}</time></div>
+    <blockquote>{{ c.text or "(không có chữ)" }}</blockquote>
+    {% if c.status == "moi" and c.error %}<p class="why">Agent chưa nhắn: {{ c.error }}</p>{% endif %}
     {% if c.status == "loi_gui" %}<p class="error">Gửi lỗi: {{ c.error }}</p>{% endif %}
-    <form method="post" action="/binh-luan/{{ c.id }}" class="stack">
+    <form method="post" action="/binh-luan/{{ c.id }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      {% if c.status == "moi" %}<textarea name="text" rows="3" maxlength="2000">{{ default_text }}</textarea>
-      <button name="action" value="gui">Gửi tin riêng</button>{% endif %}
-      <button name="action" value="bo">Bỏ qua</button>
+      {% if c.status == "moi" %}<textarea name="text" rows="3" maxlength="2000" aria-label="Tin riêng">{{ default_text }}</textarea>{% endif %}
+      <span class="actions">{% if c.status == "moi" %}<button class="primary" name="action" value="gui">Gửi tin riêng</button>{% endif %}
+      <button name="action" value="bo">Bỏ qua</button></span>
     </form>
   </article>
-  {% else %}<p>Không có bình luận chờ xử lý.</p>{% endfor %}
+  {% else %}<p class="empty">Không có bình luận chờ xử lý.</p>{% endfor %}
 </main>
 {% endblock %}

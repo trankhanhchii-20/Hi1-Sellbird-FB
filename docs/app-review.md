@@ -21,8 +21,8 @@
 | Quyền | Dùng để | Màn hình cần quay |
 |---|---|---|
 | `pages_messaging` | Nhận và trả lời tin nhà bán; trả lời riêng bình luận | Gửi tin từ Messenger → agent tự hỏi theo kịch bản; hỏi hoa hồng, hợp đồng → câu hẹn → nhân viên trả lời ở Hộp thư → tin tới điện thoại |
-| `pages_manage_metadata` | Đăng ký webhook cho Page | Đăng ký webhook, sự kiện về tới app |
-| `pages_show_list` | Lấy Page và token của Hi1 | Chọn Page khi cấp token |
+| `pages_manage_metadata` | Đăng ký webhook cho Page | Bấm Kết nối ở màn chọn Page (app tự đăng ký webhook), rồi một tin mới về tới Hộp thư |
+| `pages_show_list` | Lấy Page và token của Hi1 | Thiết lập > Kết nối Page: đăng nhập Facebook, cấp quyền, chọn Page |
 | `business_management` | Meta bắt buộc kèm theo `pages_messaging` và `pages_show_list` | Quay chung với `pages_show_list`; ghi rõ là quyền phụ thuộc |
 | `pages_read_user_content` | Đọc bình luận của người dùng trên bài của Page | Bình luận trên bài → agent tự gửi một tin riêng → người đó trả lời, agent hỏi tiếp; một bình luận không chắc → nhân viên gửi ở trang Bình luận |
 
@@ -61,8 +61,8 @@ Nếu form hỏi loại trải nghiệm, khai là **kết hợp bot và người
 
 ## Việc cần có trước khi nộp
 
-- [ ] URL chính sách quyền riêng tư công khai (bản nháp: `chinh-sach-rieng-tu-nhap.md`).
-- [ ] URL hướng dẫn xóa dữ liệu (mục "Yêu cầu xóa dữ liệu" trong chính sách đó).
+- [ ] URL chính sách quyền riêng tư công khai (app có sẵn trang `/chinh-sach-rieng-tu`, mở công khai khi đã điền đủ và luật sư duyệt; xem `trien-khai.md`).
+- [ ] URL hướng dẫn xóa dữ liệu (trang `/xoa-du-lieu`).
 - [ ] Biểu tượng app 1024x1024, không dùng logo hay nhãn hiệu Meta.
 - [ ] Page đã xuất bản, máy chủ chạy HTTPS, webhook trả lời trong 5 giây.
 - [ ] Đăng ký thêm sự kiện `messaging_policy_enforcement`. App tự dừng tự gửi của Page khi nhận
