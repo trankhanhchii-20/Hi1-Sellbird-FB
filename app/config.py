@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     comment_reply_text: str = (
         "Dạ em là trợ lý của Hi1. Em thấy mình vừa bình luận trên trang. "
         "Mình đang bán sản phẩm gì để em hỗ trợ ạ?")
+    # Ba mức chống spam dưới đây là đề xuất, Khanni chưa duyệt con số. Meta không công bố ngưỡng.
+    comment_daily_limit: int = 20  # số người bình luận agent tự nhắn mỗi ngày trên một Page; 0 là không tự nhắn
+    comment_stop_limit: int = 3  # bấy nhiêu người từ chối trong comment_stop_window người gần nhất thì tắt; 0 là bỏ
+    comment_stop_window: int = 20
+    block_repeats: bool = True  # không tự gửi hai tin giống hệt liền nhau (trừ câu phễu hỏi lại, đã giới hạn 2 lần)
     comment_auto_text: str = (  # agent tự gửi, nên phải nói rõ là tự động
         "Dạ em chào mình, em là trợ lý tự động của Hi1 ạ. Em thấy mình vừa bình luận trên trang. "
         "Mình đang bán sản phẩm gì để em hỗ trợ mở gian hàng ạ? Không muốn nhận tin thì mình nhắn Dừng giúp em.")

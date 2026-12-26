@@ -11,8 +11,9 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app import guard
 from app.ai import AiTemporary, AiUnavailable
-from app.meta.send import SendError, TemporarySendError, send_private_reply
+from app.meta.send import PageRestrictedError, SendError, TemporarySendError, send_private_reply
 from app.models import AuditLog, Comment, Contact, Conversation, Job, Message, OptOut, Page, StageEvent, utcnow
 from app.security import decrypt
 from app.textutil import erase_request, opt_out_level
@@ -56,7 +57,8 @@ def reply(sessions: sessionmaker, settings, comment_pk: int, text: str, user_id:
         if refused(session, comment):
             return "Người này đã từ chối liên hệ."
         claimed = session.execute(update(Comment).where(Comment.id == comment_pk, Comment.status == "moi")
-                                  .values(status="dang_gui", reply_text=body))
+                                  .values(status="dang_gui", reply_text=body,
+                                          auto_at=None if user_id else utcnow()))
         if claimed.rowcount != 1:
             return "Bình luận này đã được xử lý."
         token = decrypt(settings.encryption_key, page.token_enc)
@@ -68,6 +70,11 @@ def reply(sessions: sessionmaker, settings, comment_pk: int, text: str, user_id:
         psid, mid = sender(settings.graph_version, token, comment_id, body)
     except TemporarySendError as exc:  # chưa gửi: để nhân viên bấm lại được
         error, failed = f"{exc} Tin chưa đi, hãy thử lại sau ít phút.", "moi"
+    except PageRestrictedError as exc:  # chưa gửi: hết hạn chế thì nhân viên bấm lại được
+        error, failed = str(exc), "moi"
+        with sessions() as session:
+            guard.pause_page(session, session.get(Page, session.get(Comment, comment_pk).page_id), error)
+            session.commit()
     except SendError as exc:
         error = str(exc)
 
@@ -100,13 +107,14 @@ def leave(sessions: sessionmaker, comment_pk: int, note: str) -> None:
         session.commit()
 
 
-def hold_back(session: Session, comment: Comment, page: Page) -> str | None:
+def hold_back(session: Session, settings, comment: Comment, page: Page) -> str | None:
     """Vì sao agent không tự nhắn; "" nghĩa là lặng lẽ bỏ (đã xử lý hoặc đã từ chối); None là được xét tiếp."""
     if comment.status != "moi":
         return ""
     if refused(session, comment):
         comment.status = "bo_qua"
         return ""
+    guard.check_opt_outs(session, settings, page.id)  # ngay trước mỗi lần tự nhắn, nên không vượt ngưỡng được
     if not page.auto_comment or page.auto_send_paused:
         return "Page đang tắt tự nhắn."
     if not comment.from_id:
@@ -119,6 +127,8 @@ def hold_back(session: Session, comment: Comment, page: Page) -> str | None:
         return "Đã nhắn người này ở một bình luận khác."
     if opt_out_level(comment.text) or erase_request(comment.text):
         return "Có thể là từ chối hoặc yêu cầu xóa dữ liệu."
+    if guard.sent_today(session, page.id) >= settings.comment_daily_limit:
+        return f"Hôm nay agent đã tự nhắn đủ {settings.comment_daily_limit} người. Nhân viên trả lời giúp."
     return None
 
 
@@ -126,7 +136,7 @@ def auto_reply(sessions: sessionmaker, settings, brain, comment_pk: int, sender=
     """Agent tự nhắn riêng. Lỗi tạm thời thì ném ra ngoài để thử lại."""
     with sessions() as session:
         comment = session.get(Comment, comment_pk)
-        note = hold_back(session, comment, session.get(Page, comment.page_id))
+        note = hold_back(session, settings, comment, session.get(Page, comment.page_id))
         text = comment.text
         session.commit()
     if note is not None:
@@ -143,7 +153,7 @@ def auto_reply(sessions: sessionmaker, settings, brain, comment_pk: int, sender=
         return
     with sessions() as session:  # trong lúc đọc, có thể đã có người bấm Dừng tự gửi hoặc xử lý tay
         comment = session.get(Comment, comment_pk)
-        note = hold_back(session, comment, session.get(Page, comment.page_id))
+        note = hold_back(session, settings, comment, session.get(Page, comment.page_id))
         session.commit()
     if note is not None:
         if note:
@@ -152,7 +162,10 @@ def auto_reply(sessions: sessionmaker, settings, brain, comment_pk: int, sender=
     error = reply(sessions, settings, comment_pk, settings.comment_auto_text, None, sender)
     if error:
         with sessions() as session:
-            if session.get(Comment, comment_pk).status == "moi":  # chắc chắn chưa đi
+            comment = session.get(Comment, comment_pk)
+            if session.get(Page, comment.page_id).auto_send_paused:
+                return  # Page vừa bị dừng: lý do đã ghi ở bình luận, không thử lại
+            if comment.status == "moi":  # chắc chắn chưa đi
                 raise TemporarySendError(error)
 
 

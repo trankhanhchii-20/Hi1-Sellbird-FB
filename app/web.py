@@ -334,11 +334,13 @@ def change_page(request: Request, page_id: int, action: str = Form(""), level: s
         if action == "dung":
             page.auto_send_paused = True
         elif action == "bat_lai":
-            page.auto_send_paused = False
+            page.auto_send_paused, page.notice = False, ""
         elif action == "luu" and level in AUTONOMY_LEVELS:
             page.autonomy_level, page.auto_groups = level, groups
             page.auto_flow, page.auto_comment = auto_flow == "co", auto_comment == "co"
             page.auto_link = auto_link == "co"
+            if not page.auto_send_paused:  # admin đã xem và lưu lại; Page đang dừng thì giữ ghi chú tới khi bật
+                page.notice = ""
         else:
             raise HTTPException(400)
         target = (f"page:{page_id} {level} phễu={auto_flow} bình_luận={auto_comment} link={auto_link} "

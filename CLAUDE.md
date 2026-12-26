@@ -13,6 +13,9 @@ Trả lời chủ dự án bằng tiếng Việt, ngắn, rõ. Giao diện và t
 - Nhóm luôn cần người: phí, hoa hồng, giá, cam kết doanh số, hợp đồng, khiếu nại, bực bội, câu ngoài kho.
   Ngoại lệ (Khanni tạm duyệt 26/12/2026): trong phễu tự động, agent tự nói "mở gian hàng miễn phí" và hai câu gỡ băn
   khoăn G1, G2 đúng nguyên văn `app/loi-thoai-3-nhip.yaml`. Mọi câu hỏi khác về phí vẫn chờ người.
+- Chống spam (docs/chong-spam.md): khách từ chối thì không thuyết phục tiếp, chuyển người; không tạo gấp gáp giả; không
+  xin mật khẩu, OTP, số giấy tờ, số tài khoản; không nhờ thích, chia sẻ, gắn thẻ; không nhận là người thật.
+  Meta cảnh báo hoặc chặn thì tự dừng cả Page, chỉ người bật lại.
 - Không tự bịa chính sách, phí, cam kết. Trả lời lấy từ `knowledge/` đã duyệt.
 - Pipeline chỉ tiến; agent không tự xác nhận "Muốn mở shop" và không tự bàn giao. Ngoại lệ: Page bật
   "Phễu tự động" (xem docs/pheu-tu-dong.md).

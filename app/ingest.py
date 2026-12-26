@@ -7,7 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.meta.parse import Incoming, parse_event, split_events
+from app import guard
+from app.meta.parse import Incoming, parse_event, policy_action, split_events
 from app.models import (
     AuditLog,
     Comment,
@@ -137,6 +138,9 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, ke
         if not conversation.last_message_at or item.at > conversation.last_message_at:
             conversation.last_message_at = item.at
 
+    if item.kind != "echo" and guard.BLOCKED_KEY in (contact.facts or {}):  # họ đã nhắn lại
+        contact.facts = {k: v for k, v in contact.facts.items() if k != guard.BLOCKED_KEY}
+
     # Chỉ hành động của người dùng mới mở hoặc gia hạn cửa sổ; tin của Page thì không.
     if item.kind != "echo":
         expires = item.at + WINDOW
@@ -183,11 +187,14 @@ def process_one(sessions: sessionmaker, reply_delay: int = 8, key: str = "") -> 
             payload = row.payload or {}
             change = bool(page) and "field" in payload
             item = None if change or not page else parse_event(row.fb_page_id, payload, row.dedupe_key)
-            if change:
+            policy = policy_action(payload) if page and not change else None
+            if policy:
+                guard.policy_event(session, page, policy)
+            elif change:
                 apply_change(session, payload, page)
             elif item:
                 apply(session, item, page, reply_delay, key)
-            row.status = "done" if change or item else "ignored"
+            row.status = "done" if change or item or policy else "ignored"
             row.error = None if page else "page chưa khai báo"
             row.processed_at = utcnow()
             if page:

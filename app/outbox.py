@@ -5,8 +5,9 @@ from datetime import timedelta
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import sessionmaker
 
+from app import guard
 from app.ingest import ERASE_NOTE, process_one
-from app.meta.send import SendError, TemporarySendError, send_text
+from app.meta.send import PageRestrictedError, RecipientBlockedError, SendError, TemporarySendError, send_text
 from app.models import AuditLog, Contact, Conversation, Draft, Job, Message, Page, utcnow
 from app.policy import FLOW_KINDS, refusal
 from app.security import decrypt
@@ -16,6 +17,7 @@ SUPERSEDED = "Bản soạn này không còn chờ duyệt (đã gửi, đã bỏ
 RETRYING = "Meta đang lỗi tạm thời, tin chưa đi. Hệ thống tự gửi lại trong ít phút."
 RETRY_DELAYS = (30, 120, 600)  # giây; mỗi lần gửi lại đều kiểm lại "Dừng", tin mới và cửa sổ 24 giờ
 STUCK_AFTER = timedelta(minutes=5)
+REPEATED = "Tin giống hệt tin vừa gửi, không tự gửi lại."
 UNSURE = "Không rõ tin đã tới người nhận chưa. Kiểm trên Page trước khi gửi lại."
 
 
@@ -78,6 +80,9 @@ def deliver(sessions: sessionmaker, settings, draft_id: int, *, user_id: int | N
         reason = refusal(contact, conversation, page, auto=auto, flow=draft.kind in FLOW_KINDS)
         if reason:
             return reason
+        if (auto and settings.block_repeats and draft.kind != "kich_ban"
+                and guard.repeats(session, conversation.id, body)):
+            return REPEATED
         if not page.token_enc:
             return "Page chưa có Page Access Token."
         claimed = session.execute(update(Draft).where(Draft.id == draft_id, Draft.status == "cho_duyet")
@@ -91,7 +96,7 @@ def deliver(sessions: sessionmaker, settings, draft_id: int, *, user_id: int | N
         seen = last_message(session, conversation_id)
         session.commit()
 
-    error, mid, retry = "", "", False
+    error, mid, retry, restricted, blocked = "", "", False, False, False
     try:
         extra = {"quick_replies": buttons} if buttons else {}
         mid = sender(settings.graph_version, token, psid, body, **extra)
@@ -99,6 +104,7 @@ def deliver(sessions: sessionmaker, settings, draft_id: int, *, user_id: int | N
         error, retry = str(exc), attempt < len(RETRY_DELAYS)
     except SendError as exc:
         error = str(exc)
+        restricted, blocked = isinstance(exc, PageRestrictedError), isinstance(exc, RecipientBlockedError)
 
     with sessions() as session:
         conversation = session.get(Conversation, conversation_id, with_for_update=True)
@@ -117,6 +123,11 @@ def deliver(sessions: sessionmaker, settings, draft_id: int, *, user_id: int | N
         draft.status, draft.error = ("loi_gui", error) if error else ("da_gui", None)
         if error:
             conversation.needs_human, conversation.note = True, error
+            if restricted:
+                contact = session.get(Contact, conversation.contact_id)
+                guard.pause_page(session, session.get(Page, contact.page_id), error)
+            elif blocked and last_message(session, conversation_id) == seen:  # họ vừa nhắn lại thì thôi
+                guard.mark_blocked(session, conversation)
         else:
             existing = session.scalar(select(Message).where(Message.mid == mid))
             if existing:  # echo của Meta về trước

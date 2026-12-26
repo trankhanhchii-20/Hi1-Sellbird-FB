@@ -51,7 +51,8 @@ def run(sessions: sessionmaker, settings, now=None, sender=send_text) -> None:
             page = session.get(Page, contact.page_id)
             facts = contact.facts or {}
             in_flow = page.auto_flow and not page.auto_send_paused and not facts.get("flow_off") and facts.get("asked")
-            wanted = (contact.category == "nha_ban" or in_flow) and not facts.get("yeu_cau_xoa")
+            wanted = (contact.category == "nha_ban" or in_flow) and not (
+                facts.get("yeu_cau_xoa") or facts.get("khong_nhan_tin"))
             if not wanted or not _silent(session, conversation.id):
                 continue
             reminder = flow.reminder(settings, contact) if in_flow else None

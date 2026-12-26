@@ -60,6 +60,12 @@ def _time(value) -> datetime:
     return min(at, now + timedelta(minutes=1))
 
 
+def policy_action(event: dict) -> dict | None:
+    """Nội dung messaging_policy_enforcement: Meta cảnh báo, chặn hoặc gỡ chặn chính Page."""
+    data = event.get("policy_enforcement")
+    return data if isinstance(data, dict) else None
+
+
 def parse_event(page_id: str, event: dict, dedupe_key: str) -> Incoming | None:
     """None khi là sự kiện không cần lưu (đã xem, đã nhận, cảm xúc...)."""
     message, postback, referral = event.get("message"), event.get("postback"), event.get("referral")

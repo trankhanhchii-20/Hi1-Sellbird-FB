@@ -111,7 +111,7 @@ Quá `RETENTION_DAYS` (mặc định 365) ngày không có tin nào, dữ liệu
 
 Đặt trong `.env`: `ALERT_EMAILS` (cách nhau bằng dấu phẩy, cần `SMTP_*`) và/hoặc `ALERT_ZALO_CHAT_IDS` (cần
 `ZALO_BOT_TOKEN`). Web kiểm mỗi phút và báo khi: worker ngừng quá 10 phút hoặc lỗi liên tục, tin đến kẹt, có việc
-hỏng hẳn, sao lưu trễ, mất cơ sở dữ liệu. Nhắc lại sau 6 giờ, và báo khi đã hết. Dòng cảnh báo cũng hiện trong Hộp thư.
+hỏng hẳn, sao lưu trễ, mất cơ sở dữ liệu, Page bị hệ thống tự dừng ([chong-spam.md](chong-spam.md)). Nhắc lại sau 6 giờ, và báo khi đã hết. Dòng cảnh báo cũng hiện trong Hộp thư.
 
 Web chết thì không tự báo được: dùng một dịch vụ theo dõi bên ngoài gọi `https://<tên miền>/healthz/worker`
 (trả 503 khi có sự cố, không lộ chi tiết).

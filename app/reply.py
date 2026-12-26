@@ -8,7 +8,7 @@ import yaml
 from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
-from app import comments, flow, knowledge, leads, notify, outbox, stages
+from app import comments, flow, guard, knowledge, leads, notify, outbox, stages
 from app.ai import AiTemporary, AiUnavailable, Brain
 from app.ingest import ERASE_NOTE
 from app.meta.media import fetch_image
@@ -286,6 +286,8 @@ def hold(sessions, settings, conversation_id: int, last_id: int, sender, wording
             return
         if in_flow and wording:
             text = wording
+        if settings.block_repeats and guard.repeats(session, conversation_id, text):
+            return  # khách vừa nhận đúng câu này
         if conversation.held_at and now - conversation.held_at < timedelta(hours=16 if night else 1):
             return
         if refusal(contact, conversation, page, auto=True, now=now, flow=in_flow):

@@ -5,6 +5,7 @@
   <p>Chi phí AI tháng này: <b>${{ "%.2f"|format(spend) }}</b> / ${{ "%.0f"|format(budget) }}{% if spend >= budget * 0.8 %} <span class="het">Sắp hoặc đã hết hạn mức</span>{% endif %}</p>
   {% for p in pages %}
   <h2>{{ p.name }} {% if p.auto_send_paused %}<small class="het">đã dừng tự gửi</small>{% endif %}</h2>
+  {% if p.notice %}<p class="het">{{ p.notice }}</p>{% endif %}
   <form method="post" action="/thiet-lap/{{ p.id }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if p.auto_send_paused %}<button name="action" value="bat_lai">Cho tự gửi lại</button>

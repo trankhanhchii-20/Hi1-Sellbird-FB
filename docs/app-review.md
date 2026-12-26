@@ -53,7 +53,8 @@ Nếu form hỏi loại trải nghiệm, khai là **kết hợp bot và người
 - [ ] URL hướng dẫn xóa dữ liệu (mục "Yêu cầu xóa dữ liệu" trong chính sách đó).
 - [ ] Biểu tượng app 1024x1024, không dùng logo hay nhãn hiệu Meta.
 - [ ] Page đã xuất bản, máy chủ chạy HTTPS, webhook trả lời trong 20 giây.
-- [ ] Đăng ký thêm sự kiện `messaging_policy_enforcement`. App hiện **bỏ qua** sự kiện này; admin xem cảnh báo trên Page.
+- [ ] Đăng ký thêm sự kiện `messaging_policy_enforcement`. App tự dừng tự gửi của Page khi nhận
+  `warning` hoặc `block` (xem chong-spam.md).
 - [ ] Mỗi quyền đã có ít nhất một lệnh gọi API thành công trong 30 ngày.
 - [ ] Tài khoản thử cho người duyệt của Meta (tạo riêng vai trò `seller_dev`, không đưa tài khoản cá nhân).
 

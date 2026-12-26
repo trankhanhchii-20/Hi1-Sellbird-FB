@@ -11,6 +11,19 @@ class TemporarySendError(SendError):
     """Chắc chắn tin CHƯA đi và lỗi chỉ tạm thời: gửi lại sau là an toàn."""
 
 
+class PageRestrictedError(SendError):
+    """Meta đang hạn chế hoặc cảnh báo chính Page: phải dừng tự gửi cả Page. Tin này chưa đi."""
+
+
+class RecipientBlockedError(SendError):
+    """Người nhận hiện không nhận tin của Page (chặn, hoặc tắt nhận tin)."""
+
+
+# Theo trang Common Error Codes của Messenger, đọc ngày 26/12/2026. None là mọi mã phụ.
+PAGE_RESTRICTED = {(10, 1893063), (2022, None), (613, 2018338)}
+RECIPIENT_BLOCKED = {(551, None), (10, 2018108), (200, 1545041)}
+
+
 # (mã, mã phụ) mà trang Common Error Codes của Messenger bảo chờ rồi gọi lại. Mã 1 không có ở đây: Meta ghi
 # rằng có khi tin đã đi mà vẫn trả lỗi này.
 RETRYABLE = {(2, None), (4, None), (613, None), (613, 2534040)}
@@ -30,7 +43,12 @@ def _post_message(graph_version: str, token: str, body: dict, client: httpx.Clie
     if response.status_code != 200 or "message_id" not in data:
         error = data.get("error") or {}
         code = error.get("code")
-        kind = TemporarySendError if (code, error.get("error_subcode")) in RETRYABLE else SendError
+        pair, whole = (code, error.get("error_subcode")), (code, None)
+        if pair in PAGE_RESTRICTED or whole in PAGE_RESTRICTED:
+            raise PageRestrictedError(f"Meta đang hạn chế Page gửi tin (mã {code}).")
+        if pair in RECIPIENT_BLOCKED or whole in RECIPIENT_BLOCKED:
+            raise RecipientBlockedError(f"Người này hiện không nhận tin của Page (mã {code}).")
+        kind = TemporarySendError if pair in RETRYABLE else SendError
         raise kind(f"Meta từ chối (mã {code or response.status_code}).")
     return data
 

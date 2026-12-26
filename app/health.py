@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import notify
-from app.models import Job, Setting, WebhookEvent, utcnow
+from app.models import Job, Page, Setting, WebhookEvent, utcnow
 
 log = logging.getLogger("hi1.health")
 BEAT_EVERY = 15
@@ -49,6 +49,8 @@ def problems(session: Session, now: float | None = None) -> list[str]:
         found.append("Có tin đến không ghi được trong 24 giờ qua.")
     if session.scalar(select(Job.id).where(Job.status == "failed", Job.run_at > today).limit(1)):
         found.append("Có việc hỏng hẳn trong 24 giờ qua (trả lời, lấy lead hoặc báo Merchant).")
+    for page in session.scalars(select(Page).where(Page.notice != "").order_by(Page.id)):
+        found.append(f"Page {page.name}: {page.notice}")
     if backup and now - backup.value["at"] > BACKUP_LATE:  # chưa sao lưu lần nào thì chưa có dòng này
         found.append("Sao lưu đã trễ hơn 30 giờ.")
     return found

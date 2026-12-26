@@ -67,6 +67,7 @@ class Page(Id, Base):
     auto_flow: Mapped[bool] = mapped_column(default=False, server_default="false")  # phễu tự động
     auto_comment: Mapped[bool] = mapped_column(default=False, server_default="false")  # tự nhắn người bình luận
     auto_link: Mapped[bool] = mapped_column(default=False, server_default="false")  # tự gửi link nộp hồ sơ
+    notice: Mapped[str] = mapped_column(Text, default="", server_default="")  # vì sao hệ thống tự dừng; "" là ổn
     auto_groups: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")  # id câu mẫu được bật
 
 
@@ -132,6 +133,7 @@ class Comment(Id, Base):
     page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"))
     comment_id: Mapped[str] = mapped_column(Text, unique=True)
     private_replied_at: Mapped[datetime | None]
+    auto_at: Mapped[datetime | None]  # lúc agent tự nhắn riêng; để đếm giới hạn mỗi ngày
     post_id: Mapped[str] = mapped_column(Text, default="", server_default="")
     from_id: Mapped[str] = mapped_column(Text, default="", server_default="")
     from_name: Mapped[str] = mapped_column(Text, default="", server_default="")
