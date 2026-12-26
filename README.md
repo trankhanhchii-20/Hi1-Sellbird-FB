@@ -8,9 +8,9 @@ Từ dựng ads/content, điểm agent vào guồng, vòng lặp, đến bàn gi
 
 ![Sơ đồ full luồng từ quảng cáo đến bàn giao](docs/workflow/so-do-full-luong.png)
 
-[Bản trực tuyến](https://claude.ai/artifact/QAvrjVha3DvsWXYSfKE75a) · [Tệp HTML](docs/workflow/so-do-full-luong.html). Sơ đồ khớp mã tại f7535e5 (25/12/2026).
+[Bản trực tuyến](https://claude.ai/artifact/QAvrjVha3DvsWXYSfKE75a) · [Tệp HTML](docs/workflow/so-do-full-luong.html). Sơ đồ khớp mã tại 61dccde (26/12/2026).
 
-Bước tiếp theo, tạm duyệt 26/12/2026 và chưa có trong mã: [khâu C theo 3 nhịp](docs/workflow/khau-c-3-nhip.png) ([HTML](docs/workflow/khau-c-3-nhip.html)) và [lời thoại từng nhịp](docs/loi-thoai-3-nhip.md).
+Lời agent nói ở từng nhịp của khâu C: [lời thoại 3 nhịp](docs/loi-thoai-3-nhip.md), tạm duyệt 26/12/2026.
 
 ## Đã có (Bước 1 đến 6)
 

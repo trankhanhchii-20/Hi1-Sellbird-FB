@@ -1,8 +1,8 @@
 # Lời thoại khâu C theo 3 nhịp
 
-Chủ dự án tạm duyệt ngày 26/12/2026. Chưa có trong mã.
+Chủ dự án tạm duyệt ngày 26/12/2026. Đã có trong mã, ở `app/loi-thoai-3-nhip.yaml`. Đổi câu nào thì sửa cả hai tệp, vì test đối chiếu hai bên.
 
-Đây là lời agent nói với nhà bán ở từng nhịp, đi cùng [sơ đồ khâu C](workflow/khau-c-3-nhip.png). Mỗi câu có mã riêng để gọi khi cần sửa. Mã CH là câu tương ứng trong bộ câu hỏi nhà bán (đối soát 22/12/2026, không nằm trong repo).
+Đây là lời agent nói với nhà bán ở từng nhịp, đi cùng [sơ đồ full luồng](workflow/so-do-full-luong.png). Mỗi câu có mã riêng để gọi khi cần sửa. Mã CH là câu tương ứng trong bộ câu hỏi nhà bán (đối soát 22/12/2026, không nằm trong repo).
 
 ## Còn thiếu thông tin
 
@@ -25,7 +25,7 @@ Agent nói giá trị ngay từ tin đầu và nhắc lại đầy đủ sau bà
 
 Khi có đơn vẫn có thể phát sinh phí cổng thanh toán và phí ship. Vì vậy agent nói “mở gian hàng miễn phí”, không nói “không mất khoản nào”, và nêu hai khoản này ở N2.3 trước khi mời nhà bán đăng ký.
 
-Agent được tự nói V1, G1 và G2 đúng nguyên văn đã duyệt. Mọi câu khác về phí vẫn cần người trả lời. Mã hiện vẫn giữ mọi câu về phí cho người, nên cần sửa quy tắc cho đúng ba câu này.
+Agent được tự nói V1, G1 và G2 đúng nguyên văn đã duyệt. Mọi câu khác về phí vẫn cần người trả lời.
 
 ## Nhịp 1: gợi quan tâm
 
@@ -42,7 +42,9 @@ Mục tiêu là nhà bán nói đang bán gì hoặc gửi một ảnh. Agent ch
 
 Sản phẩm khác ba nhóm trên thì agent dùng câu chung: “Dạ trên Hi1 mình bán thẳng tới người mua, tự quyết giá, và được hỗ trợ truyền thông miễn phí ạ.”
 
-**Lên nhịp 2** khi nhà bán nói sản phẩm, gửi ảnh hoặc nêu một băn khoăn.
+Hai câu trong mã chưa nằm trong bản duyệt: hỏi tên khi khách chỉ gửi ảnh (`hoi_ten`), và hỏi chỗ cần sửa khi khách bấm "Cần sửa" ở N2.1 (`bai_mau.sua`).
+
+**Lên nhịp 2** khi đã có ảnh kèm tên sản phẩm, hoặc nhà bán bấm "Chưa có ảnh".
 
 ## Nhịp 2: cho thấy giá trị
 
@@ -56,7 +58,7 @@ Mục tiêu là nhà bán hình dung được gian hàng của mình và hết b
 | N2.4 | Bấm “Hỏi thêm” | Dạ mình đang băn khoăn điều gì ạ? | Phí bán hàng, Đang bán sàn khác, Ngại công nghệ, Có đơn không |
 | N2.5 | Bấm “Các bước mở shop” | Dạ có 3 bước ạ: mình gửi hồ sơ, Hi1 kiểm tra và hai bên ký hợp đồng, rồi nhân viên hỗ trợ tạo gian hàng. Mình muốn bắt đầu luôn không ạ? | Muốn mở shop, Hỏi thêm |
 
-**Lên nhịp 3** khi nhà bán bấm “Muốn mở shop”, hỏi giấy tờ hoặc hỏi thủ tục.
+**Lên nhịp 3** khi nhà bán bấm “Muốn mở shop”, hỏi giấy tờ, hỏi thủ tục hoặc cho số điện thoại.
 
 ### Câu gỡ băn khoăn
 
