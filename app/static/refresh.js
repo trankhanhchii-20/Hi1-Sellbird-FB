@@ -1,6 +1,6 @@
 // Mở hội thoại là thấy tin mới nhất. Điện thoại cuộn cả trang, máy tính chỉ cuộn khung tin.
 const talk = document.querySelector(".talk");
-const scroller = talk && (matchMedia("(max-width: 900px)").matches ? talk.closest(".inbox") : talk);
+const scroller = talk && (matchMedia("(max-width: 980px)").matches ? talk.closest(".inbox") : talk);
 if (talk) {
   talk.scrollTop = talk.scrollHeight;
   if (scroller !== talk) document.querySelector(".reply").scrollIntoView({ block: "end" });

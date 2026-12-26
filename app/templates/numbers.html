@@ -1,32 +1,58 @@
 {% extends "base.html" %}
-{% block body %}
+{% from "_icons.html" import icon %}
 {% set labels = {"new_leads": "Lead mới", "qualified": "Đủ điều kiện", "interested": "Muốn mở shop", "handed_to_merchant": "Chuyển Merchant", "opted_out": "Từ chối"} %}
-<header><h1>Số liệu</h1></header>
-<main>
+{% macro columns(title, days) %}
+    <div class="panel pad"><h2>{{ title }}</h2>
+      <div class="bars">{% for d in days %}<span tabindex="0" data-tip="{{ d.day }}: {{ d.value }}"><b>{{ d.value or "" }}</b><svg width="20" height="{{ [d.px, 2]|max }}" class="{{ 'zero' if not d.value }}" aria-hidden="true"></svg><small>{{ d.day }}</small></span>{% endfor %}</div>
+    </div>
+{% endmacro %}
+{% block body %}
+<header><div><h1>Số liệu</h1><p>Nhà bán đi được tới đâu, và chiến dịch nào đưa họ tới.</p></div></header>
+<main class="stack">
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
-  <div class="funnel">
-    {% for f in fields %}<div class="{{ f }}"><span>{{ labels[f] }}</span><progress max="{{ [totals['new_leads'], 1]|max }}" value="{{ totals[f] }}"></progress><b>{{ totals[f] }}</b></div>{% endfor %}
+  <div class="panel pad">
+    <h2>Phễu từ lead tới Merchant</h2>
+    <div class="funnel">
+      {% for s in charts.steps %}<div><span>{{ labels[s.field] }}</span><b>{{ s.value }}</b><small>{% if s.rate is not none %}{{ s.rate }}% của bước trước{% else %}Tất cả nhà bán{% endif %}</small></div>{% endfor %}
+      <svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
+        {% for s in charts.steps %}{% set x = loop.index0 * 100 %}{% set next = charts.steps[loop.index].half if not loop.last else s.half %}
+        <path class="s{{ loop.index }}" d="M{{ x }} {{ 50 - s.half }}H{{ x + 62 }}C{{ x + 82 }} {{ 50 - s.half }} {{ x + 80 }} {{ 50 - next }} {{ x + 100 }} {{ 50 - next }}V{{ 50 + next }}C{{ x + 80 }} {{ 50 + next }} {{ x + 82 }} {{ 50 + s.half }} {{ x + 62 }} {{ 50 + s.half }}H{{ x }}z"/>{% endfor %}
+      </svg>
+    </div>
+    <p class="hint">{{ totals.opted_out }} người từ chối nhận tin, bằng {{ charts.refused }}% số lead.</p>
+  </div>
+  <div class="pair">
+    {{ columns("Lead mới mỗi ngày", charts.daily.new_leads) }}
+    {{ columns("Chuyển Merchant mỗi ngày", charts.daily.handed_to_merchant) }}
   </div>
   <div class="split">
-  <div>
-  <h2>Theo ngày và mã CTA</h2>
-  <div class="scroll"><table>
-    <tr><th>Ngày</th><th>Mã CTA</th><th>Nguồn</th>{% for f in fields %}<th class="num">{{ labels[f] }}</th>{% endfor %}</tr>
-    {% for r in rows %}<tr><td>{{ r.date[8:] }}/{{ r.date[5:7] }}</td><td>{{ r.cta_ref }}</td><td>{{ {"messenger": "Tin nhắn", "comment": "Bình luận", "lead_ads": "Form ads"}.get(r.source, r.source) }}</td>{% for f in fields %}<td class="num">{{ r[f] }}</td>{% endfor %}</tr>{% endfor %}
-  </table></div>
-  <form method="post" action="/so-lieu/gui" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Gửi lại về Marketing Hub</button><small>{{ hub.get("result", "Chưa gửi lần nào.") }} {{ hub.get("tried_on", "") }}</small></form>
-  </div>
-  <div>
-  <h2>Mã CTA</h2>
-  <p><small>Mỗi chiến dịch một mã, để biết nhà bán đến từ quảng cáo nào.</small></p>
-  <form method="post" action="/so-lieu/ma-cta" class="stack">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>Mã <input name="ref" required minlength="4" maxlength="40" placeholder="moshop-ocop-1218"></label>
-    <label>Chiến dịch <input name="campaign" maxlength="200"></label>
-    <button>Thêm mã</button>
-  </form>
-  <ul class="refs">{% for r in refs %}<li><b>{{ r.ref }}</b> {{ r.campaign }}{% for p in pages %}<small>https://m.me/{{ p.fb_page_id }}?ref={{ r.ref }}</small>{% endfor %}</li>{% endfor %}</ul>
-  </div>
+    <div class="stack">
+      <div class="panel pad"><h2>Theo chiến dịch</h2>
+        <div class="scroll"><table class="campaigns">
+          <tr><th>Mã CTA</th><th>Lead mới</th><th class="num">Đủ điều kiện</th><th class="num">Muốn mở shop</th><th class="num">Chuyển Merchant</th><th class="num">Tỷ lệ chuyển</th></tr>
+          {% for c in charts.campaigns %}<tr><td><b>{{ c.ref }}</b><small>{{ c.name or ("Tự tìm tới Page" if c.ref == "organic" else "") }}</small></td><td><span class="hbar"><svg width="{{ [c.px, 2]|max }}" height="10" aria-hidden="true"></svg>{{ c.new_leads }}</span></td><td class="num">{{ c.qualified }}</td><td class="num">{{ c.interested }}</td><td class="num">{{ c.handed_to_merchant }}</td><td class="num"><b>{{ c.rate }}%</b></td></tr>
+          {% else %}<tr><td colspan="6">Chưa có lead nào.</td></tr>{% endfor %}
+        </table></div>
+      </div>
+      <details class="panel pad"><summary>Bảng chi tiết theo ngày</summary>
+        <div class="scroll"><table>
+          <tr><th>Ngày</th><th>Mã CTA</th><th>Nguồn</th>{% for f in fields %}<th class="num">{{ labels[f] }}</th>{% endfor %}</tr>
+          {% for r in rows %}<tr><td>{{ r.date[8:] }}/{{ r.date[5:7] }}</td><td>{{ r.cta_ref }}</td><td>{{ {"messenger": "Tin nhắn", "comment": "Bình luận", "lead_ads": "Form ads"}.get(r.source, r.source) }}</td>{% for f in fields %}<td class="num">{{ r[f] }}</td>{% endfor %}</tr>{% endfor %}
+        </table></div>
+        <form method="post" action="/so-lieu/gui" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Gửi lại về Marketing Hub</button><small>{{ hub.get("result", "Chưa gửi lần nào.") }} {{ hub.get("tried_on", "") }}</small></form>
+      </details>
+    </div>
+    <div class="panel pad">
+      <h2>Mã CTA</h2>
+      <p class="hint">Mỗi chiến dịch một mã, để biết nhà bán đến từ quảng cáo nào.</p>
+      <form method="post" action="/so-lieu/ma-cta" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Mã <input name="ref" required minlength="4" maxlength="40" placeholder="moshop-ocop-1218"></label>
+        <label>Chiến dịch <input name="campaign" maxlength="200"></label>
+        <button>Thêm mã</button>
+      </form>
+      <ul class="refs">{% for r in refs %}<li>{{ icon("link") }}<div><b>{{ r.ref }}</b> {{ r.campaign }}{% for p in pages %}<small>https://m.me/{{ p.fb_page_id }}?ref={{ r.ref }}</small>{% endfor %}</div></li>{% endfor %}</ul>
+    </div>
   </div>
 </main>
 {% endblock %}

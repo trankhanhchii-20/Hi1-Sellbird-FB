@@ -1,5 +1,6 @@
 """Phiếu bàn giao cho nhân viên Merchant."""
 
+import re
 from datetime import timedelta, timezone
 
 from sqlalchemy import select
@@ -57,6 +58,28 @@ def draft_summary(session: Session, contact: Contact) -> str:
         f"{'Nhà bán' if m.direction == 'in' else 'Hi1'}: {mask_pii(m.text)[:300]}"
         for m in messages]
     return "\n".join(lines)
+
+
+def summary_parts(text: str) -> dict:
+    """Tách tóm tắt để hiện cho dễ đọc: thông tin "nhãn: giá trị", lưu ý và trao đổi gần nhất."""
+    parts = {"facts": [], "notes": [], "talk": []}
+    talking = False
+    for line in filter(None, (raw.strip() for raw in text.splitlines())):
+        label, colon, value = line.partition(":")
+        if line.startswith("Trao đổi gần nhất"):
+            talking = True
+        elif talking:
+            said = re.match(r"- (\d\d/\d\d \d\d:\d\d) (Nhà bán|Hi1): ?(.*)", line)
+            if said or not parts["talk"]:
+                at, who, words = said.groups() if said else ("", "", line)
+                parts["talk"].append({"at": at, "who": who, "text": words})
+            else:  # tin nhiều dòng
+                parts["talk"][-1]["text"] += "\n" + line
+        elif colon and len(label) <= 24:
+            parts["facts"].append((label, value.strip()))
+        else:
+            parts["notes"].append(line)
+    return parts
 
 
 def open_ticket(session: Session, contact: Contact) -> Handoff | None:

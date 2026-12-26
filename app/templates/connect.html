@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon %}
+{% from "_icons.html" import icon, avatar %}
 {% block body %}
-<header><a class="backlink show" href="/thiet-lap" aria-label="Về Thiết lập">{{ icon("back") }}</a><h1>Chọn Page để kết nối</h1></header>
+<header><a class="backlink show" href="/thiet-lap" aria-label="Về Thiết lập">{{ icon("back") }}</a><div><h1>Chọn Page để kết nối</h1><p>Tin nhắn và bình luận của Page sẽ vào Hộp thư.</p></div></header>
 <main class="narrow">
-  <p class="lead">Tin nhắn và bình luận của Page sẽ vào Hộp thư. Page mới kết nối chưa tự gửi gì: mọi tin chờ nhân viên duyệt cho tới khi admin bật công tắc.</p>
+  <p class="lead">Page mới kết nối chưa tự gửi gì: mọi tin chờ nhân viên duyệt cho tới khi admin bật công tắc.</p>
   {% if pages %}
   <form method="post" action="/ket-noi-page/chon" class="stack">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% for p in pages %}
-    <label class="pick"><input type="checkbox" name="page_ids" value="{{ p.id }}" {% if not p.ok %}disabled{% endif %}><span><b>{{ p.name }}</b>
+    <label class="pick"><input type="checkbox" name="page_ids" value="{{ p.id }}" {% if not p.ok %}disabled{% endif %}>{{ avatar(p.name) }}<span><b>{{ p.name }}</b>
       {% if not p.ok %}<i class="het">Tài khoản Facebook này thiếu quyền nhắn tin hoặc kiểm duyệt trên Page</i>{% elif p.id in known %}Đã kết nối, chọn để làm mới{% else %}Chưa kết nối{% endif %}</span></label>
     {% endfor %}
     <label class="check"><input type="checkbox" name="menu" value="co"> Đặt nút "Bắt đầu" và menu "Gặp nhân viên" trong Messenger. Khách thấy ngay.</label>

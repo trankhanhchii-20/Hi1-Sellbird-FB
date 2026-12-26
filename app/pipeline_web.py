@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app import handoff, stages
 from app.models import STAGES, AuditLog, Contact, Conversation, Handoff, Page, User, utcnow
 from app.security import decrypt
-from app.web import check_csrf, csrf_token, current_user, inbox_user, templates
+from app.web import CALL_TIMES, check_csrf, csrf_token, current_user, dossier_of, inbox_user, templates
 
 router = APIRouter()
 
@@ -29,6 +29,8 @@ def board(request: Request, loi: str = "", user: User = Depends(inbox_user)):
                 "id": contact.id, "conversation": conversation.id, "page": page.name,
                 "name": handoff.display_name(contact, page), "tinh": (contact.facts or {}).get("tinh", ""),
                 "nguoi": contact.name or "",
+                "done": dossier_of(contact)["done"], "at": conversation.last_message_at,
+                "needs_human": conversation.needs_human,
                 "proposed": contact.proposed_stage, "locked": bool(contact.opted_out_at)})
     return templates.TemplateResponse(request, "pipeline.html", {
         "user": user, "columns": columns, "stages": STAGES, "reasons": stages.LOST_REASONS,
@@ -95,7 +97,9 @@ def handoffs(request: Request, user: User = Depends(current_user)):
             .join(Contact, Contact.id == Handoff.contact_id).join(Page, Page.id == Contact.page_id)
             .outerjoin(User, User.id == Handoff.assignee_id)
             .order_by(Handoff.accepted_at.is_not(None), Handoff.id.desc()).limit(200))
-        items = [{"h": h, "name": handoff.display_name(c, p), "page": p.name, "assignee": email}
+        items = [{"h": h, "name": handoff.display_name(c, p), "page": p.name, "assignee": email,
+                  "call": CALL_TIMES.get((c.facts or {}).get("gio_goi"), "Chưa hẹn"),
+                  "papers": sum(bool(v) for v in h.checklist.values())}
                  for h, c, p, email in rows]
     return templates.TemplateResponse(request, "handoffs.html", {"user": user, "items": items})
 
@@ -118,7 +122,8 @@ def handoff_detail(request: Request, handoff_id: int, user: User = Depends(curre
         phone = decrypt(state.settings.encryption_key, contact.phone_enc)
     return templates.TemplateResponse(request, "handoff.html", {
         "user": user, "h": ticket, "contact": contact, "page": page, "phone": phone, "assignee": assignee,
-        "refused": refused,
+        "refused": refused, "summary": handoff.summary_parts(ticket.summary),
+        "call": CALL_TIMES.get((contact.facts or {}).get("gio_goi"), "Chưa hẹn giờ gọi"),
         "segment": handoff.SEGMENTS.get(contact.segment, ""), "checklist": handoff.CHECKLIST,
         "name": handoff.display_name(contact, page), "csrf": csrf_token(request)})
 

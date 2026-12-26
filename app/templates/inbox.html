@@ -1,59 +1,75 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon %}
+{% from "_icons.html" import icon, avatar, dots %}
 {% block head %}<script src="/static/refresh.js" defer></script>{% endblock %}
 {% block body %}
-<header>
-  <h1>Hộp thư</h1>
-  <form method="get" action="/" class="filters">
-    <select name="page" aria-label="Page">
-      <option value="">Mọi Page</option>
-      {% for p in pages %}<option value="{{ p.id }}" {% if p.id == page_id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
-    </select>
-    <select name="stage" aria-label="Giai đoạn">
-      <option value="">Mọi giai đoạn</option>
-      {% for key, label in stages.items() %}<option value="{{ key }}" {% if key == stage %}selected{% endif %}>{{ label }}</option>{% endfor %}
-    </select>
-    <label class="check"><input type="checkbox" name="cho" value="1" {% if cho %}checked{% endif %}> Chờ người</label>
-    <button>Lọc</button>
-  </form>
-</header>
-{% for a in alarms %}<p class="alarm">{{ a }}</p>{% endfor %}
+{% for a in alarms %}<p class="alarm">{{ icon("alert") }} {{ a }}</p>{% endfor %}
 <div class="inbox {% if selected %}open{% endif %}">
-  <div class="threads">
-    {% for r in rows %}
-    <a href="/?page={{ page_id or '' }}&stage={{ stage }}&cho={{ 1 if cho else '' }}&hoi_thoai={{ r.id }}" {% if selected and selected.id == r.id %}aria-current="true"{% endif %}>
-      <span class="top"><b>{{ r.name }}</b><time>{{ r.at|gio }}</time></span>
-      <span class="last">{{ r.last or "Khách gửi ảnh" }}</span>
-      <span class="tags">{% if r.needs_human %}<i class="need">Chờ người</i>{% endif %}<i>{{ r.stage }}</i>{% if r.category_key != "nha_ban" %}<i>{{ r.category }}</i>{% endif %}</span>
-      <span class="clock {{ r.level }}"><progress max="24" value="{{ r.hours }}"></progress>{{ r.window }}</span>
-    </a>
-    {% else %}
-    <p class="empty">Chưa có hội thoại nào. Khi có người nhắn Page, tin sẽ hiện ở đây.</p>
-    {% endfor %}
+  <div class="list">
+    <div class="listhead">
+      <h1>Hộp thư</h1>
+      <div class="tabs">
+        <a href="/?page={{ page_id or '' }}&stage={{ stage }}" {% if not cho %}aria-current="true"{% endif %}>Tất cả</a>
+        <a href="/?page={{ page_id or '' }}&stage={{ stage }}&cho=1" {% if cho %}aria-current="true"{% endif %}>Chờ người <em>{{ waiting }}</em></a>
+      </div>
+      <label class="search">{{ icon("search") }}<input type="search" data-find=".threads a" placeholder="Tìm trong danh sách" aria-label="Tìm trong danh sách"></label>
+      <form method="get" action="/" class="filters" data-auto>
+        <input type="hidden" name="cho" value="{{ 1 if cho else '' }}">
+        <select name="page" aria-label="Page">
+          <option value="">Mọi Page</option>
+          {% for p in pages %}<option value="{{ p.id }}" {% if p.id == page_id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+        </select>
+        <select name="stage" aria-label="Giai đoạn">
+          <option value="">Mọi giai đoạn</option>
+          {% for key, label in stages.items() %}<option value="{{ key }}" {% if key == stage %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </form>
+    </div>
+    <div class="threads">
+      {% for r in rows %}
+      <a href="/?page={{ page_id or '' }}&stage={{ stage }}&cho={{ 1 if cho else '' }}&hoi_thoai={{ r.id }}" title="{{ r.window }}" {% if selected and selected.id == r.id %}aria-current="true"{% endif %}>
+        {{ avatar(r.name, r.hours, r.level) }}
+        <span class="top"><b>{{ r.name }}</b><time>{{ r.at|cach }}</time></span>
+        <span class="last">{{ r.last or "Khách gửi ảnh" }}</span>
+        <span class="tags">{% if r.needs_human %}<i class="need">Chờ người</i>{% endif %}{% if r.category_key == "nha_ban" %}<i class="stage">{{ r.stage }}</i>{{ dots(r.done, 5) }}{% else %}<i>{{ r.category }}</i>{% endif %}{% if r.level != "ok" %}<i class="{{ r.level }}">{{ r.window }}</i>{% endif %}</span>
+      </a>
+      {% else %}
+      <p class="empty">Chưa có hội thoại nào. Khi có người nhắn Page, tin sẽ hiện ở đây.</p>
+      {% endfor %}
+    </div>
   </div>
   <section>
     {% if selected %}
     <div class="talkhead">
       <a class="backlink" href="/" aria-label="Về danh sách">{{ icon("back") }}</a>
       <div><h2>{{ selected.name }}</h2><small>{{ selected.page }}, đến từ mã {{ selected.cta }}</small></div>
-      <span class="clock {{ selected.level }}"><progress max="24" value="{{ selected.hours }}"></progress>{{ selected.window }}</span>
+      <span class="clock {{ selected.level }}">{{ icon("clock") }}{{ selected.window }}<small>để nhắn</small></span>
     </div>
     <div class="talk">
+      {% set seen = namespace(day="", photo=None) %}
       {% for m in messages %}
-      <div class="msg {{ m.direction }}">{% if m.image_url %}<p class="photo">{{ icon("photo") }} Khách gửi 1 ảnh</p>{% endif %}{% if m.text %}<p>{{ m.text }}</p>{% endif %}<time>{% if m.direction == "out" %}{{ "Agent" if m.sent_by == "agent" else "Nhân viên" }}, {% endif %}{{ m.created_at|gio }}</time></div>
+      {% if m.created_at|ngay != seen.day %}{% set seen.day = m.created_at|ngay %}<p class="day">{{ seen.day }}</p>{% endif %}
+      {% if m.image_url and m.direction == "in" %}{% set seen.photo = m.id %}{% endif %}
+      {% set sample = m.direction == "out" and m.text.startswith("BẢN XEM TRƯỚC") %}
+      <div class="msg {{ m.direction }}{{ ' staff' if m.direction == 'out' and m.sent_by != 'agent' }}{{ ' sample' if sample }}{{ ' tap' if m.payload }}">
+        {% if m.image_url %}<img src="/anh/{{ m.id }}" alt="Ảnh khách gửi" loading="lazy">{% endif %}
+        {% if m.text %}<div class="bubble">{% if sample and seen.photo %}<img src="/anh/{{ seen.photo }}" alt="" loading="lazy">{% endif %}<p>{{ m.text }}</p></div>{% endif %}
+        <time>{% if m.direction == "out" %}{{ "Agent" if m.sent_by == "agent" else "Nhân viên" }}, {% endif %}{{ m.created_at|phut }}</time>
+      </div>
       {% endfor %}
     </div>
     <div class="reply">
       {% if error %}<p class="error">{{ error }}</p>{% endif %}
       {% for d in drafts %}
       {% if d.status == "cho_duyet" %}
-      <form class="draft" method="post" action="/ban-soan/{{ d.id }}">
+      <form class="draft {{ 'careful' if d.needs_human }}" method="post" action="/ban-soan/{{ d.id }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <b>{{ kinds.get(d.kind, d.kind) }}, chờ duyệt{% if d.needs_human %} <i class="need">Cần đọc kỹ</i>{% endif %}</b>
+        <p class="drafthead">{{ icon("spark") }}<b>{{ kinds.get(d.kind, d.kind) }}, chờ duyệt</b>{% if d.needs_human %}<i class="need">Cần đọc kỹ</i>{% endif %}</p>
         <textarea name="text" rows="4" maxlength="2000" required aria-label="Nội dung tin">{{ d.text }}</textarea>
-        {% if d.quick_replies %}<small>Nút kèm: {% for b in d.quick_replies %}{{ b[0] or "Số điện thoại" }}{% if not loop.last %}, {% endif %}{% endfor %}</small>{% endif %}
-        <small>{{ d.reason }}. Nguồn: {{ d.sources|join(", ") or "không có" }}{% if d.confidence is not none %}. Độ tin cậy {{ "%.0f"|format(d.confidence * 100) }}%{% endif %}</small>
-        <span class="actions"><button class="primary" name="action" value="gui">Duyệt và gửi</button> <button name="action" value="bo" formnovalidate>Bỏ</button></span>
+        {% if d.quick_replies %}<p class="pills">{% for b in d.quick_replies %}<i>{{ b[0] or "Gửi số điện thoại" }}</i>{% endfor %}</p>{% endif %}
+        <div class="draftfoot">
+          <small>{{ d.reason }}. Nguồn: {{ d.sources|join(", ") or "không có" }}.{% if d.confidence is not none %} <span class="sure">Độ tin cậy <progress max="1" value="{{ d.confidence }}"></progress> {{ "%.0f"|format(d.confidence * 100) }}%</span>{% endif %}</small>
+          <span class="actions"><button name="action" value="bo" formnovalidate>Bỏ</button><button class="primary" name="action" value="gui">{{ icon("send") }}Duyệt và gửi</button></span>
+        </div>
       </form>
       {% else %}
       <p class="error">Gửi lỗi: {{ d.error }}<br><small>{{ d.text }}</small></p>
@@ -68,25 +84,35 @@
   </section>
   {% if selected %}
   <aside>
-    {% if selected.note %}<p class="note">{{ selected.note }}</p>{% endif %}
-    {% if selected.proposed %}<p class="note">Agent đề xuất chuyển sang "{{ selected.proposed }}". Xác nhận ở <a href="/pipeline">Pipeline</a>.</p>{% endif %}
-    <h3>Hồ sơ mở shop <small>{{ dossier.done }}/5</small></h3>
-    <ol class="steps">
-      {% for label, value in dossier.slots %}<li class="{{ 'has' if value else '' }}">{{ icon("check") if value }}<span>{{ label }}</span><b>{{ value or "Chưa hỏi được" }}</b></li>{% endfor %}
-    </ol>
+    <div class="track" title="{{ selected.stage }}">
+      <b>{{ selected.stage }}</b>{% if dossier.beat %}<small>Nhịp {{ dossier.beat }} của 3</small>{% endif %}
+      <span>{% for label in funnel %}<i title="{{ label }}" class="{{ 'on' if loop.index0 <= selected.track }}"></i>{% endfor %}</span>
+    </div>
+    {% if selected.note %}<p class="note">{{ icon("alert") }}{{ selected.note }}</p>{% endif %}
+    {% if selected.proposed %}<p class="tipnote">Agent đề xuất chuyển sang "{{ selected.proposed }}". <a href="/pipeline">Xác nhận ở Pipeline</a></p>{% endif %}
+    {% if photo or dossier.extra %}
+    <div class="product">
+      {% if photo %}<img src="/anh/{{ photo }}" alt="Ảnh sản phẩm" loading="lazy">{% endif %}
+      <div><h3>{{ dossier.slots[0][1] or "Chưa rõ sản phẩm" }}</h3>
+      <dl>{% for label, value in dossier.extra %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></div>
+    </div>
+    {% endif %}
+    <div>
+      <h3 class="split2">Hồ sơ mở shop <small>{{ dossier.done }}/5</small></h3>
+      <progress class="wide" max="5" value="{{ dossier.done }}"></progress>
+      <ol class="steps">
+        {% for label, value in dossier.slots %}<li class="{{ 'has' if value else '' }}">{{ icon("check") if value }}<span>{{ label }}</span><b>{{ value or "Chưa hỏi được" }}</b></li>{% endfor %}
+      </ol>
+    </div>
     {% if phone %}<p class="call">{{ icon("phone") }} SĐT: <b>{{ phone }}</b></p>{% endif %}
-    {% if dossier.extra %}<dl>{% for label, value in dossier.extra %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>{% endif %}
-    <p><b>{{ selected.stage }}</b>{% if dossier.beat %}, nhịp {{ dossier.beat }} của 3{% endif %}</p>
-    <a class="button" href="/lien-he/{{ selected.contact_id }}/ban-giao">Chuyển Merchant</a>
+    <a class="button" href="/lien-he/{{ selected.contact_id }}/ban-giao">{{ icon("move") }}Chuyển Merchant</a>
     <form method="post" action="/hoi-thoai/{{ selected.id }}" class="stack">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      {% if selected.needs_human %}<button name="action" value="xong">Đã xử lý</button>{% endif %}
-      {% if selected.can_consent %}<button name="action" value="dong_y_goi">Nhà bán đồng ý cho gọi</button>{% endif %}
-      <label>Phân loại
-      <select name="category">
+      {% if selected.needs_human %}<button name="action" value="xong">{{ icon("check") }}Đã xử lý</button>{% endif %}
+      {% if selected.can_consent %}<button name="action" value="dong_y_goi">{{ icon("phone") }}Nhà bán đồng ý cho gọi</button>{% endif %}
+      <span class="inline"><select name="category" aria-label="Phân loại">
         {% for key, label in categories.items() %}<option value="{{ key }}" {% if key == selected.category_key %}selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select></label>
-      <button name="action" value="phan_loai">Đổi phân loại</button>
+      </select><button name="action" value="phan_loai">Đổi phân loại</button></span>
       {% if not selected.opted_out %}<button class="quiet" name="action" value="tu_choi">Ghi nhận từ chối liên hệ</button>{% endif %}
     </form>
     {% if user.role == "admin" %}

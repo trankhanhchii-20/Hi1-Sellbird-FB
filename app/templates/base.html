@@ -1,9 +1,10 @@
-{% from "_icons.html" import icon %}
+{% from "_icons.html" import icon, avatar %}
 <!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/static/app.js" defer></script>
   {% block head %}{% endblock %}
   <title>Hi1 Sellbird</title>
   <link rel="stylesheet" href="/static/app.css">
@@ -18,7 +19,7 @@
   {% endfor %}
   <form method="post" action="/dang-xuat" class="who">
     <input type="hidden" name="csrf" value="{{ nav.csrf }}">
-    <span>{{ me.email }}</span><button>Đăng xuất</button>
+    <span>{{ me.email }}<small>{{ {"admin": "Quản trị", "merchant": "Nhân viên Merchant", "seller_dev": "Chăm nhà bán"}[me.role] }}</small></span><button>Đăng xuất</button>
   </form>
 </nav>
 {% endif %}

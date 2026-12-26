@@ -1,20 +1,21 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon, avatar, dots %}
 {% block head %}<script src="/static/pipeline.js" defer></script>{% endblock %}
 {% macro column(key) %}
-  <section class="col" data-stage="{{ key }}">
+  <section class="col {{ key }}" data-stage="{{ key }}">
     <h2>{{ stages[key] }} <small>{{ columns[key]|length }}</small></h2>
     {% for c in columns[key] %}
     {% set movable = not c.locked and key != "da_chuyen_merchant" %}
     <article {% if movable %}draggable="true"{% endif %}>
-      <a href="/?hoi_thoai={{ c.conversation }}"><b>{{ c.name }}</b></a>
-      {% if c.nguoi and c.nguoi != c.name %}<span>{{ c.nguoi }}</span>{% endif %}
-      <small>{{ c.page }}{% if c.tinh %}, {{ c.tinh }}{% endif %}</small>
+      <a class="person" href="/?hoi_thoai={{ c.conversation }}">{{ avatar(c.nguoi or c.name) }}<span><b>{{ c.name }}</b>{% if c.nguoi and c.nguoi != c.name %}<small>{{ c.nguoi }}</small>{% endif %}</span></a>
+      <p class="meta">{{ dots(c.done, 5) }}<small>{% if c.tinh %}{{ c.tinh }}, {% endif %}{{ c.at|cach }}</small></p>
+      {% if c.needs_human %}<i class="need">Chờ người</i>{% endif %}
       {% if movable %}
       {% if c.proposed %}
       <form method="post" action="/lien-he/{{ c.id }}/giai-doan">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="to" value="{{ c.proposed }}">
         {% if c.proposed in lost %}<input type="hidden" name="reason" value="khong_hop_nganh_hang">{% endif %}
-        <button class="need">Xác nhận: {{ stages[c.proposed] }}</button>
+        <button class="propose">{{ icon("check") }}<span>Xác nhận: {{ stages[c.proposed] }}</span></button>
       </form>
       {% endif %}
       <details><summary>Chuyển giai đoạn</summary>
@@ -30,7 +31,7 @@
   </section>
 {% endmacro %}
 {% block body %}
-<header><h1>Pipeline</h1><p>Kéo thẻ sang cột khác, hoặc bấm Chuyển giai đoạn trên thẻ.</p></header>
+<header><div><h1>Pipeline</h1><p>Kéo thẻ sang cột khác, hoặc bấm Chuyển giai đoạn trên thẻ. Năm chấm là năm điều cần hỏi trước khi bàn giao.</p></div></header>
 {% if error %}<p class="alarm">{{ error }}</p>{% endif %}
 <main class="board">
   {% for key in stages if not key.startswith("khong_") and key != "tu_choi_lien_he" %}{{ column(key) }}{% endfor %}

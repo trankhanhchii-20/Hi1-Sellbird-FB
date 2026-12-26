@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select, update
 
@@ -87,7 +87,33 @@ def window_left(expires: datetime | None, now: datetime | None = None) -> tuple[
     return f"Còn {hours}g {minutes:02d}p", "sap_het" if seconds < 4 * 3600 else "ok"
 
 
-templates.env.filters["gio"] = local_time
+def ago(value: datetime | None) -> str:
+    """Bao lâu rồi, viết ngắn cho danh sách."""
+    if not value:
+        return ""
+    minutes = int((utcnow() - value).total_seconds() // 60)
+    if minutes < 1:
+        return "Vừa xong"
+    if minutes < 60:
+        return f"{minutes} phút"
+    return f"{minutes // 60} giờ" if minutes < 24 * 60 else value.astimezone(VIETNAM).strftime("%d/%m")
+
+
+def day_name(value: datetime) -> str:
+    day, today = value.astimezone(VIETNAM).date(), utcnow().astimezone(VIETNAM).date()
+    return {0: "Hôm nay", 1: "Hôm qua"}.get((today - day).days, day.strftime("%d/%m/%Y"))
+
+
+def initials(name: str) -> str:
+    """Hai chữ cái cho ảnh đại diện; "" khi chưa biết tên."""
+    words = [w for w in name.split() if w[0].isalpha()]
+    return "" if "…" in name or not words else "".join(w[0] for w in words[-2:]).upper()
+
+
+templates.env.filters.update(
+    gio=local_time, cach=ago, ngay=day_name, chu_cai=initials,
+    phut=lambda value: value.astimezone(VIETNAM).strftime("%H:%M"),
+    mau=lambda name: sum(map(ord, name)) % 6)  # màu ảnh đại diện, cố định theo tên
 
 
 def csrf_token(request: Request) -> str:
@@ -194,7 +220,7 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
                 .join(Page, Contact.page_id == Page.id)
                 .where(Conversation.id == selected_id, Contact.erased_at.is_(None))).first()
             if found:
-                selected, dossier = _row(*found, ""), _dossier(found[1])
+                selected, dossier = _row(*found, ""), dossier_of(found[1])
                 key = request.app.state.settings.encryption_key
                 allowed = found[1].first_source == "lead_ads" or found[1].consent_at
                 if allowed and found[1].phone_enc and key:
@@ -206,6 +232,9 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
                     Draft.conversation_id == selected_id, Draft.status.in_(("cho_duyet", "loi_gui")))
                     .order_by(Draft.id.desc()).limit(3)))
         pages = list(session.scalars(select(Page).order_by(Page.name)))
+        waiting = session.scalar(select(func.count()).select_from(Conversation)
+                                 .join(Contact, Contact.id == Conversation.contact_id)
+                                 .where(Conversation.needs_human, Contact.erased_at.is_(None)))
         alarms = health.problems(session)
     if phone:
         with request.app.state.sessions() as session:
@@ -216,11 +245,28 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
         "stage": stage if stage in STAGES else "", "selected": selected, "messages": messages,
         "csrf": csrf_token(request), "drafts": drafts, "phone": phone, "cho": bool(cho), "error": loi[:200],
         "categories": CATEGORY_LABELS, "kinds": KIND_LABELS,
-        "alarms": alarms, "dossier": dossier,
+        "alarms": alarms, "dossier": dossier, "waiting": waiting, "funnel": [STAGES[key] for key in FUNNEL],
+        "photo": next((m.id for m in messages[::-1] if m.image_url and m.direction == "in"), None),
     })
 
 
-def _dossier(contact: Contact) -> dict:
+@router.get("/anh/{message_id}")
+def photo(request: Request, message_id: int, user: User = Depends(inbox_user)):
+    """Ảnh khách gửi. Lấy qua máy chủ vì trình duyệt không được tải từ nơi khác; ảnh không lưu lại."""
+    with request.app.state.sessions() as session:
+        message = session.scalar(select(Message).join(Conversation, Conversation.id == Message.conversation_id)
+                                 .join(Contact, Contact.id == Conversation.contact_id)
+                                 .where(Message.id == message_id, Contact.erased_at.is_(None)))
+    if message is None or not message.image_url:
+        raise HTTPException(404)
+    try:
+        content, media_type = request.app.state.fetch_image(message.image_url)
+    except ValueError:
+        raise HTTPException(404) from None  # đường dẫn ảnh của Meta có hạn
+    return Response(content, media_type=media_type, headers={"Cache-Control": "private, max-age=600"})
+
+
+def dossier_of(contact: Contact) -> dict:
     """Năm điều agent cần hỏi và chi tiết sản phẩm nhà bán đã nói."""
     facts = contact.facts or {}
     call = facts.get("gio_goi") or ""
@@ -256,6 +302,8 @@ def _row(conv: Conversation, contact: Contact, page: Page, last: str) -> dict:
         "hours": round(max(0, (conv.window_expires_at - utcnow()).total_seconds()) / 3600, 1)
         if conv.window_expires_at else 0,
         "level": level,
+        "done": dossier_of(contact)["done"],
+        "track": FUNNEL.index(contact.stage) if contact.stage in FUNNEL else -1,
     }
 
 

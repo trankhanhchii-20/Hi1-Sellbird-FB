@@ -1,20 +1,20 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block body %}
-<header><h1>Chuyển nhà bán cho Merchant</h1></header>
+<header><a class="backlink show" href="/pipeline" aria-label="Về Pipeline">{{ icon("back") }}</a><div><h1>Chuyển nhà bán cho Merchant</h1><p>Sau khi chuyển, agent ngừng tự gửi tin cho người này.</p></div></header>
 <main>
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
-  {% if not contact.phone_enc %}<p class="note">Chưa có SĐT. Nhân viên Merchant sẽ chỉ liên hệ được qua Messenger.</p>{% endif %}
+  {% if not contact.phone_enc %}<p class="note">{{ icon("alert") }}Chưa có SĐT. Nhân viên Merchant sẽ chỉ liên hệ được qua Messenger.</p>{% endif %}
   <form method="post" class="split">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <div class="stack"><label>Tóm tắt (sửa trước khi gửi, điền dòng "Nhu cầu")<textarea name="summary" rows="18" required>{{ summary }}</textarea></label></div>
-    <div class="stack">
+    <div class="stack panel pad"><label>Tóm tắt (sửa trước khi gửi, điền dòng "Nhu cầu")<textarea name="summary" rows="18" required>{{ summary }}</textarea></label></div>
+    <div class="stack panel pad">
       <label>Nhóm <select name="segment"><option value="">Chưa rõ</option>{% for k, l in segments.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
       <label>Người phụ trách <select name="assignee"><option value="">Cả đội Merchant</option>{% for m in merchants %}<option value="{{ m.id }}">{{ m.email }}</option>{% endfor %}</select></label>
       <fieldset><legend>Giấy tờ, thông tin đã có</legend>
         {% for k, l in checklist.items() %}<label class="check"><input type="checkbox" name="items" value="{{ k }}"> {{ l }}</label>{% endfor %}
       </fieldset>
-      <p><small>Sau khi chuyển, agent ngừng tự gửi tin cho người này.</small></p>
-      <button class="primary">Lập phiếu và báo Merchant</button>
+      <button class="primary">{{ icon("move") }}Lập phiếu và báo Merchant</button>
     </div>
   </form>
 </main>

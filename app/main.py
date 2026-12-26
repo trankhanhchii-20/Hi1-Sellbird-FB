@@ -12,6 +12,7 @@ from app import channels_web, connect_web, health, pipeline_web, public_web, web
 from app.config import Settings, get_settings
 from app.db import make_sessionmaker
 from app.meta import webhook
+from app.meta.media import fetch_image
 from app.meta.send import send_private_reply, send_text
 from app.security import LoginLimiter
 
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sender = send_text
     app.state.private_sender = send_private_reply
     app.state.hub_post = httpx.post
+    app.state.fetch_image = fetch_image
     app.state.graph = httpx.Client(timeout=20)
     logging.getLogger("httpx").setLevel(logging.WARNING)  # dòng INFO in cả URL, có mã bí mật của app Meta
     app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, same_site="lax",
@@ -50,7 +52,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
-        response.headers.update(HEADERS)
+        for name, value in HEADERS.items():
+            response.headers.setdefault(name, value)  # ảnh khách gửi tự đặt Cache-Control
         return response
 
     @app.exception_handler(web.NeedLogin)

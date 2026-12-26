@@ -1,26 +1,32 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon %}
+{% from "_icons.html" import icon, avatar %}
 {% block body %}
-<header><a class="backlink show" href="/ban-giao" aria-label="Về danh sách phiếu">{{ icon("back") }}</a><h1>{{ name }}</h1><p>Phiếu bàn giao {{ h.id }}</p></header>
+<header><a class="backlink show" href="/ban-giao" aria-label="Về danh sách phiếu">{{ icon("back") }}</a>{{ avatar(name) }}<div><h1>{{ name }}</h1><p>Phiếu bàn giao {{ h.id }}, {{ page.name }}</p></div></header>
 <main class="split">
-  <div>
+  <div class="stack">
     {% if refused %}<p class="error">Người này đã từ chối liên hệ hoặc yêu cầu xóa dữ liệu. Không gọi, không nhắn.</p>{% endif %}
-    <p class="bigphone">{{ icon("phone") }} {% if phone %}<a href="tel:{{ phone }}">{{ phone }}</a>{% else %}Chưa có số điện thoại{% endif %}</p>
-    {% if h.accepted_at %}<p class="ok">Đã nhận lúc {{ h.accepted_at|gio }}.</p>
-    {% elif user.role in ("merchant", "admin") %}
-    <form method="post" action="/ban-giao/{{ h.id }}/nhan"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">Tôi đã nhận phiếu</button></form>
-    {% endif %}
-    <h2>Tóm tắt</h2><pre>{{ h.summary }}</pre>
+    <div class="callcard">
+      <p class="bigphone">{% if phone %}<a href="tel:{{ phone }}">{{ icon("phone") }}{{ phone }}</a>{% else %}Chưa có số điện thoại{% endif %}</p>
+      <p class="callwhen">{{ icon("clock") }}{{ call }}</p>
+      {% if h.accepted_at %}<p class="taken">{{ icon("check") }}Đã nhận lúc {{ h.accepted_at|gio }}.</p>
+      {% elif user.role in ("merchant", "admin") %}
+      <form method="post" action="/ban-giao/{{ h.id }}/nhan"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Tôi đã nhận phiếu</button></form>
+      {% endif %}
+    </div>
+    <div class="panel pad"><h2>Tóm tắt</h2>
+      {% for n in summary.notes %}<p class="note">{{ n }}</p>{% endfor %}
+      <dl class="facts">{% for label, value in summary.facts %}<dt>{{ label }}</dt><dd>{{ value or "Chưa ghi" }}</dd>{% endfor %}</dl></div>
+    {% if summary.talk %}<div class="panel pad"><h2>Trao đổi gần nhất</h2><ul class="log">{% for line in summary.talk %}<li class="{{ 'them' if line.who == 'Nhà bán' }}"><small>{{ line.who }}<br>{{ line.at }}</small><p>{{ line.text }}</p></li>{% endfor %}</ul></div>{% endif %}
   </div>
-  <div>
-    <dl>
-      <dt>Page</dt><dd>{{ page.name }}</dd><dt>Nhóm</dt><dd>{{ segment or "Chưa rõ" }}</dd>
+  <div class="stack">
+    <div class="panel pad"><h2 class="split2">Checklist 9 mục <small>{{ h.checklist.values()|select|list|length }}/9</small></h2>
+    <ol class="steps">{% for k, l in checklist.items() %}<li class="{{ 'has' if h.checklist.get(k) else '' }}">{{ icon("check") if h.checklist.get(k) }}<span>{{ l }}</span><b>{{ "Có" if h.checklist.get(k) else "Chưa" }}</b></li>{% endfor %}</ol></div>
+    <div class="panel pad"><h2>Thông tin phiếu</h2><dl>
+      <dt>Nhóm</dt><dd>{{ segment or "Chưa rõ" }}</dd>
       <dt>Mã CTA</dt><dd>{{ contact.first_cta_ref }}</dd>
       <dt>Phụ trách</dt><dd>{{ assignee.email if assignee else "Cả đội Merchant" }}</dd>
       <dt>Lập lúc</dt><dd>{{ h.created_at|gio }}</dd><dt>Báo tin</dt><dd>{{ h.notify_result or "Đang báo" }}</dd>
-    </dl>
-    <h2>Checklist 9 mục</h2>
-    <ol class="steps">{% for k, l in checklist.items() %}<li class="{{ 'has' if h.checklist.get(k) else '' }}">{{ icon("check") if h.checklist.get(k) }}<span>{{ l }}</span><b>{{ "Có" if h.checklist.get(k) else "Chưa" }}</b></li>{% endfor %}</ol>
+    </dl></div>
   </div>
 </main>
 {% endblock %}

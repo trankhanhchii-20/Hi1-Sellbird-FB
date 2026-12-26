@@ -1,15 +1,18 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon, avatar %}
 {% block body %}
-<header><h1>Bàn giao</h1></header>
-<main class="narrow">
-  <p class="lead">Phiếu chưa nhận nằm trên cùng. Mở phiếu để xem số điện thoại và gọi nhà bán.</p>
-  <div class="tickets">
+<header><div><h1>Bàn giao</h1><p>Phiếu chưa nhận nằm trên cùng. Mở phiếu để xem số điện thoại và gọi nhà bán.</p></div></header>
+<main>
+  <div class="tickets panel">
+  {% if items %}<div class="heads"><span>Nhà bán</span><span>Giờ gọi</span><span>Giấy tờ</span><span>Phụ trách</span><span>Lập lúc</span><span>Trạng thái</span></div>{% endif %}
   {% for i in items %}
     <a href="/ban-giao/{{ i.h.id }}" class="{{ '' if i.h.accepted_at else 'new' }}">
-      <b>{{ i.name }}</b>
-      <span>{% if i.h.accepted_at %}<i class="ok">Đã nhận</i>{% else %}<i class="need">Chờ nhận</i>{% endif %}</span>
-      <small>Phiếu {{ i.h.id }}, {{ i.page }}, {{ i.assignee or "cả đội Merchant" }}</small><time>{{ i.h.created_at|gio }}</time>
-      {% if not i.h.notified_at %}<small class="het">Chưa báo được{% if i.h.notify_result %}: {{ i.h.notify_result }}{% endif %}</small>{% endif %}
+      <span class="person">{{ avatar(i.name) }}<span><b>{{ i.name }}</b><small>Phiếu {{ i.h.id }}, {{ i.page }}</small></span></span>
+      <span class="when">{{ icon("phone") }}{{ i.call }}</span>
+      <span class="papers"><progress max="9" value="{{ i.papers }}"></progress>{{ i.papers }}/9</span>
+      <span class="owner">{{ i.assignee or "Cả đội Merchant" }}</span>
+      <time>{{ i.h.created_at|gio }}</time>
+      <span class="state">{% if i.h.accepted_at %}<i class="ok">Đã nhận</i>{% else %}<i class="need">Chờ nhận</i>{% endif %}{% if not i.h.notified_at %}<small class="het">Chưa báo được{% if i.h.notify_result %}: {{ i.h.notify_result }}{% endif %}</small>{% endif %}</span>
     </a>
   {% else %}<p class="empty">Chưa có phiếu nào. Khi nhà bán cho số điện thoại, phiếu sẽ tự hiện ở đây.</p>{% endfor %}
   </div>
