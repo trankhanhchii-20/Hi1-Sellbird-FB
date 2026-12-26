@@ -15,7 +15,7 @@
 
 | Quyền | Dùng để | Màn hình cần quay |
 |---|---|---|
-| `pages_messaging` | Nhận và trả lời tin nhà bán; trả lời riêng bình luận | Gửi tin từ Messenger → agent tự hỏi theo kịch bản; hỏi phí → câu hẹn → nhân viên trả lời ở Hộp thư → tin tới điện thoại |
+| `pages_messaging` | Nhận và trả lời tin nhà bán; trả lời riêng bình luận | Gửi tin từ Messenger → agent tự hỏi theo kịch bản; hỏi hoa hồng, hợp đồng → câu hẹn → nhân viên trả lời ở Hộp thư → tin tới điện thoại |
 | `pages_manage_metadata` | Đăng ký webhook cho Page | Đăng ký webhook, sự kiện về tới app |
 | `pages_show_list` | Lấy Page và token của Hi1 | Chọn Page khi cấp token |
 | `pages_read_engagement` | Đọc bình luận trên bài của Page | Bình luận trên bài → agent tự gửi một tin riêng → người đó trả lời, agent hỏi tiếp; một bình luận không chắc → nhân viên gửi ở trang Bình luận |

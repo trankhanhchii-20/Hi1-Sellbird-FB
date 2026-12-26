@@ -33,17 +33,10 @@ class Settings(BaseSettings):
     knowledge_dir: str = "knowledge"
     playbook_path: str = "playbooks/pheu-nha-ban.yaml"
     flow_path: str = "playbooks/luong-tu-dong.yaml"
+    words_path: str = "app/loi-thoai-3-nhip.yaml"  # lời thoại 3 nhịp đã duyệt
     hub_url: str = ""
     sellbird_funnel_secret: str = ""
     hub_send_hour: int = 1  # giờ Việt Nam
-    ask_photo_text: str = (  # câu mở đầu phễu: xin một lần đủ để làm bài mẫu, chỉ ảnh và tên là bắt buộc
-        "Mình gửi em 1 ảnh sản phẩm, kèm: tên, giá bán, quy cách (nặng/dung tích), nơi sản xuất, "
-        "em làm bài mẫu cho xem ngay ạ.\nVí dụ: Mật ong hoa nhãn, 150.000đ, chai 500 ml, Hưng Yên.")
-    ask_name_text: str = (
-        "Dạ em nhận được ảnh rồi ạ. Mình cho em tên sản phẩm, kèm giá, quy cách, nơi sản xuất nếu có, "
-        "để em làm bài mẫu cho đúng ạ.")
-    sample_check_text: str = "Thông tin đúng chưa ạ? Sai chỗ nào mình nhắn lại, em sửa ngay."
-    ask_fix_text: str = "Dạ bài mẫu cần sửa chỗ nào ạ? Mình nhắn thông tin đúng giúp em."
     comment_reply_text: str = (
         "Dạ em là trợ lý của Hi1. Em thấy mình vừa bình luận trên trang. "
         "Mình đang bán sản phẩm gì để em hỗ trợ ạ?")

@@ -5,13 +5,31 @@ Bật theo từng Page ở trang Thiết lập (mặc định tắt). Chạy m�
 
     docker compose run --rm web python -m app.cli setup-messenger <PAGE_ID>
 
-Lời agent nằm ở `playbooks/luong-tu-dong.yaml`. Riêng lời xin ảnh, hỏi tên và sửa bài mẫu nằm ở cấu hình
-(`ASK_PHOTO_TEXT`, `ASK_NAME_TEXT`, `SAMPLE_CHECK_TEXT`, `ASK_FIX_TEXT`): câu `hoi.anh` trong tệp kịch bản chỉ còn dùng khi
-đã biết tên và phải xin ảnh lần nữa.
+Lời theo 3 nhịp nằm ở `app/loi-thoai-3-nhip.yaml`, Khanni tạm duyệt 26/12/2026 ([bản đầy đủ](loi-thoai-3-nhip.md)).
+Lời chào, câu hỏi nhịp 3 và câu chuyển nhân viên vẫn ở `playbooks/luong-tu-dong.yaml`. Sửa câu đã duyệt thì sửa cả tệp
+lời thoại lẫn tài liệu, vì test đối chiếu hai bên. Hai câu `hoi_ten` và `bai_mau.sua` chưa có trong bản duyệt.
+
+## Ba nhịp
+
+| Nhịp | Agent làm gì | Lên nhịp sau khi |
+| --- | --- | --- |
+| 1. Gợi quan tâm | Mời mở gian hàng miễn phí, hỏi sản phẩm, nêu lợi ích hợp sản phẩm, xin ảnh. Chưa xin SĐT | Có ảnh, hoặc bấm "Chưa có ảnh" |
+| 2. Cho thấy giá trị | Gửi bài mẫu, nêu trọn quyền lợi kèm phí cổng thanh toán và phí ship, gỡ băn khoăn, mời mở shop | Bấm "Muốn mở shop", hỏi thủ tục, đồng ý mở, hoặc cho SĐT |
+| 3. Chốt bước tiếp | Hỏi đăng ký kinh doanh, SĐT, giờ gọi, mỗi lượt một điều | Đủ thì chốt giờ gọi |
+
+Khách nhảy thẳng tới nhịp 3 được và không bị hỏi lùi về sản phẩm hay ảnh. Khi đó link nộp hồ sơ không tự gửi (thiếu ảnh),
+phiếu ghi lý do để Merchant hỏi thêm.
+
+## Agent được nói gì về phí
+
+- Tự nói đúng nguyên văn: lời mời miễn phí, G1 (sợ mất phí), G2 (đang bán sàn khác). Mỗi câu gỡ băn khoăn nói một lần.
+- Chờ người: hoa hồng, phần trăm, hợp đồng, thuế, phí ship, thanh toán, ngày nhận tiền, câu có con số, câu Claude không
+  chắc, hoặc hỏi lại câu đã đáp. Khách nhận câu G6.
+- Không nói: ưu đãi nhà bán mới, thời gian mở shop, chi tiết hỗ trợ truyền thông, số đơn. Hi1 chưa có thông tin.
 
 ## Cách chạy
 
-- Cần lấy 5 điều: sản phẩm, ảnh, đăng ký kinh doanh, SĐT, giờ gọi. Khách đã nói điều nào thì bỏ qua.
+- Khách đã nói điều nào thì bỏ qua điều đó.
 - Khách hỏi ngang: trả lời trước, rồi hỏi một điều còn thiếu.
 - Không theo: hỏi lại tối đa 2 lần, sau đó chuyển nhân viên.
 - Ngừng ngay khi khách bấm "Gặp nhân viên", tỏ ý không muốn, nhắn "Dừng", hoặc nhân viên nhắn từ Page.
@@ -24,12 +42,12 @@ Lời agent nằm ở `playbooks/luong-tu-dong.yaml`. Riêng lời xin ảnh, h�
 ## Gửi không chờ duyệt
 
 Câu kịch bản, bài mẫu, tin nhắc một lần, câu xác nhận. Câu trả lời câu hỏi vẫn theo mức tự chủ của
-Page; phí, hợp đồng, khiếu nại, câu ngoài kho luôn chờ người (khi đó agent chưa hỏi tiếp).
+Page; phí ngoài các câu đã duyệt, hợp đồng, khiếu nại, câu ngoài kho luôn chờ người (khi đó agent chưa hỏi tiếp).
 Nút "Dừng tự gửi" tắt cả phễu.
 
 ## Câu hẹn khi phải chờ nhân viên
 
-Câu hỏi phải chờ người (phí, hợp đồng, ngoài kho) thì agent gửi ngay "Dạ em ghi nhận câu hỏi ạ. Nhân viên Hi1 trả
+Hỏi phí chi tiết, hợp đồng thì khách nhận câu G6. Câu khác phải chờ người thì agent gửi ngay "Dạ em ghi nhận câu hỏi ạ. Nhân viên Hi1 trả
 lời mình trong giờ làm việc.", mỗi giờ tối đa một lần. Ngoài giờ duyệt, nếu đã đặt `HOLDING_MESSAGE` thì dùng câu đó,
 mỗi đêm một lần. Nhân viên đã vào trả lời thì agent không gửi nữa.
 Đổi câu bằng `HOLDING_MESSAGE_FLOW`; để trống là tắt.
@@ -71,12 +89,12 @@ không, người bình luận trả lời rồi vẫn phải chờ nhân viên d
 
 ## Bài mẫu
 
-Câu mở đầu xin một lần: ảnh, tên, giá, quy cách, nơi sản xuất, kèm một dòng ví dụ (Khanni yêu cầu 25/12/2026).
+Câu xin ảnh xin luôn tên, giá, quy cách, nơi sản xuất (Khanni yêu cầu 25/12/2026).
 Bắt buộc chỉ ảnh và tên; điều khác thiếu thì để "…" trong bài, không hỏi thêm. Chỉ có ảnh thì agent hỏi tên, không
 đoán theo ảnh. Tên, giá, quy cách, nơi sản xuất lấy đúng lời nhà bán; Claude chỉ viết phần mô tả. Ảnh khác hẳn tên
 nhà bán nói thì chuyển nhân viên.
 
-Cuối bài hỏi "Thông tin đúng chưa ạ?". Nhà bán sửa thì làm lại bài, tối đa 3 lần rồi chuyển nhân viên. Nhà bán không
+Cuối bài hỏi bài đã đúng chưa, có nút "Đúng rồi" và "Cần sửa". Nhà bán sửa thì làm lại bài, tối đa 3 lần rồi chuyển nhân viên. Nhà bán không
 sửa mà trả lời câu tiếp theo thì coi như đúng.
 
 Bài luôn ghi "bản xem trước". Có từ công dụng, chứng nhận (OCOP,

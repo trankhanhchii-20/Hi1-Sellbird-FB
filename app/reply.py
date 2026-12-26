@@ -207,7 +207,7 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
                              last_try)
             if flow.run(turn, trailing, classify, answer, lambda f: can_auto(f, page, settings),
                         fetch) == "cho_nguoi":
-                hold(sessions, settings, conversation_id, last.id, sender)
+                hold(sessions, settings, conversation_id, last.id, sender, turn.hold_text)
             return
         if any(m.payload == "NHAN_VIEN" for m in trailing):
             flag(sessions, conversation_id, "Khách muốn gặp nhân viên.")
@@ -269,7 +269,7 @@ def save_draft(sessions, conversation_id: int, last_id: int, fields: dict) -> in
         return draft.id
 
 
-def hold(sessions, settings, conversation_id: int, last_id: int, sender) -> None:
+def hold(sessions, settings, conversation_id: int, last_id: int, sender, wording: str = "") -> None:
     """Câu hỏi phải chờ người: gửi ngay một câu hẹn. Bản soạn chính vẫn chờ duyệt.
 
     Ngoài giờ tối đa một lần mỗi đêm. Trong giờ chỉ gửi ở Page chạy phễu, khi agent còn đang dẫn, mỗi giờ một lần.
@@ -282,8 +282,10 @@ def hold(sessions, settings, conversation_id: int, last_id: int, sender) -> None
         page = session.get(Page, contact.page_id)
         in_flow = page.auto_flow and not (contact.facts or {}).get("flow_off")
         text = (settings.holding_message if night else "") or (settings.holding_message_flow if in_flow else "")
-        if not text:
+        if not text:  # để trống trong cấu hình là tắt câu hẹn
             return
+        if in_flow and wording:
+            text = wording
         if conversation.held_at and now - conversation.held_at < timedelta(hours=16 if night else 1):
             return
         if refusal(contact, conversation, page, auto=True, now=now, flow=in_flow):

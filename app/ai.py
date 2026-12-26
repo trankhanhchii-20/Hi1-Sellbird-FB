@@ -52,6 +52,9 @@ class Classification(BaseModel):
     nganh_can_xem_ky: bool = False
     quy_cach: str = ""
     noi_san_xuat: str = ""
+    ban_khoan: Literal["khong", "phi", "san_khac", "cong_nghe", "co_don", "uy_tin", "thu_tuc", "chi_tiet"] = "khong"
+    nhom: Literal["nong_san", "dac_san", "thu_cong", "khac"] = "khac"
+    xem_thu: bool = False
     sua_bai_mau: Literal["khong", "co", "chua_ro"] = "khong"
 
 
@@ -99,11 +102,23 @@ category: nha_ban (có hàng muốn bán), nguoi_mua, doi_tac_khac, spam, chua_r
 faq_id: chỉ điền khi tin mới nhất chỉ hỏi đúng một câu mà câu mẫu đó trả lời trọn; nếu không thì để "".
 needs_human: true nếu hỏi phí, hoa hồng, giá, doanh số, hợp đồng, khiếu nại, hoặc người gửi bực bội.
 Người bán tự nêu giá hàng của mình thì không phải là hỏi giá.
+ban_khoan: chỉ điền khi tin mới nhất nêu đúng một điều sau, còn lại khong.
+- phi: hỏi chung hoặc sợ mất phí khi mở gian hàng, dùng sàn.
+- san_khac: đang bán ở Shopee, TikTok hay sàn khác nên ngại thêm kênh.
+- cong_nghe: ngại không rành công nghệ, không biết đăng bài.
+- co_don: hỏi sàn có khách, có đơn không.
+- uy_tin: hỏi Hi1 là ai, có tin được không (chỉ hỏi, không tố cáo hay bực bội).
+- thu_tuc: hỏi chung các bước mở gian hàng.
+- chi_tiet: hỏi mức phí cụ thể, phần trăm, hoa hồng, hợp đồng, thuế, đối soát, bao giờ nhận tiền.
+Hỏi nhiều điều một lúc thì khong. Với phi, san_khac, cong_nghe, co_don, uy_tin, thu_tuc thì needs_human=false, trừ khi
+họ bực bội hoặc khiếu nại. Với chi_tiet thì needs_human=true.
+nhom: nhóm của sản phẩm họ bán; không rõ thì khac. xem_thu: true nếu họ nói chỉ xem hoặc tìm hiểu thử.
 Ghi lại điều người gửi đã tự nói: san_pham, tinh, nguoi_quyet_dinh (ai quyết định việc mở gian hàng);
 chưa nói thì để "".
 hop_nganh: co nếu là đặc sản, OCOP, nông sản, hàng của HTX hoặc cơ sở sản xuất;
 khong nếu rõ là ngành khác; còn lại chua_ro.
-dong_y_mo_shop: true chỉ khi người gửi nói rõ muốn mở gian hàng hoặc hỏi thủ tục mở.
+dong_y_mo_shop: true chỉ khi người gửi nói rõ muốn mở gian hàng, hỏi thủ tục hoặc giấy tờ mở, hay đồng ý với lời
+mời mở gian hàng Page vừa gửi.
 nganh_can_xem_ky: true nếu họ bán thực phẩm chức năng, thuốc, mỹ phẩm, rượu bia hoặc hóa chất.
 quy_cach: khối lượng, dung tích hoặc cách đóng gói; noi_san_xuat: nơi làm ra sản phẩm; chưa nói thì để "".
 Họ nói lại khác lần trước thì lấy lần nói mới nhất.

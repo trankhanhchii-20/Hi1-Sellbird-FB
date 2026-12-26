@@ -21,7 +21,7 @@ def test_photo_alone_asks_for_the_name_and_never_guesses(shop, client):  # noqa:
     sample = chat.type("mận sấy nhé em")  # dùng lại ảnh đã gửi ở lượt trước
     assert "BẢN XEM TRƯỚC" in sample and "Mận sấy dẻo" in sample
     assert "Giá: …\nQuy cách: …\nNơi sản xuất: …" in sample  # thiếu thì để trống, không hỏi thêm
-    assert "đăng ký kinh doanh" in sample
+    assert chat.sender.buttons[-1] == ["MAU:dung", "MAU:sua", "NHAN_VIEN"]
 
 
 def test_details_from_an_earlier_message_are_used(shop, client):  # noqa: F811
@@ -36,8 +36,7 @@ def test_details_from_an_earlier_message_are_used(shop, client):  # noqa: F811
 def test_group_button_is_not_a_name(shop, client):  # noqa: F811
     chat = Chat(shop, client)
     chat.start()
-    assert "sản phẩm gì" in chat.tap("ANH:bo_qua") and "SP:dac_san" in chat.sender.buttons[-1]
-    assert "đăng ký" in chat.tap("SP:dac_san")
+    assert "1 ảnh sản phẩm" in chat.tap("SP:dac_san")
     assert "tên sản phẩm" in chat.photo() and chat.bot.asked_with == []
 
 
@@ -46,7 +45,7 @@ def test_seller_corrects_the_sample(shop, client):  # noqa: F811
     chat.start()
     chat.photo(caption="mận sấy")
     again = chat.type("giá 120 nghìn mới đúng em")
-    assert "BẢN XEM TRƯỚC" in again and "Giá: 120.000đ" in again and "đăng ký kinh doanh" in again
+    assert "BẢN XEM TRƯỚC" in again and "Giá: 120.000đ" in again and "MAU:sua" in chat.sender.buttons[-1]
     assert "giá 120 nghìn mới đúng" in chat.bot.asked_with[-1] and len(chat.bot.asked_with) == 2
     assert "số điện thoại" in chat.tap("DKKD:co") and len(chat.bot.asked_with) == 2
 
@@ -84,7 +83,7 @@ def test_not_giving_the_name_is_asked_twice_then_staff(shop, client):  # noqa: F
     assert one(shop, Contact).facts["flow_off"] == "keo_2_lan"
 
 
-@pytest.mark.parametrize("photo, words", [(False, "Ví dụ: Mật ong"), (True, "tên sản phẩm")])
+@pytest.mark.parametrize("photo, words", [(False, "Hi1 hỗ trợ truyền thông"), (True, "tên sản phẩm")])
 def test_reminder_repeats_the_right_question(shop, client, photo, words):  # noqa: F811
     chat = Chat(shop, client)
     chat.start()

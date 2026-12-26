@@ -90,11 +90,14 @@ class Chat:
 def test_full_path_to_handoff(shop, client):
     chat = Chat(shop, client, Bot({"mận sấy": MAN}))
     first = chat.start()
-    assert "trợ lý" in first and all(w in first for w in ("ảnh", "tên", "giá", "quy cách", "nơi sản xuất", "Ví dụ"))
-    assert chat.sender.buttons[-1] == ["ANH:bo_qua", "NHAN_VIEN"]
+    assert "trợ lý" in first and "hoàn toàn miễn phí" in first and "sản phẩm gì" in first
+    assert "số điện thoại" not in first and "SP:nong_san" in chat.sender.buttons[-1]
     sample = chat.photo(caption="mận sấy 90k, túi 500 g, Sơn La")
-    assert "BẢN XEM TRƯỚC" in sample and "Mận sấy dẻo\nQuả dẻo" in sample and "đăng ký kinh doanh" in sample
-    assert "Giá: 90.000đ\nQuy cách: túi 500 g\nNơi sản xuất: Sơn La" in sample and "Thông tin đúng chưa ạ?" in sample
+    assert "BẢN XEM TRƯỚC" in sample and "Mận sấy dẻo\nQuả dẻo" in sample and "đăng ký" not in sample
+    assert "Giá: 90.000đ\nQuy cách: túi 500 g\nNơi sản xuất: Sơn La" in sample
+    assert "đúng sản phẩm của mình chưa" in sample
+    assert "phí cổng thanh toán" in chat.tap("MAU:dung") and chat.sender.buttons[-1][0] == "MO:muon"
+    assert "đăng ký kinh doanh" in chat.tap("MO:muon")
     assert "số điện thoại" in chat.tap("DKKD:co")
     assert "user_phone_number" in chat.sender.buttons[-1]
     assert "lúc nào" in chat.tap("+84912345678", "+84912345678")
@@ -120,8 +123,8 @@ def test_skips_what_customer_already_said(shop, client):
 def test_pulls_back_twice_then_hands_to_staff(shop, client):
     chat = Chat(shop, client)
     chat.start()
-    assert "1 ảnh sản phẩm" in chat.type("alo")
-    assert "1 ảnh sản phẩm" in chat.type("hmm")
+    assert "sản phẩm gì" in chat.type("alo")
+    assert "sản phẩm gì" in chat.type("hmm")
     assert "nhân viên" in chat.type("kệ đi")
     assert chat.one(Contact).facts["flow_off"] == "keo_2_lan" and chat.one(Conversation).needs_human
     count = len(chat.sender.sent)
@@ -137,7 +140,7 @@ def test_answers_side_question_then_asks_one_thing(shop, client):
     chat = Chat(shop, client, Bot({"thế nào": {"la_cau_hoi": True, "faq_id": "faq-mo-shop"}}))
     chat.start()
     text = chat.type("mở shop thế nào em?")
-    assert text.index("nhân viên sẽ hướng dẫn") < text.index("1 ảnh sản phẩm")
+    assert text.index("nhân viên sẽ hướng dẫn") < text.index("sản phẩm gì")
     assert chat.sender.buttons[-1][-1] == "NHAN_VIEN"
 
 
@@ -183,7 +186,7 @@ def test_sample_with_invented_claim_goes_to_staff(shop, client):
     chat = Chat(shop, client, bot)
     chat.start()
     text = chat.photo(caption="mận sấy")
-    assert "OCOP" not in text and "đăng ký kinh doanh" in text
+    assert "OCOP" not in text and "Mở gian hàng trên Hi1, mình được" in text
     assert chat.one(Contact).facts["anh"] == "cho_nhan_vien" and chat.one(Conversation).needs_human
 
 

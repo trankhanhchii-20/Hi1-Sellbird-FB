@@ -187,7 +187,7 @@ def test_flow_question_survives_a_meta_outage(shop, client):  # noqa: F811
     soon(shop)
     while reply.run_one(shop.state.sessions, shop.state.settings, chat.bot, chat.sender):
         pass
-    assert len(chat.sender.sent) == 1 and "1 ảnh sản phẩm" in chat.sender.sent[0]
+    assert len(chat.sender.sent) == 1 and "sản phẩm gì" in chat.sender.sent[0]
 
 
 def test_handoff_is_kept_when_confirmation_fails(shop, client):  # noqa: F811

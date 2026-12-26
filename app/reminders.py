@@ -54,12 +54,11 @@ def run(sessions: sessionmaker, settings, now=None, sender=send_text) -> None:
             wanted = (contact.category == "nha_ban" or in_flow) and not facts.get("yeu_cau_xoa")
             if not wanted or not _silent(session, conversation.id):
                 continue
-            slot = flow.missing(contact) if in_flow else None
-            if slot:  # trong phễu: tự nhắc đúng điều còn thiếu
-                script = flow.load(settings.flow_path)
-                question, buttons = flow.question(script, settings, slot, facts)
+            reminder = flow.reminder(settings, contact) if in_flow else None
+            if reminder:  # trong phễu: tự nhắc theo nhịp đang dừng
+                text, buttons = reminder
                 draft = Draft(conversation_id=conversation.id, kind="kich_ban", quick_replies=buttons,
-                              text=f"{script['nhac']}\n\n{question}", reason="Tự nhắc một lần.",
+                              text=text, reason="Tự nhắc một lần.",
                               needs_human=False)
                 session.add(draft)
                 session.flush()

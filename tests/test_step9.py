@@ -45,7 +45,7 @@ def test_phone_then_silence_reaches_merchant_once(shop, client, told):  # noqa: 
     assert one(shop, Consent).text_shown.startswith("Mình cho em số điện thoại")
     # Im lặng: vẫn nhắc một lần, nhưng không giao thêm việc gọi cho người khác.
     reminders.run(shop.state.sessions, shop.state.settings, utcnow() + timedelta(hours=21), chat.sender)
-    assert "lúc nào" in chat.sender.sent[-1]
+    assert "chỉ còn thiếu giờ gọi" in chat.sender.sent[-1]
     reminders.run(shop.state.sessions, shop.state.settings, utcnow() + timedelta(hours=25), chat.sender)
     assert one(shop, Contact).call_task_at is None and told == [ticket.id]
 

@@ -1,0 +1,57 @@
+# Lời thoại khâu C theo 3 nhịp. Khanni tạm duyệt ngày 26/12/2026: xem docs/loi-thoai-3-nhip.md (mã câu N1.1, G1...).
+# Agent gửi nguyên văn, không nhờ AI viết lại. Các câu nhịp 3, nút và lời chào dùng chung với playbooks/luong-tu-dong.yaml.
+# Không thêm con số về ưu đãi, số đơn hay thời gian mở shop khi Hi1 chưa xác nhận. Tên nút tối đa 20 ký tự.
+
+# --- Nhịp 1: gợi quan tâm
+mo_dau: "Mở gian hàng trên Hi1 hoàn toàn miễn phí, có nhân viên hỗ trợ dựng gian hàng và Hi1 hỗ trợ truyền thông cho sản phẩm."  # N1.1
+loi_ich:
+  nong_san: "Dạ nông sản lên Hi1 thì mình bán thẳng tới người mua và tự quyết giá ạ. Hi1 còn hỗ trợ truyền thông miễn phí để giới thiệu sản phẩm."  # N1.2
+  dac_san: "Dạ đặc sản thì khách hay muốn xem tận mắt. Trên Hi1 mình livestream ngay trong app được, và Hi1 hỗ trợ truyền thông miễn phí ạ."  # N1.3
+  thu_cong: "Dạ đồ thủ công cần kể được cách làm. Mình livestream cho khách xem được, Hi1 hỗ trợ đăng bài và truyền thông miễn phí ạ."  # N1.4
+  khac: "Dạ trên Hi1 mình bán thẳng tới người mua, tự quyết giá, và được hỗ trợ truyền thông miễn phí ạ."
+xin_anh: "Mình gửi em 1 ảnh sản phẩm, kèm tên, giá, quy cách và nơi sản xuất. Em làm thử bài đăng bán cho mình xem trước ạ."  # N1.5
+xem_thu: "Dạ mình cứ xem thoải mái ạ. Mình đang bán sản phẩm gì để em gửi thông tin cho đúng ạ?"  # N1.6
+# Câu này chưa nằm trong bản đã duyệt: dùng khi khách chỉ gửi ảnh, chưa nói tên.
+hoi_ten: "Dạ em nhận được ảnh rồi ạ. Mình cho em tên sản phẩm, kèm giá, quy cách, nơi sản xuất nếu có, để em làm bài mẫu cho đúng ạ."
+
+# --- Nhịp 2: cho thấy giá trị
+bai_mau:  # N2.1
+  dau: "BẢN XEM TRƯỚC, chưa đăng lên sàn."
+  hoi: "Mình thấy bài này đúng sản phẩm của mình chưa ạ?"
+  nut: [["Đúng rồi", "MAU:dung"], ["Cần sửa", "MAU:sua"]]
+  # Câu này chưa nằm trong bản đã duyệt: dùng khi khách bấm "Cần sửa".
+  sua: "Dạ bài mẫu cần sửa chỗ nào ạ? Mình nhắn thông tin đúng giúp em."
+chua_anh:  # N2.2
+  cau: "Dạ không sao ạ, có ảnh lúc nào mình gửi em lúc đó."
+  noi: "Em gửi mình xem trước quyền lợi khi mở gian hàng nhé."
+quyen_loi:  # N2.3
+  cau: "Mở gian hàng trên Hi1, mình được: (1) miễn phí mở gian hàng và dùng sàn suốt thời gian tham gia; (2) nhân viên hỗ trợ dựng gian hàng, đăng bài; (3) Hi1 hỗ trợ truyền thông miễn phí, có sẵn livestream và voucher. Chỉ khi có đơn mới có phí cổng thanh toán nếu khách trả trực tuyến, và phí ship nếu shop miễn phí ship."
+  hoi: "Mình muốn mở gian hàng luôn không ạ?"
+  nut: [["Muốn mở shop", "MO:muon"], ["Các bước mở shop", "MO:buoc"], ["Hỏi thêm", "MO:hoi"]]
+hoi_them:  # N2.4
+  cau: "Dạ mình đang băn khoăn điều gì ạ?"
+  nut: [["Phí bán hàng", "BK:phi"], ["Đang bán sàn khác", "BK:san_khac"], ["Ngại công nghệ", "BK:cong_nghe"], ["Có đơn không", "BK:co_don"]]
+cac_buoc:  # N2.5
+  cau: "Dạ có 3 bước ạ: mình gửi hồ sơ, Hi1 kiểm tra và hai bên ký hợp đồng, rồi nhân viên hỗ trợ tạo gian hàng."
+  hoi: "Mình muốn bắt đầu luôn không ạ?"
+  nut: [["Muốn mở shop", "MO:muon"], ["Hỏi thêm", "MO:hoi"]]
+
+# Câu gỡ băn khoăn: mỗi câu trả lời một lần, hỏi lại thì nhân viên trả lời.
+ban_khoan:
+  phi: "Dạ mở gian hàng và dùng sàn Hi1 hoàn toàn miễn phí ạ. Khi có đơn, tiền hàng có thể trừ phí cổng thanh toán nếu khách trả trực tuyến, và phí ship nếu shop miễn phí ship cho khách."  # G1
+  san_khac: "Dạ Hi1 không thay kênh mình đang bán, chỉ thêm một kênh, mở miễn phí và được hỗ trợ truyền thông ạ. Giá bán trên Hi1 do shop tự quyết."  # G2
+  cong_nghe: "Dạ mình yên tâm, nhân viên Hi1 hỗ trợ tạo tài khoản, gian hàng và hướng dẫn sử dụng ạ."  # G3
+  co_don: "Dạ em không dám hứa số đơn ạ. Hi1 hỗ trợ truyền thông miễn phí, có livestream và voucher để mình chủ động bán. Mở gian hàng miễn phí nên mình thử thêm một kênh ạ."  # G4
+  uy_tin: "Dạ em hiểu mình cần kiểm tra kỹ ạ. Đơn vị vận hành là Công ty Cổ phần Hi1 Việt Nam, mã số doanh nghiệp 0110882146. Mình có thể tra mã số này ạ."  # G5
+cho_nhan_vien: "Dạ phần này em nhờ nhân viên Hi1 trả lời mình cho chính xác ạ."  # G6
+
+# --- Nhịp 3: chốt bước tiếp (N3.1 = câu này + câu hỏi đăng ký kinh doanh; N3.2 đến N3.5 ở playbooks/)
+vao_nhip_3: "Dạ em hỗ trợ mình luôn ạ."
+
+# --- Nhắc một lần sau 20 giờ im lặng
+nhac:
+  nhip_1: "Dạ mở gian hàng trên Hi1 miễn phí, và Hi1 hỗ trợ truyền thông cho sản phẩm ạ. Mình gửi 1 ảnh kèm tên và giá, em làm thử bài đăng bán cho mình xem."  # T1
+  nhip_2: "Dạ mở gian hàng trên Hi1 miễn phí, có nhân viên hỗ trợ dựng và đăng bài ạ. Mình muốn làm tiếp, hay còn băn khoăn điều gì ạ?"  # T2
+  nhip_3: "Dạ hồ sơ của mình chỉ còn thiếu {thieu} ạ. Mình nhắn em là nhân viên Hi1 hỗ trợ bước tiếp theo."  # T3
+  thieu: {dkkd: "thông tin đăng ký kinh doanh", sdt: "số điện thoại", gio: "giờ gọi"}
+  cuoi: "Không muốn nhận tin nữa thì mình nhắn Dừng giúp em."
