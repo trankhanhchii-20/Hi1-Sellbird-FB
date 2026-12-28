@@ -22,6 +22,7 @@ phiếu ghi lý do để nhân viên Merchant hỏi thêm.
 
 ## Agent được nói gì về phí
 
+- Mỗi tin agent gửi nhiều nhất một chữ "ạ" (Khanni, 29/12/2026): ghép nhiều câu thì chỉ giữ chữ cuối.
 - Tự nói đúng nguyên văn: lời mời miễn phí, G1 (sợ mất phí), G2 (đang bán sàn khác). Mỗi câu gỡ băn khoăn nói một lần.
 - Chờ người: hoa hồng, phần trăm, hợp đồng, thuế, phí ship, thanh toán, ngày nhận tiền, câu có con số, câu Claude không
   chắc, hoặc hỏi lại câu đã đáp. Khách nhận câu G6.

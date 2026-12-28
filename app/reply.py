@@ -15,11 +15,11 @@ from app.meta.media import fetch_image
 from app.meta.send import send_private_reply, send_text
 from app.models import Contact, Conversation, Draft, Job, Message, MissingQuestion, Page, utcnow
 from app.policy import VIETNAM, off_hours, refusal
-from app.textutil import mask_pii, needs_human_topic, opt_out_level
+from app.textutil import mask_pii, needs_human_topic, opt_out_level, soften
 
 log = logging.getLogger("hi1.reply")
 NOT_IN_KNOWLEDGE = "Dạ em ghi nhận câu hỏi ạ. Em kiểm tra và báo lại mình sau nhé."
-DISCLOSURE = "Em là trợ lý tự động của Hi1 ạ. "
+DISCLOSURE = "Em là trợ lý tự động của Hi1. "
 STUCK_AFTER = timedelta(minutes=5)
 AI_RETRY_DELAYS = (30, 120, 300)  # giây; hết lượt thì chuyển người
 
@@ -263,6 +263,7 @@ def save_draft(sessions, conversation_id: int, last_id: int, fields: dict) -> in
                                 .order_by(Message.created_at.desc(), Message.id.desc()).limit(1))
         if contact.opted_out_at or newest != last_id:
             return None
+        fields = fields | {"text": soften(fields["text"])}
         draft = Draft(conversation_id=conversation_id, in_reply_to=last_id, **fields)
         session.add(draft)
         session.commit()
@@ -296,7 +297,7 @@ def hold(sessions, settings, conversation_id: int, last_id: int, sender, wording
                 Message.conversation_id == conversation_id, Message.direction == "out").limit(1)):
             text = f"{flow.load(settings.flow_path)['chao']} {text}"
         conversation.held_at = now
-        draft = Draft(conversation_id=conversation_id, in_reply_to=last_id, text=text,
+        draft = Draft(conversation_id=conversation_id, in_reply_to=last_id, text=soften(text),
                       kind="hen", needs_human=False, reason="Câu hẹn trong lúc chờ nhân viên.")
         session.add(draft)
         session.commit()

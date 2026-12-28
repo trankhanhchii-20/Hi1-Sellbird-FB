@@ -16,6 +16,11 @@ WORDS = yaml.safe_load(Path("app/loi-thoai-3-nhip.yaml").read_text(encoding="utf
 APPROVED = " ".join(Path("docs/loi-thoai-3-nhip.md").read_text(encoding="utf-8").split())
 
 
+def spoken(line: str) -> str:
+    """Câu đã duyệt khi đứng trước câu hỏi: chữ "ạ" nhường cho câu hỏi cuối."""
+    return line.replace(" ạ", "")
+
+
 def test_every_line_matches_the_approved_document():
     lines = [WORDS["mo_dau"], *WORDS["loi_ich"].values(), WORDS["xin_anh"], WORDS["xem_thu"],
              WORDS["bai_mau"]["dau"], WORDS["bai_mau"]["hoi"], *WORDS["chua_anh"].values(),
@@ -63,7 +68,7 @@ def test_old_no_photo_button_still_works_then_steps(shop, client):  # noqa: F811
     assert "có ảnh lúc nào" in text and "phí cổng thanh toán" not in text and "muốn mở gian hàng luôn" in text
     assert "có 3 bước" in chat.tap("MO:buoc")
     text = chat.tap("MO:muon")
-    assert text.startswith("Dạ em hỗ trợ mình luôn ạ.") and "đăng ký kinh doanh" in text
+    assert text.startswith("Dạ em hỗ trợ mình luôn.") and "đăng ký kinh doanh" in text
 
 
 def test_objection_buttons_answer_once_then_staff(shop, client):  # noqa: F811
@@ -73,7 +78,7 @@ def test_objection_buttons_answer_once_then_staff(shop, client):  # noqa: F811
     chat.tap("ANH:bo_qua")
     assert "băn khoăn điều gì" in chat.tap("MO:hoi") and "BK:phi" in chat.sender.buttons[-1]
     text = chat.tap("BK:phi")
-    assert WORDS["ban_khoan"]["phi"] in text and text.endswith("Mình muốn mở gian hàng luôn không ạ?")
+    assert spoken(WORDS["ban_khoan"]["phi"]) in text and text.endswith("Mình muốn mở gian hàng luôn không ạ?")
     assert not one(shop, Conversation).needs_human
     assert chat.tap("BK:phi") == WORDS["cho_nhan_vien"] and one(shop, Conversation).needs_human
 
@@ -81,7 +86,7 @@ def test_objection_buttons_answer_once_then_staff(shop, client):  # noqa: F811
 def test_typed_fee_worry_gets_the_approved_line_only(shop, client):  # noqa: F811
     chat = Chat(shop, client, Bot({"mất phí": {"la_cau_hoi": True, "ban_khoan": "phi"}}))
     text = chat.type("mở gian hàng có mất phí không em")
-    assert WORDS["ban_khoan"]["phi"] in text and "sản phẩm gì" in text and WORDS["mo_dau"] not in text
+    assert spoken(WORDS["ban_khoan"]["phi"]) in text and "sản phẩm gì" in text and WORDS["mo_dau"] not in text
     assert "trợ lý tự động" in text and [d.kind for d in every(shop, Draft)] == ["kich_ban"]
 
 

@@ -18,7 +18,7 @@ hoi:
     cau: "Hi1 gọi mình lúc nào tiện ạ? Chọn giờ là mình đồng ý để Hi1 gọi."
     nut: [["Sáng mai", "GIO:sang_mai"], ["Chiều mai", "GIO:chieu_mai"], ["Tối mai", "GIO:toi_mai"], ["Không gọi", "GIO:khong_goi"]]
 san_pham_khac: "Dạ mình nhắn tên sản phẩm giúp em ạ."
-chao: "Dạ em chào mình, em là trợ lý tự động của Hi1 ạ."
+chao: "Dạ em chào mình, em là trợ lý tự động của Hi1."
 chuyen_nhan_vien: "Dạ em chuyển nhân viên Hi1 ạ. Nhân viên trả lời mình trong giờ làm việc."
 chua_dang_ky: "Dạ em ghi nhận ạ. Nhân viên Hi1 sẽ tư vấn mình về điều kiện đăng ký trong giờ làm việc."
 hoan_tat: "Dạ em đã ghi nhận. Nhân viên Hi1 sẽ gọi mình {gio} ạ."

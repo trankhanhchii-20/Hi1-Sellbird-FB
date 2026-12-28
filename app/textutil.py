@@ -10,6 +10,12 @@ def fold(text: str) -> str:
     return "".join(c for c in text if not unicodedata.combining(c)).replace("đ", "d")
 
 
+def soften(text: str) -> str:
+    """Nhiều chữ "ạ" nghe câu nệ: cả tin chỉ giữ một chữ cuối cùng."""
+    parts = re.split(r"\s*\bạ\b", unicodedata.normalize("NFC", text))
+    return text if len(parts) <= 2 else f"{''.join(parts[:-1])} ạ{parts[-1]}"
+
+
 def _fold_keeping_stop(text: str) -> str:
     """Bỏ dấu, nhưng "dùng", "đúng", "dụng" không được thành "dừng/đừng"."""
     raw = unicodedata.normalize("NFC", str(text or "")).lower()

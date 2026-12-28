@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     retention_days: int = 365  # không tương tác quá số ngày này thì xóa dữ liệu cá nhân; 0 là tắt
     reminder_after_hours: int = 20
     reminder_text: str = (
-        "Dạ em nhắc lại để mình không lỡ thông tin ạ. Mình còn cần em hỗ trợ gì về việc mở gian hàng không ạ? "
+        "Dạ em nhắc lại để mình không lỡ thông tin. Mình còn cần em hỗ trợ gì về việc mở gian hàng không ạ? "
         "Nếu không muốn nhận tin nữa, mình nhắn Dừng giúp em.")
     anthropic_api_key: str = ""
     ai_monthly_budget_usd: float = 50
@@ -48,12 +48,12 @@ class Settings(BaseSettings):
     comment_stop_window: int = 20
     block_repeats: bool = True  # không tự gửi hai tin giống hệt liền nhau (trừ câu phễu hỏi lại, đã giới hạn 2 lần)
     comment_auto_text: str = (  # agent tự gửi, nên phải nói rõ là tự động
-        "Dạ em chào mình, em là trợ lý tự động của Hi1 ạ. Em thấy mình vừa bình luận trên trang. "
+        "Dạ em chào mình, em là trợ lý tự động của Hi1. Em thấy mình vừa bình luận trên trang. "
         "Mình đang bán sản phẩm gì để em hỗ trợ mở gian hàng ạ? Không muốn nhận tin thì mình nhắn Dừng giúp em.")
     onboarding_url: str = "https://hi1-thu-ho-so-nha-ban.vercel.app"  # web thu hồ sơ, chỉ gửi khi Page bật
     onboarding_text: str = (
         "Trong lúc chờ, mình có thể gửi trước hồ sơ mở gian hàng tại: {link}\n"
-        "- Số điện thoại quản trị không đổi được sau khi tạo shop, mình chọn số dùng lâu dài ạ.\n"
+        "- Số điện thoại quản trị không đổi được sau khi tạo shop, mình chọn số dùng lâu dài.\n"
         "- Tài khoản ngân hàng đứng tên công ty hoặc hộ kinh doanh.\n"
         "Vướng chỗ nào mình cứ để đó, nhân viên gọi sẽ hướng dẫn. Gian hàng chỉ mở khi hồ sơ được duyệt ạ.")
     public_url: str = ""  # ví dụ https://sellbird.example.vn, dùng cho link trong tin báo
