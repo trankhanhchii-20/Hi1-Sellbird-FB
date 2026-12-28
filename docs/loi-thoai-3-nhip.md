@@ -34,10 +34,10 @@ Mục tiêu là nhà bán nói đang bán gì. Agent chưa xin số điện tho�
 | Mã | Khi nào | Lời agent | Nút |
 | --- | --- | --- | --- |
 | N1.1 | Tin đầu tiên | Dạ em chào mình, em là trợ lý tự động của Hi1 ạ. Mở gian hàng trên Hi1 hoàn toàn miễn phí, có nhân viên hỗ trợ dựng gian hàng và Hi1 hỗ trợ truyền thông cho sản phẩm. Mình đang bán sản phẩm gì ạ? | Nông sản, Đặc sản chế biến, Đồ thủ công, Khác |
-| N1.2 | Bán nông sản | Dạ nông sản lên Hi1 thì mình bán thẳng tới người mua và tự quyết giá ạ. Hi1 còn hỗ trợ truyền thông miễn phí để giới thiệu sản phẩm. | Theo N1.5 |
-| N1.3 | Bán đặc sản chế biến | Dạ đặc sản thì khách hay muốn xem tận mắt. Trên Hi1 mình livestream ngay trong app được, và Hi1 hỗ trợ truyền thông miễn phí ạ. | Theo N1.5 |
-| N1.4 | Bán đồ thủ công | Dạ đồ thủ công cần kể được cách làm. Mình livestream cho khách xem được, Hi1 hỗ trợ đăng bài và truyền thông miễn phí ạ. | Theo N1.5 |
-| N1.5 | Ngay sau câu lợi ích | Mình gửi em 1 ảnh sản phẩm, kèm tên, giá, quy cách và nơi sản xuất. Em làm thử bài đăng bán cho mình xem trước ạ. | Chưa có ảnh |
+| N1.2 | Bán nông sản | Dạ nông sản lên Hi1 thì mình bán thẳng tới người mua và tự quyết giá ạ. Hi1 còn hỗ trợ truyền thông miễn phí để giới thiệu sản phẩm. | Theo N2.3 |
+| N1.3 | Bán đặc sản chế biến | Dạ đặc sản thì khách hay muốn xem tận mắt. Trên Hi1 mình livestream ngay trong app được, và Hi1 hỗ trợ truyền thông miễn phí ạ. | Theo N2.3 |
+| N1.4 | Bán đồ thủ công | Dạ đồ thủ công cần kể được cách làm. Mình livestream cho khách xem được, Hi1 hỗ trợ đăng bài và truyền thông miễn phí ạ. | Theo N2.3 |
+| N1.5 | Một lần, trong tin nêu quyền lợi (N2.3), trước câu mời mở gian hàng | Mình gửi em 1 ảnh sản phẩm, kèm tên, giá, quy cách và nơi sản xuất. Em làm thử bài đăng bán cho mình xem trước ạ. | Theo N2.3 |
 | N1.6 | Chỉ muốn xem thử | Dạ mình cứ xem thoải mái ạ. Mình đang bán sản phẩm gì để em gửi thông tin cho đúng ạ? | Như N1.1 |
 
 Sản phẩm khác ba nhóm trên thì agent dùng câu chung: “Dạ trên Hi1 mình bán thẳng tới người mua, tự quyết giá, và được hỗ trợ truyền thông miễn phí ạ.”
@@ -54,8 +54,8 @@ Mục tiêu là nhà bán hình dung được gian hàng của mình và hết b
 | Mã | Khi nào | Lời agent | Nút |
 | --- | --- | --- | --- |
 | N2.1 | Đã có ảnh và thông tin | BẢN XEM TRƯỚC, chưa đăng lên sàn. [BÀI MẪU]. Mình thấy bài này đúng sản phẩm của mình chưa ạ? | Đúng rồi, Cần sửa |
-| N2.2 | Chưa có ảnh | Dạ không sao ạ, có ảnh lúc nào mình gửi em lúc đó. Em gửi mình xem trước quyền lợi khi mở gian hàng nhé. | Gửi tiếp N2.3 |
-| N2.3 | Ngay sau bài mẫu, hoặc sau N2.2 | Mở gian hàng trên Hi1, mình được: (1) miễn phí mở gian hàng và dùng sàn suốt thời gian tham gia; (2) nhân viên hỗ trợ dựng gian hàng, đăng bài; (3) Hi1 hỗ trợ truyền thông miễn phí, có sẵn livestream và voucher. Chỉ khi có đơn mới có phí cổng thanh toán nếu khách trả trực tuyến, và phí ship nếu shop miễn phí ship. Mình muốn mở gian hàng luôn không ạ? | Muốn mở shop, Các bước mở shop, Hỏi thêm |
+| N2.2 | Chỉ khi khách bấm nút "Chưa có ảnh" ở tin cũ, nút này không còn hiện | Dạ không sao ạ, có ảnh lúc nào mình gửi em lúc đó. Em gửi mình xem trước quyền lợi khi mở gian hàng nhé. | Gửi tiếp N2.3 |
+| N2.3 | Ngay khi biết khách bán gì, sau câu lợi ích N1.2 đến N1.4 | Mở gian hàng trên Hi1, mình được: (1) miễn phí mở gian hàng và dùng sàn suốt thời gian tham gia; (2) nhân viên hỗ trợ dựng gian hàng, đăng bài; (3) Hi1 hỗ trợ truyền thông miễn phí, có sẵn livestream và voucher. Chỉ khi có đơn mới có phí cổng thanh toán nếu khách trả trực tuyến, và phí ship nếu shop miễn phí ship. Mình muốn mở gian hàng luôn không ạ? | Muốn mở shop, Các bước mở shop, Hỏi thêm |
 | N2.4 | Bấm “Hỏi thêm” | Dạ mình đang băn khoăn điều gì ạ? | Phí bán hàng, Đang bán sàn khác, Ngại công nghệ, Có đơn không |
 | N2.5 | Bấm “Các bước mở shop” | Dạ có 3 bước ạ: mình gửi hồ sơ, Hi1 kiểm tra và hai bên ký hợp đồng, rồi nhân viên hỗ trợ tạo gian hàng. Mình muốn bắt đầu luôn không ạ? | Muốn mở shop, Hỏi thêm |
 
