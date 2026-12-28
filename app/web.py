@@ -43,7 +43,7 @@ LEVEL_LABELS = {
 KIND_LABELS = {"ai": "Agent soạn", "faq": "Câu mẫu", "hen": "Câu hẹn", "nhac": "Tin nhắc",
                "kich_ban": "Câu phễu", "mau_bai": "Bài mẫu"}
 
-BEATS = {"san_pham": 1, "ten": 1, "anh": 1, "moi": 2, "dkkd": 3, "sdt": 3, "gio": 3}
+BEATS = {"san_pham": 1, "ten": 1, "moi": 2, "dkkd": 3, "sdt": 3, "gio": 3}
 CALL_TIMES = {**{key: label.capitalize() for key, label in flow.TIMES.items()}, "khong_goi": "Không gọi"}
 
 

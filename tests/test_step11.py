@@ -44,6 +44,14 @@ def test_link_goes_with_the_confirmation_once(linked, client):
     assert sum(LINK in text for text in chat.sender.sent) == 1
 
 
+def test_link_does_not_wait_for_a_photo(linked, client):
+    chat = seller(linked, client)
+    chat.tap("MO:muon")
+    chat.tap("DKKD:co")
+    chat.type(PHONE)
+    assert LINK in chat.tap("GIO:sang_mai") and "anh" not in one(linked, Contact).facts
+
+
 def test_off_by_default(shop, client):  # noqa: F811
     assert not one(shop, Page).auto_link
     done = finish(seller(shop, client))
