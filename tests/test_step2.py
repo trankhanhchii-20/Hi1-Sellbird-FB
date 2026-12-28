@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from test_web import login
 
 from app import evalrun, knowledge, outbox, reply
-from app.ai import AiUnavailable, Brain, Classification, Reply, cost_of
+from app.ai import AiUnavailable, Brain, Classification, CommentIntent, Reply, Sample, cost_of, output_schema
 from app.ingest import process_one
 from app.meta.send import SendError, send_text
 from app.models import AiUsage, Contact, Conversation, Draft, Job, Message, MissingQuestion, Page, User
@@ -347,6 +347,13 @@ def test_brain_request_cost_and_budget(env):
         cache_creation_input_tokens=1_000_000,
         cache_creation=SimpleNamespace(ephemeral_1h_input_tokens=1_000_000)))
     assert float(cost) == pytest.approx(4.1)
+
+
+def test_output_schema_has_no_optional_fields():
+    # Nhiều trường tùy chọn thì Claude thật trả lỗi 400 "Schema is too complex" (gặp ngày 28/12/2026).
+    for model in (Classification, CommentIntent, Reply, Sample):
+        schema = output_schema(model)
+        assert set(schema["required"]) == set(schema["properties"]) == set(model.model_fields)
 
 
 def test_send_api_payload():

@@ -159,6 +159,12 @@ def render_history(history: list[tuple[str, str]]) -> str:
                      for direction, text in history)
 
 
+def output_schema(model: type[BaseModel]) -> dict:
+    """Bắt buộc mọi trường: nhiều trường tùy chọn thì Claude báo lỗi 400 "Schema is too complex"."""
+    schema = anthropic.transform_schema(model)
+    return schema | {"required": list(schema["properties"])}
+
+
 def cost_of(model: str, usage) -> tuple[Decimal, dict]:
     price_in, price_out, price_read, write_5m, write_1h = map(Decimal, PRICES.get(model, UNKNOWN_PRICE))
     read = usage.cache_read_input_tokens or 0
@@ -191,7 +197,7 @@ class Brain:
                 raise AiUnavailable("Chưa có khóa Claude API.")
             self._client = anthropic.Anthropic(api_key=self.settings.anthropic_api_key, timeout=60, max_retries=1)
         request["output_config"] = {"effort": "low", "format": {
-            "type": "json_schema", "schema": anthropic.transform_schema(schema)}}
+            "type": "json_schema", "schema": output_schema(schema)}}
         try:
             response = self._client.beta.messages.create(model=model, **request)
         except anthropic.APIError as exc:
