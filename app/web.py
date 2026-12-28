@@ -34,7 +34,9 @@ from app.models import (
 )
 from app.security import check_password, decrypt, hash_password
 from app.stages import FUNNEL
+from app.textutil import auto_texts
 
+MIN_AUTO_TEXT = 20  # câu ngắn hơn dễ trùng lời nhân viên tự gõ
 LEVEL_LABELS = {
     "duyet_tat_ca": "Duyệt tất cả",
     "tu_gui_cau_mau": "Tự gửi câu mẫu",
@@ -416,12 +418,16 @@ def settings_page(request: Request, loi: str = "", xong: str = "", user: User = 
 @router.post("/thiet-lap/{page_id}")
 def change_page(request: Request, page_id: int, action: str = Form(""), level: str = Form(""),
                 groups: list[str] = Form([]), auto_flow: str = Form(""),
-                auto_comment: str = Form(""), auto_link: str = Form(""), csrf: str = Form(""),
+                auto_comment: str = Form(""), auto_link: str = Form(""), meta_text: str = Form(""),
+                csrf: str = Form(""),
                 user: User = Depends(inbox_user)):
     """Ai trong đội cũng dừng tự gửi được; bật lại và đổi mức thì chỉ admin."""
     check_csrf(request, csrf)
     if action != "dung" and user.role != "admin":
         raise HTTPException(403, "Chỉ admin được đổi mức tự chủ.")
+    if any(len(part) < MIN_AUTO_TEXT for part in auto_texts(meta_text)):
+        message = f"Chưa lưu. Mỗi tin tự động của Meta cần ít nhất {MIN_AUTO_TEXT} ký tự để không nhầm với nhân viên."
+        return RedirectResponse(f"/thiet-lap?{urlencode({'loi': message})}", status_code=303)
     with request.app.state.sessions() as session:
         page = session.get(Page, page_id)
         if page is None:
@@ -433,7 +439,7 @@ def change_page(request: Request, page_id: int, action: str = Form(""), level: s
         elif action == "luu" and level in AUTONOMY_LEVELS:
             page.autonomy_level, page.auto_groups = level, groups
             page.auto_flow, page.auto_comment = auto_flow == "co", auto_comment == "co"
-            page.auto_link = auto_link == "co"
+            page.auto_link, page.meta_auto_text = auto_link == "co", meta_text.strip()[:4000]
             if not page.auto_send_paused:  # admin đã xem và lưu lại; Page đang dừng thì giữ ghi chú tới khi bật
                 page.notice = ""
         else:

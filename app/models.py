@@ -69,6 +69,8 @@ class Page(Id, Base):
     auto_link: Mapped[bool] = mapped_column(default=False, server_default="false")  # tự gửi link nộp hồ sơ
     notice: Mapped[str] = mapped_column(Text, default="", server_default="")  # vì sao hệ thống tự dừng; "" là ổn
     auto_groups: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")  # id câu mẫu được bật
+    # Tin tự động đặt bên Meta Business Suite, cách nhau một dòng trống: để không nhầm là nhân viên trả lời.
+    meta_auto_text: Mapped[str] = mapped_column(Text, default="", server_default="")
     merchant_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))  # phụ trách phiếu; trống là cả đội
 
 
@@ -125,7 +127,7 @@ class Message(Id, Base):
     mid: Mapped[str] = mapped_column(Text, unique=True)
     direction: Mapped[str] = mapped_column(Text)  # in | out
     text: Mapped[str] = mapped_column(Text, default="")
-    sent_by: Mapped[str] = mapped_column(Text)  # nha_ban | page | agent
+    sent_by: Mapped[str] = mapped_column(Text)  # nha_ban | page | agent | meta (tin tự động của Meta)
     payload: Mapped[str] = mapped_column(Text, default="", server_default="")  # nút khách bấm
     image_url: Mapped[str] = mapped_column(Text, default="", server_default="")
     created_at: Mapped[datetime]

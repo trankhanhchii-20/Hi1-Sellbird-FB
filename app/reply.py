@@ -175,7 +175,8 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
             break
         trailing.insert(0, message)
     question = "\n".join(m.text for m in trailing)
-    history = [(m.direction, mask_pii(m.text)) for m in messages]
+    # Tin tự động của Meta không tính là agent đã trả lời, nên agent vẫn tự giới thiệu là trợ lý tự động.
+    history = [("meta" if m.sent_by == "meta" else m.direction, mask_pii(m.text)) for m in messages]
     today = utcnow().astimezone(VIETNAM).date()
     docs = knowledge.load(Path(settings.knowledge_dir), today)
     flow_off = (contact.facts or {}).get("flow_off")
@@ -294,7 +295,8 @@ def hold(sessions, settings, conversation_id: int, last_id: int, sender, wording
         if refusal(contact, conversation, page, auto=True, now=now, flow=in_flow):
             return
         if in_flow and not session.scalar(select(Message.id).where(
-                Message.conversation_id == conversation_id, Message.direction == "out").limit(1)):
+                Message.conversation_id == conversation_id, Message.direction == "out",
+                Message.sent_by != "meta").limit(1)):
             text = f"{flow.load(settings.flow_path)['chao']} {text}"
         conversation.held_at = now
         draft = Draft(conversation_id=conversation_id, in_reply_to=last_id, text=soften(text),

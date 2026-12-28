@@ -24,7 +24,7 @@ from app.models import (
     utcnow,
 )
 from app.security import encrypt
-from app.textutil import erase_request, find_phone, opt_out_level
+from app.textutil import erase_request, find_phone, is_auto_text, opt_out_level
 
 log = logging.getLogger("hi1.ingest")
 WINDOW = timedelta(hours=24)
@@ -74,10 +74,12 @@ def schedule_reply(session: Session, conversation_id: int, delay: int) -> None:
 
 def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, key: str = "") -> None:
     contact = session.scalar(select(Contact).where(Contact.page_id == page.id, Contact.psid == item.psid))
+    by_meta = item.kind == "echo" and is_auto_text(page.meta_auto_text, item.text)
     if contact is None:
         # Mã CTA chỉ lấy ở lần chạm đầu tiên.
         contact = Contact(page_id=page.id, psid=item.psid, first_cta_ref=item.ref or "organic",
-                          first_source="messenger", created_at=item.at)
+                          # Page chỉ nhắn trước được cho người vừa bình luận.
+                          first_source="comment" if by_meta else "messenger", created_at=item.at)
         session.add(contact)
         session.flush()
         session.add(StageEvent(contact_id=contact.id, to_stage="moi", actor="he_thong", at=item.at))
@@ -99,7 +101,7 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, ke
         outbound = item.kind == "echo"
         session.add(Message(
             conversation_id=conversation.id, mid=item.mid, direction="out" if outbound else "in",
-            text=text, sent_by="page" if outbound else "nha_ban", created_at=item.at,
+            text=text, sent_by="meta" if by_meta else "page" if outbound else "nha_ban", created_at=item.at,
             payload="" if outbound else ("PHONE" if find_phone(payload) else payload),
             image_url="" if outbound else item.image_url))
         session.flush()
@@ -113,6 +115,9 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, ke
             Comment.status.in_(("dang_gui", "da_gui", "loi_gui"))).limit(1)))
         if ours:
             pass
+        elif by_meta:  # máy gửi, không phải nhân viên: agent vẫn dẫn tiếp khi khách trả lời
+            if "?" in item.text and not (contact.facts or {}).get("asked"):
+                contact.facts = dict(contact.facts or {}) | {"asked": "san_pham"}  # khỏi chào mời lại từ đầu
         elif outbound:
             cancel_drafts(session, conversation.id)  # nhân viên đã tự trả lời ở nơi khác
             conversation.needs_human = "yeu_cau_xoa" in (contact.facts or {})

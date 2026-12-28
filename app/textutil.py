@@ -16,6 +16,20 @@ def soften(text: str) -> str:
     return text if len(parts) <= 2 else f"{''.join(parts[:-1])} ạ{parts[-1]}"
 
 
+def _plain(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
+
+
+def auto_texts(setting: str) -> list[str]:
+    """Các tin tự động đã khai ở Thiết lập, cách nhau một dòng trống."""
+    return [_plain(part) for part in re.split(r"\n\s*\n", setting.replace("\r", "")) if part.strip()]
+
+
+def is_auto_text(setting: str, text: str) -> bool:
+    """Tin có chứa trọn một câu đã khai. Meta có thể chèn tên khách ở đầu hoặc cuối."""
+    return any(part in _plain(text) for part in auto_texts(setting))
+
+
 def _fold_keeping_stop(text: str) -> str:
     """Bỏ dấu, nhưng "dùng", "đúng", "dụng" không được thành "dừng/đừng"."""
     raw = unicodedata.normalize("NFC", str(text or "")).lower()

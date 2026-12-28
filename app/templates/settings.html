@@ -31,6 +31,8 @@
         {% for d in docs if d.answer and d.auto %}<label class="check"><input type="checkbox" name="groups" value="{{ d.id }}" {% if d.id in p.auto_groups %}checked{% endif %}> {{ d.topic }}</label>
         {% else %}<span>Kho chưa có câu mẫu đã duyệt nào cho phép tự gửi.</span>{% endfor %}
       </fieldset>
+      <label>Tin tự động của Meta <textarea name="meta_text" rows="4" maxlength="4000" placeholder="Dán nguyên câu đã đặt ở Business Suite. Nhiều tin thì cách nhau một dòng trống.">{{ p.meta_auto_text }}</textarea></label>
+      <p class="hint">Page gửi đúng câu này thì agent hiểu là máy gửi và vẫn chăm tiếp khi khách trả lời. Tin có chèn tên khách thì chỉ dán phần không có tên.</p>
       <button name="action" value="luu" class="primary">Lưu</button>
     </form>
     {% else %}<p>Câu hỏi ngoài phễu: {{ levels[p.autonomy_level] }} (chỉ admin đổi được).</p>{% endif %}

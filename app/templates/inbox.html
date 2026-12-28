@@ -50,10 +50,10 @@
       {% if m.created_at|ngay != seen.day %}{% set seen.day = m.created_at|ngay %}<p class="day">{{ seen.day }}</p>{% endif %}
       {% if m.image_url and m.direction == "in" %}{% set seen.photo = m.id %}{% endif %}
       {% set sample = m.direction == "out" and m.text.startswith("BẢN XEM TRƯỚC") %}
-      <div class="msg {{ m.direction }}{{ ' staff' if m.direction == 'out' and m.sent_by != 'agent' }}{{ ' sample' if sample }}{{ ' tap' if m.payload }}">
+      <div class="msg {{ m.direction }}{{ ' staff' if m.direction == 'out' and m.sent_by == 'page' }}{{ ' sample' if sample }}{{ ' tap' if m.payload }}">
         {% if m.image_url %}<img src="/anh/{{ m.id }}" alt="Ảnh khách gửi" loading="lazy">{% endif %}
         {% if m.text %}<div class="bubble">{% if sample and seen.photo %}<img src="/anh/{{ seen.photo }}" alt="" loading="lazy">{% endif %}<p>{{ m.text }}</p></div>{% endif %}
-        <time>{% if m.direction == "out" %}{{ "Agent" if m.sent_by == "agent" else "Nhân viên" }}, {% endif %}{{ m.created_at|phut }}</time>
+        <time>{% if m.direction == "out" %}{{ {"agent": "Agent", "meta": "Tự động của Meta"}.get(m.sent_by, "Nhân viên") }}, {% endif %}{{ m.created_at|phut }}</time>
       </div>
       {% endfor %}
     </div>

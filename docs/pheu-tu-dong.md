@@ -95,6 +95,17 @@ không, người bình luận trả lời rồi vẫn phải chờ nhân viên d
 - Không rõ tin đã đi chưa thì không gửi lại; nhân viên kiểm trên Page.
 - "Dừng tự gửi" tắt cả phần này. Bình luận có từ trước khi bật không được nhắn tự động.
 
+## Nối tiếp sau tin tự động của Meta
+
+Khanni yêu cầu ngày 29/12/2026. Business Suite có thể tự nhắn người bình luận trúng từ khóa ("Comment to message").
+
+- Dán nguyên câu đó vào ô **Tin tự động của Meta** ở Thiết lập, mỗi tin cách nhau một dòng trống, ít nhất 20 ký tự.
+- Page gửi tin chứa trọn câu đã khai thì ghi là "Tự động của Meta", agent không dừng. Tin chèn tên khách thì chỉ dán
+  phần không có tên. Đổi câu bên Meta mà quên khai lại thì agent dừng cho nhân viên, như trước.
+- Khách trả lời thì agent tự giới thiệu là trợ lý tự động rồi hỏi tiếp. Người này được ghi nguồn "bình luận".
+- Mỗi bài chỉ để một bên nhắn: chạy công cụ của Meta thì tắt "Tự nhắn người bình luận", vì mỗi bình luận chỉ nhận
+  một tin riêng.
+
 ## Bài mẫu
 
 Câu xin ảnh xin luôn tên, giá, quy cách, nơi sản xuất (Khanni yêu cầu 25/12/2026).

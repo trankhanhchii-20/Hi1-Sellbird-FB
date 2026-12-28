@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import select
+from test_step2 import FakeBrain, env, say, work  # noqa: F401
 
 from app.config import Settings
 from app.models import Draft
 from app.textutil import soften
-from tests.test_step2 import FakeBrain, env, say, work  # noqa: F401
 
 
 def count(text: str) -> int:
