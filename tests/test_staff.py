@@ -113,6 +113,17 @@ def test_zalo_chats_reads_one_or_many():
     assert notify.zalo_chats("t", post(None)) == []
 
 
+def test_zalo_chats_waits_for_a_new_message():
+    seen = {}
+
+    def post(url, **kwargs):
+        seen.update(kwargs)
+        return SimpleNamespace(json=lambda: {"ok": False, "error_code": 408})
+
+    assert notify.zalo_chats("t", post) == []
+    assert seen["json"]["timeout"] >= 20 and seen["timeout"] > seen["json"]["timeout"]
+
+
 def test_agent_ticket_goes_to_page_owner(app, client, monkeypatch):
     app.state.settings.encryption_key = Fernet.generate_key().decode()
     with app.state.sessions() as session:

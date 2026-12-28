@@ -29,9 +29,12 @@ def send_zalo(token: str, chat_id: str, text: str, post=httpx.post) -> bool:
         return False
 
 
+ZALO_WAIT = 30  # giây chờ một tin nhắn mới; tin nhắn từ trước có thể không được trả lại
+
+
 def zalo_chats(token: str, post=httpx.post) -> list[dict]:
     """Người vừa nhắn cho bot: id, kiểu chat, tên. Chỉ đọc được khi bot chưa đặt webhook."""
-    data = post(f"{ZALO_API}/bot{token}/getUpdates", json={"timeout": 5}, timeout=15).json()
+    data = post(f"{ZALO_API}/bot{token}/getUpdates", json={"timeout": ZALO_WAIT}, timeout=ZALO_WAIT + 10).json()
     result = data.get("result") or []
     chats = {}
     for item in result if isinstance(result, list) else [result]:

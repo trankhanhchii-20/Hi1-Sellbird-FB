@@ -11,7 +11,8 @@
     {% if done %}<p class="done">{{ icon("check") }}{{ done }}</p>{% endif %}
     {% if not zalo_ready %}<p class="note">{{ icon("alert") }}Bot Zalo chưa được cấu hình trên máy chủ, nên phiếu chưa báo được qua Zalo.</p>{% endif %}
     {% if searched and not error %}<div class="panel pad"><h2>Người vừa nhắn bot</h2>
-      <ul class="rows">{% for c in chats %}<li>{{ icon("comment") }}<span>{{ c.name or "Không rõ tên" }}<small>Mã Zalo: {{ c.id }}</small></span></li>{% else %}<li>Chưa thấy ai. Nhờ nhân viên mở bot trên Zalo, nhắn "chào", rồi bấm tìm lại.</li>{% endfor %}</ul></div>{% endif %}
+      <ul class="rows">{% for c in chats %}<li>{{ icon("comment") }}<span>{{ c.name or "Không rõ tên" }}<small>Mã Zalo: {{ c.id }}</small></span></li>{% else %}<li>Chưa thấy ai. Bấm tìm lại, rồi nhắn bot trong lúc trang đang tải.</li>{% endfor %}</ul></div>{% endif %}
+    {% if zalo_ready %}<p class="tipnote">Lấy mã Zalo: bấm "Tìm Zalo vừa nhắn bot" trước, rồi nhắn "chào" cho bot ngay. Trang đợi tin trong 30 giây. Tin nhắn từ trước khi bấm có thể không hiện.</p>{% endif %}
     <datalist id="zalo-chats">{% for c in chats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</datalist>
 
     <div class="panel pad"><h2>Merchant phụ trách từng Page</h2>

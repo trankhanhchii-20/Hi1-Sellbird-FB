@@ -27,7 +27,7 @@ def print_zalo_chats(token: str) -> None:
     for chat in chats:
         print(chat["id"], chat["type"], chat["name"])
     if not chats:
-        print("Chưa có tin nào. Nhắn một tin cho bot rồi chạy lại.")
+        print("Chưa có tin nào. Chạy lại, rồi nhắn bot ngay trong lúc lệnh đang đợi.")
 
 
 def main(argv: list[str] | None = None) -> None:
