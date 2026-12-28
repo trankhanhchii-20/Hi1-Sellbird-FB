@@ -85,6 +85,8 @@ def test_find_zalo_chat_and_send_test(app, client):
     app.state.zalo_chats = lambda t: [{"id": "z1", "type": "USER", "name": "<b>Lan</b>"}]
     page = client.get("/nhan-vien?tim=1").text
     assert "z1" in page and "<b>Lan</b>" not in page and "bot-token" not in page
+    app.state.zalo_chats = lambda t: []
+    assert "z1" in client.get("/nhan-vien?tim=1").text  # lần tìm sau không làm mất người đã thấy
     sent = []
     app.state.zalo_send = lambda *a: sent.append(a) or True
     url = f"/nhan-vien/{merchant.id}"

@@ -30,17 +30,18 @@ def back(**message: str) -> RedirectResponse:
 @router.get("/nhan-vien")
 def staff(request: Request, tim: str = "", loi: str = "", xong: str = "", user: User = Depends(admin_user)):
     state = request.app.state
-    chats = []
     if tim and state.settings.zalo_bot_token:
         try:
-            chats = state.zalo_chats(state.settings.zalo_bot_token)
+            # Zalo chỉ trả mỗi tin một lần, nên giữ người đã thấy tới khi web khởi động lại.
+            state.zalo_seen.update({chat["id"]: chat for chat in state.zalo_chats(state.settings.zalo_bot_token)})
         except (httpx.HTTPError, ValueError):
             loi = "Chưa đọc được từ Zalo. Thử lại sau ít phút."
     with state.sessions() as session:
         people = list(session.scalars(select(User).order_by(User.active.desc(), User.role, User.email)))
         pages = list(session.scalars(select(Page).order_by(Page.name)))
     return templates.TemplateResponse(request, "staff.html", {
-        "user": user, "people": people, "pages": pages, "roles": ROLE_LABELS, "chats": chats, "searched": bool(tim),
+        "user": user, "people": people, "pages": pages, "roles": ROLE_LABELS,
+        "chats": list(state.zalo_seen.values()), "searched": bool(tim),
         "merchants": [p for p in people if p.role == "merchant" and p.active],
         "zalo_ready": bool(state.settings.zalo_bot_token), "min_password": MIN_PASSWORD,
         "csrf": csrf_token(request), "error": loi[:300], "done": xong[:300]})
