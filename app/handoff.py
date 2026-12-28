@@ -88,6 +88,13 @@ def open_ticket(session: Session, contact: Contact) -> Handoff | None:
                           .order_by(Handoff.id.desc()).limit(1))
 
 
+def page_merchant(session: Session, contact: Contact) -> int | None:
+    """Nhân viên Merchant phụ trách Page này, nếu admin đã chọn và tài khoản còn dùng."""
+    page = session.get(Page, contact.page_id)
+    user = session.get(User, page.merchant_id) if page.merchant_id else None
+    return user.id if user and user.active and user.role == "merchant" else None
+
+
 def announce(session: Session, handoff: Handoff) -> None:
     """Xếp việc báo Merchant, trừ khi phiếu này đã báo hoặc đang chờ báo."""
     if handoff.notified_at:

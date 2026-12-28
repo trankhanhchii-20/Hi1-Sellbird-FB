@@ -404,8 +404,10 @@ def settings_page(request: Request, loi: str = "", xong: str = "", user: User = 
         pages = list(session.scalars(select(Page).order_by(Page.name)))
         missing = list(session.scalars(select(MissingQuestion).where(MissingQuestion.status == "moi")
                                        .order_by(MissingQuestion.id.desc()).limit(50)))
+        merchants = {u.id: u.name or u.email for u in session.scalars(
+            select(User).where(User.role == "merchant", User.active))}
     return templates.TemplateResponse(request, "settings.html", {
-        "user": user, "pages": pages, "docs": docs, "missing": missing, "levels": LEVEL_LABELS,
+        "user": user, "pages": pages, "docs": docs, "missing": missing, "merchants": merchants, "levels": LEVEL_LABELS,
         "spend": month_spend(state.sessions), "budget": state.settings.ai_monthly_budget_usd,
         "csrf": csrf_token(request), "error": loi[:500], "done": xong[:500],
     })

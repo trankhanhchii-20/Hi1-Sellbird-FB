@@ -39,6 +39,13 @@ phiếu ghi lý do để Merchant hỏi thêm.
 - Khách chọn "Không gọi", tỏ ý bực, nhắn "Dừng" hay xin xóa dữ liệu: phiếu ghi rõ; hai trường hợp sau ẩn luôn SĐT.
 - Page tắt phễu hoặc đang "Dừng tự gửi": không tự lập phiếu, nhân viên bấm Chuyển Merchant.
 
+## Ai nhận phiếu
+
+Admin chọn ở mục **Nhân viên**: thêm tài khoản Merchant, gắn mã Zalo của từng người, chọn người phụ trách cho từng Page.
+Phiếu agent tự lập được giao cho người đó và chỉ báo Zalo của họ. Page chưa chọn ai, người đó chưa có Zalo hoặc Zalo
+lỗi thì báo danh sách chung (`ZALO_CHAT_IDS`, rồi email). Lấy mã Zalo: nhân viên nhắn "chào" cho bot, admin bấm
+"Tìm Zalo vừa nhắn bot". Tài khoản admin chỉ tạo bằng `python -m app.cli create-user`.
+
 ## Gửi không chờ duyệt
 
 Câu kịch bản, bài mẫu, tin nhắc một lần, câu xác nhận. Câu trả lời câu hỏi vẫn theo mức tự chủ của

@@ -69,6 +69,7 @@ class Page(Id, Base):
     auto_link: Mapped[bool] = mapped_column(default=False, server_default="false")  # tự gửi link nộp hồ sơ
     notice: Mapped[str] = mapped_column(Text, default="", server_default="")  # vì sao hệ thống tự dừng; "" là ổn
     auto_groups: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")  # id câu mẫu được bật
+    merchant_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))  # phụ trách phiếu; trống là cả đội
 
 
 class User(Id, Base):
@@ -77,6 +78,8 @@ class User(Id, Base):
     password_hash: Mapped[str] = mapped_column(Text)
     role: Mapped[str] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(default=True)
+    name: Mapped[str] = mapped_column(Text, default="", server_default="")
+    zalo_chat_id: Mapped[str] = mapped_column(Text, default="", server_default="")  # nơi nhận phiếu của riêng họ
 
 
 class Contact(Id, Base):

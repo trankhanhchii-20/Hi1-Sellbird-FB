@@ -1,0 +1,122 @@
+"""Mục Nhân viên: tài khoản, Zalo nhận phiếu, và ai phụ trách phiếu của từng Page. Chỉ admin."""
+
+from urllib.parse import urlencode
+
+import httpx
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy import select
+
+from app.models import AuditLog, Page, User
+from app.security import hash_password
+from app.web import check_csrf, csrf_token, current_user, templates
+
+router = APIRouter()
+# Tài khoản quản trị chỉ tạo và khóa bằng dòng lệnh, để không ai tự khóa mình hay cấp quyền nhầm ở đây.
+ROLE_LABELS = {"merchant": "Nhân viên Merchant", "seller_dev": "Chăm nhà bán"}
+MIN_PASSWORD = 12
+
+
+def admin_user(user: User = Depends(current_user)) -> User:
+    if user.role != "admin":
+        raise HTTPException(403, "Chỉ admin quản lý nhân viên.")
+    return user
+
+
+def back(**message: str) -> RedirectResponse:
+    return RedirectResponse("/nhan-vien" + (f"?{urlencode(message)}" if message else ""), status_code=303)
+
+
+@router.get("/nhan-vien")
+def staff(request: Request, tim: str = "", loi: str = "", xong: str = "", user: User = Depends(admin_user)):
+    state = request.app.state
+    chats = []
+    if tim and state.settings.zalo_bot_token:
+        try:
+            chats = state.zalo_chats(state.settings.zalo_bot_token)
+        except (httpx.HTTPError, ValueError):
+            loi = "Chưa đọc được từ Zalo. Thử lại sau ít phút."
+    with state.sessions() as session:
+        people = list(session.scalars(select(User).order_by(User.active.desc(), User.role, User.email)))
+        pages = list(session.scalars(select(Page).order_by(Page.name)))
+    return templates.TemplateResponse(request, "staff.html", {
+        "user": user, "people": people, "pages": pages, "roles": ROLE_LABELS, "chats": chats, "searched": bool(tim),
+        "merchants": [p for p in people if p.role == "merchant" and p.active],
+        "zalo_ready": bool(state.settings.zalo_bot_token), "min_password": MIN_PASSWORD,
+        "csrf": csrf_token(request), "error": loi[:300], "done": xong[:300]})
+
+
+@router.post("/nhan-vien")
+def add(request: Request, email: str = Form(""), name: str = Form(""), role: str = Form("merchant"),
+        password: str = Form(""), zalo: str = Form(""), csrf: str = Form(""), user: User = Depends(admin_user)):
+    check_csrf(request, csrf)
+    email = email.strip().lower()
+    if role not in ROLE_LABELS:
+        raise HTTPException(400)
+    if "@" not in email[1:-1] or " " in email:
+        return back(loi="Email chưa đúng.")
+    if len(password) < MIN_PASSWORD:
+        return back(loi=f"Mật khẩu cần ít nhất {MIN_PASSWORD} ký tự.")
+    with request.app.state.sessions() as session:
+        if session.scalar(select(User.id).where(User.email == email)):
+            return back(loi="Email này đã có tài khoản.")
+        person = User(email=email, name=name.strip()[:80], role=role, zalo_chat_id=zalo.strip()[:80],
+                      password_hash=hash_password(password), active=True)
+        session.add(person)
+        session.flush()
+        session.add(AuditLog(user_id=user.id, action="them_nhan_vien", target=f"user:{person.id} {role}"))
+        session.commit()
+    return back(xong="Đã thêm nhân viên. Bạn gửi email và mật khẩu cho họ nhé.")
+
+
+@router.post("/nhan-vien/phu-trach")
+def assign(request: Request, page_id: int = Form(...), merchant: str = Form(""), csrf: str = Form(""),
+           user: User = Depends(admin_user)):
+    """Người phụ trách mặc định cho phiếu mới của một Page."""
+    check_csrf(request, csrf)
+    with request.app.state.sessions() as session:
+        page = session.get(Page, page_id)
+        person = session.get(User, int(merchant)) if merchant.isdecimal() else None
+        if page is None or (merchant and (not person or not person.active or person.role != "merchant")):
+            raise HTTPException(400)
+        page.merchant_id = person.id if person else None
+        session.add(AuditLog(user_id=user.id, action="chon_phu_trach",
+                             target=f"page:{page_id} user:{page.merchant_id or 'ca_doi'}"))
+        session.commit()
+    return back(xong="Đã lưu người phụ trách. Áp dụng cho phiếu lập từ bây giờ.")
+
+
+@router.post("/nhan-vien/{person_id}")
+def change(request: Request, person_id: int, action: str = Form("luu"), name: str = Form(""), role: str = Form(""),
+           password: str = Form(""), zalo: str = Form(""), csrf: str = Form(""), user: User = Depends(admin_user)):
+    check_csrf(request, csrf)
+    state = request.app.state
+    with state.sessions() as session:
+        person = session.get(User, person_id)
+        if person is None:
+            raise HTTPException(404)
+        if action == "thu_zalo":
+            token = state.settings.zalo_bot_token
+            if not token or not person.zalo_chat_id:
+                return back(loi="Chưa có Zalo để gửi thử.")
+            ok = state.zalo_send(token, person.zalo_chat_id, "Hi1 Sellbird: tin thử. Phiếu bàn giao sẽ báo ở đây.")
+            return back(xong="Đã gửi tin thử tới Zalo.") if ok else back(loi="Zalo không nhận tin thử.")
+        if action in ("khoa", "mo_khoa"):
+            if person.role == "admin":
+                raise HTTPException(400)
+            person.active = action == "mo_khoa"
+        elif action == "luu":
+            if password and len(password) < MIN_PASSWORD:
+                return back(loi=f"Mật khẩu cần ít nhất {MIN_PASSWORD} ký tự.")
+            if person.role != "admin":
+                if role not in ROLE_LABELS:
+                    raise HTTPException(400)
+                person.role = role
+                if password:
+                    person.password_hash = hash_password(password)
+            person.name, person.zalo_chat_id = name.strip()[:80], zalo.strip()[:80]
+        else:
+            raise HTTPException(400)
+        session.add(AuditLog(user_id=user.id, action=f"nhan_vien_{action}", target=f"user:{person_id}"))
+        session.commit()
+    return back(xong="Đã lưu.")

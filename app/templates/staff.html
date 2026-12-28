@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, avatar %}
+{% macro zalo_field(value) %}
+<label>Mã Zalo nhận phiếu <input name="zalo" value="{{ value }}" list="zalo-chats" autocomplete="off" placeholder="Để trống thì báo nhóm chung"></label>
+{% endmacro %}
+{% block body %}
+<header><div><h1>Nhân viên</h1><p>Ai nhận phiếu bàn giao, và báo tới Zalo nào.</p></div>{% if zalo_ready %}<a class="button" href="/nhan-vien?tim=1">{{ icon("search") }}Tìm Zalo vừa nhắn bot</a>{% endif %}</header>
+<main class="split">
+  <div class="stack">
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    {% if done %}<p class="done">{{ icon("check") }}{{ done }}</p>{% endif %}
+    {% if not zalo_ready %}<p class="note">{{ icon("alert") }}Bot Zalo chưa được cấu hình trên máy chủ, nên phiếu chưa báo được qua Zalo.</p>{% endif %}
+    {% if searched and not error %}<div class="panel pad"><h2>Người vừa nhắn bot</h2>
+      <ul class="rows">{% for c in chats %}<li>{{ icon("comment") }}<span>{{ c.name or "Không rõ tên" }}<small>Mã Zalo: {{ c.id }}</small></span></li>{% else %}<li>Chưa thấy ai. Nhờ nhân viên mở bot trên Zalo, nhắn "chào", rồi bấm tìm lại.</li>{% endfor %}</ul></div>{% endif %}
+    <datalist id="zalo-chats">{% for c in chats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</datalist>
+
+    <div class="panel pad"><h2>Merchant phụ trách từng Page</h2>
+      {% for p in pages %}
+      <form method="post" action="/nhan-vien/phu-trach" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="page_id" value="{{ p.id }}">
+        <label>{{ p.name }} <span class="inline"><select name="merchant"><option value="">Cả đội Merchant</option>{% for m in merchants %}<option value="{{ m.id }}" {% if m.id == p.merchant_id %}selected{% endif %}>{{ m.name or m.email }}</option>{% endfor %}</select><button>Lưu</button></span></label>
+      </form>
+      {% else %}<p class="hint">Chưa có Page nào.</p>{% endfor %}
+      <p class="hint">Phiếu mới tự giao cho người này và báo Zalo của họ. Người đó chưa có Zalo hoặc Zalo lỗi thì báo nhóm chung.</p>
+    </div>
+
+    {% for p in people %}
+    <div class="panel pad stack">
+      <div class="person">{{ avatar(p.name or p.email) }}<div><h3>{{ p.name or p.email }}</h3><p class="tags"><small>{{ p.email if p.name }}</small> <i>{{ roles.get(p.role, "Quản trị") }}</i> {% if not p.active %}<i class="het">Đã khóa</i>{% elif p.zalo_chat_id %}<i class="ok">Có Zalo</i>{% elif p.role == "merchant" %}<i class="need">Chưa có Zalo</i>{% endif %}</p></div></div>
+      <details><summary>Sửa</summary>
+      <form method="post" action="/nhan-vien/{{ p.id }}" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Tên <input name="name" value="{{ p.name }}" maxlength="80"></label>
+        {{ zalo_field(p.zalo_chat_id) }}
+        {% if p.role != "admin" %}
+        <label>Vai trò <select name="role">{% for k, l in roles.items() %}<option value="{{ k }}" {% if k == p.role %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+        <label>Mật khẩu mới <input type="password" name="password" minlength="{{ min_password }}" autocomplete="new-password" placeholder="Để trống nếu không đổi"></label>
+        {% endif %}
+        <div class="actions"><button class="primary" name="action" value="luu">Lưu</button>
+        {% if zalo_ready and p.zalo_chat_id %}<button name="action" value="thu_zalo">{{ icon("send") }}Gửi thử Zalo</button>{% endif %}
+        {% if p.role != "admin" %}{% if p.active %}<button class="danger" name="action" value="khoa">Khóa tài khoản</button>{% else %}<button name="action" value="mo_khoa">Mở khóa</button>{% endif %}{% endif %}</div>
+      </form></details>
+    </div>
+    {% endfor %}
+  </div>
+  <form method="post" action="/nhan-vien" class="stack panel pad">
+    <h2>Thêm nhân viên</h2>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Tên <input name="name" maxlength="80" required></label>
+    <label>Email đăng nhập <input type="email" name="email" required autocomplete="off"></label>
+    <label>Vai trò <select name="role">{% for k, l in roles.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <label>Mật khẩu, ít nhất {{ min_password }} ký tự <input type="password" name="password" minlength="{{ min_password }}" required autocomplete="new-password"></label>
+    {{ zalo_field("") }}
+    <button class="primary">Thêm nhân viên</button>
+    <p class="hint">Nhân viên Merchant chỉ xem được mục Bàn giao, không xem Hộp thư.</p>
+  </form>
+</main>
+{% endblock %}

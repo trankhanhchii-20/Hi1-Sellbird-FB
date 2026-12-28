@@ -24,7 +24,7 @@
     <div class="panel pad"><h2>Thông tin phiếu</h2><dl>
       <dt>Nhóm</dt><dd>{{ segment or "Chưa rõ" }}</dd>
       <dt>Mã CTA</dt><dd>{{ contact.first_cta_ref }}</dd>
-      <dt>Phụ trách</dt><dd>{{ assignee.email if assignee else "Cả đội Merchant" }}</dd>
+      <dt>Phụ trách</dt><dd>{{ (assignee.name or assignee.email) if assignee else "Cả đội Merchant" }}</dd>
       <dt>Lập lúc</dt><dd>{{ h.created_at|gio }}</dd><dt>Báo tin</dt><dd>{{ h.notify_result or "Đang báo" }}</dd>
     </dl></div>
   </div>

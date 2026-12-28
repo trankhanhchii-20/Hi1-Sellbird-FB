@@ -12,7 +12,7 @@ from app.config import get_settings
 from app.db import make_sessionmaker
 from app.meta.send import SendError, setup_messenger
 from app.models import ROLES, AuditLog, Page, User
-from app.notify import ZALO_API
+from app.notify import zalo_chats
 from app.pages import save_page
 from app.security import decrypt, hash_password
 
@@ -21,16 +21,12 @@ def print_zalo_chats(token: str) -> None:
     if not token:
         raise SystemExit("Chưa có ZALO_BOT_TOKEN.")
     try:
-        data = httpx.post(f"{ZALO_API}/bot{token}/getUpdates", json={"timeout": 5}, timeout=15).json()
+        chats = zalo_chats(token)
     except (httpx.HTTPError, ValueError) as exc:
         raise SystemExit(f"Không đọc được từ Zalo ({type(exc).__name__}).") from None
-    result = data.get("result") or []
-    for item in result if isinstance(result, list) else [result]:
-        message = item.get("message") or {}
-        chat = message.get("chat") or {}
-        if chat.get("id"):
-            print(chat["id"], chat.get("chat_type", ""), (message.get("from") or {}).get("display_name", ""))
-    if not result:
+    for chat in chats:
+        print(chat["id"], chat["type"], chat["name"])
+    if not chats:
         print("Chưa có tin nào. Nhắn một tin cho bot rồi chạy lại.")
 
 

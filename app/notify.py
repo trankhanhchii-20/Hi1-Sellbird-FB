@@ -8,7 +8,7 @@ from email.message import EmailMessage
 import httpx
 from sqlalchemy.orm import sessionmaker
 
-from app.models import Handoff, Job, utcnow
+from app.models import Handoff, Job, User, utcnow
 
 log = logging.getLogger("hi1.notify")
 ZALO_API = "https://bot-api.zaloplatforms.com"
@@ -27,6 +27,20 @@ def send_zalo(token: str, chat_id: str, text: str, post=httpx.post) -> bool:
     except (httpx.HTTPError, ValueError) as exc:
         log.warning("Zalo lỗi: %s", type(exc).__name__)  # URL chứa token nên không ghi ra log
         return False
+
+
+def zalo_chats(token: str, post=httpx.post) -> list[dict]:
+    """Người vừa nhắn cho bot: id, kiểu chat, tên. Chỉ đọc được khi bot chưa đặt webhook."""
+    data = post(f"{ZALO_API}/bot{token}/getUpdates", json={"timeout": 5}, timeout=15).json()
+    result = data.get("result") or []
+    chats = {}
+    for item in result if isinstance(result, list) else [result]:
+        message = item.get("message") or {}
+        chat = message.get("chat") or {}
+        if chat.get("id"):
+            chats[str(chat["id"])] = {"id": str(chat["id"]), "type": chat.get("chat_type", ""),
+                                      "name": (message.get("from") or {}).get("display_name", "")}
+    return list(chats.values())
 
 
 def send_email(settings, subject: str, body: str, smtp=smtplib.SMTP, to: str | None = None) -> bool:
@@ -49,10 +63,12 @@ def send_email(settings, subject: str, body: str, smtp=smtplib.SMTP, to: str | N
         return False
 
 
-def notify(settings, handoff_id: int, zalo=send_zalo, email=send_email) -> tuple[bool, str]:
-    """(đã tới được ai đó chưa, mô tả kết quả)."""
+def notify(settings, handoff_id: int, zalo=send_zalo, email=send_email, own_chat: str = "") -> tuple[bool, str]:
+    """(đã tới được ai đó chưa, mô tả kết quả). own_chat: Zalo của người phụ trách; không tới thì báo cả đội."""
     link = f"{settings.public_url.rstrip('/')}/ban-giao/{handoff_id}"
     text = f"Hi1 Sellbird: có phiếu bàn giao nhà bán #{handoff_id}. Mở phiếu: {link}"
+    if own_chat and settings.zalo_bot_token and zalo(settings.zalo_bot_token, own_chat, text):
+        return True, "Đã báo Zalo người phụ trách."
     chats = _list(settings.zalo_chat_ids) if settings.zalo_bot_token else []
     reached = sum(zalo(settings.zalo_bot_token, chat, text) for chat in chats)
     if chats and reached == len(chats):
@@ -73,7 +89,10 @@ def alert(settings, text: str, zalo=send_zalo, email=send_email) -> bool:
 
 
 def run_job(sessions: sessionmaker, settings, job_id: int, handoff_id: int) -> None:
-    ok, result = notify(settings, handoff_id)
+    with sessions() as session:
+        owner = session.get(User, session.get(Handoff, handoff_id).assignee_id or 0)
+        own_chat = owner.zalo_chat_id if owner and owner.active else ""
+    ok, result = notify(settings, handoff_id, own_chat=own_chat)
     with sessions() as session:
         job, handoff = session.get(Job, job_id), session.get(Handoff, handoff_id)
         handoff.notify_result = result

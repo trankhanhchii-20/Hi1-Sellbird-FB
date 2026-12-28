@@ -142,7 +142,8 @@ def sync_ticket(session, contact: Contact, script: dict, create: bool = True) ->
     if ticket:
         ticket.summary = summary
         return
-    ticket = Handoff(contact_id=contact.id, summary=summary, checklist={k: k == "3" for k in handoff.CHECKLIST})
+    ticket = Handoff(contact_id=contact.id, summary=summary, checklist={k: k == "3" for k in handoff.CHECKLIST},
+                     assignee_id=handoff.page_merchant(session, contact))
     session.add(ticket)
     session.flush()
     handoff.announce(session, ticket)
@@ -550,7 +551,7 @@ def finish(turn: Turn, sample: str | None = None, lead: str = "") -> None:
             link = f"\nLink nộp hồ sơ: CHƯA gửi, vì {blocker or 'tin xác nhận gửi lỗi, xem lại hội thoại'}."
         summary = f"Hẹn gọi: {when} (chọn ngày {now:%d/%m}){link}\n\n{summary}"
         handoff.create(session, contact, None, summary=summary, items=["3"],
-                       segment="", assignee_id=None)
+                       segment="", assignee_id=handoff.page_merchant(session, contact))
 
     try:
         turn.edit(change)

@@ -1,0 +1,134 @@
+"""Mục Nhân viên: thêm Merchant, chọn người phụ trách từng Page, báo đúng Zalo của họ."""
+
+from types import SimpleNamespace
+
+from cryptography.fernet import Fernet
+from sqlalchemy import select
+
+from app import flow, handoff, notify
+from app.models import Contact, Conversation, Handoff, Job, Page, User
+from app.security import hash_password
+from tests.conftest import PASSWORD
+from tests.test_step3 import csrf, settings
+
+
+def enter(app, client):
+    with app.state.sessions() as session:
+        session.add(User(email="ad@example.com", password_hash=hash_password(PASSWORD), role="admin"))
+        session.commit()
+    client.post("/dang-nhap", data={"email": "ad@example.com", "password": PASSWORD,
+                                    "csrf": csrf(client, "/dang-nhap")})
+    return csrf(client, "/nhan-vien")
+
+
+def person(app, email):
+    with app.state.sessions() as session:
+        return session.scalar(select(User).where(User.email == email))
+
+
+def test_only_admin_manages_staff(app, client):
+    client.post("/dang-nhap", data={"email": "sd@example.com", "password": PASSWORD,
+                                    "csrf": csrf(client, "/dang-nhap")})
+    token = csrf(client, "/thiet-lap")
+    assert client.get("/nhan-vien").status_code == 403
+    for url in ("/nhan-vien", "/nhan-vien/1", "/nhan-vien/phu-trach"):
+        assert client.post(url, data={"csrf": token, "page_id": 1}).status_code == 403
+
+
+def test_add_merchant_and_choose_owner_for_page(app, client):
+    token = enter(app, client)
+    form = {"csrf": token, "email": " Lan@Example.com ", "name": "Lan", "role": "merchant", "zalo": "z-lan",
+            "password": PASSWORD}
+    assert "ít nhất 12" in client.post("/nhan-vien", data=form | {"password": "ngan"}).text
+    assert client.post("/nhan-vien", data=form | {"role": "admin"}).status_code == 400
+    assert client.post("/nhan-vien", data=form | {"csrf": "sai"}).status_code == 403
+    assert "Đã thêm nhân viên" in client.post("/nhan-vien", data=form).text
+    assert "đã có tài khoản" in client.post("/nhan-vien", data=form).text
+    lan = person(app, "lan@example.com")
+    assert lan.role == "merchant" and lan.zalo_chat_id == "z-lan"
+
+    seller = person(app, "sd@example.com")
+    assign = {"csrf": token, "page_id": 1}
+    assert client.post("/nhan-vien/phu-trach", data=assign | {"merchant": seller.id}).status_code == 400
+    client.post("/nhan-vien/phu-trach", data=assign | {"merchant": lan.id})
+    with app.state.sessions() as session:
+        contact = Contact(page_id=1, psid="p1")
+        session.add(contact)
+        session.flush()
+        session.add(Conversation(contact_id=contact.id))
+        session.commit()
+        assert session.get(Page, 1).merchant_id == lan.id
+        assert handoff.page_merchant(session, contact) == lan.id
+    assert "<b>Lan</b>" in client.get("/thiet-lap").text
+    assert f'value="{lan.id}" selected' in client.get("/lien-he/1/ban-giao").text
+
+    client.post(f"/nhan-vien/{lan.id}", data={"csrf": token, "action": "khoa"})
+    with app.state.sessions() as session:
+        assert handoff.page_merchant(session, session.get(Contact, 1)) is None
+
+
+def test_admin_cannot_be_locked_or_demoted_here(app, client):
+    token = enter(app, client)
+    admin = person(app, "ad@example.com")
+    url = f"/nhan-vien/{admin.id}"
+    assert client.post(url, data={"csrf": token, "action": "khoa"}).status_code == 400
+    client.post(url, data={"csrf": token, "action": "luu", "role": "merchant", "name": "Chi", "password": "x" * 12})
+    after = person(app, "ad@example.com")
+    assert (after.role, after.name, after.password_hash) == ("admin", "Chi", admin.password_hash)
+
+
+def test_find_zalo_chat_and_send_test(app, client):
+    token = enter(app, client)
+    merchant = person(app, "mc@example.com")
+    assert "chưa được cấu hình" in client.get("/nhan-vien?tim=1").text
+    app.state.settings.zalo_bot_token = "bot-token"
+    app.state.zalo_chats = lambda t: [{"id": "z1", "type": "USER", "name": "<b>Lan</b>"}]
+    page = client.get("/nhan-vien?tim=1").text
+    assert "z1" in page and "<b>Lan</b>" not in page and "bot-token" not in page
+    sent = []
+    app.state.zalo_send = lambda *a: sent.append(a) or True
+    url = f"/nhan-vien/{merchant.id}"
+    assert "Chưa có Zalo" in client.post(url, data={"csrf": token, "action": "thu_zalo"}).text
+    client.post(url, data={"csrf": token, "action": "luu", "role": "merchant", "zalo": "z1"})
+    assert "Đã gửi tin thử" in client.post(url, data={"csrf": token, "action": "thu_zalo"}).text
+    assert sent[0][1] == "z1"
+
+
+def test_notify_owner_first_then_team():
+    seen = []
+    ok, result = notify.notify(settings(), 7, own_chat="z1", zalo=lambda t, c, m: seen.append(c) or True)
+    assert ok and seen == ["z1"] and "phụ trách" in result
+    seen.clear()
+    ok, _ = notify.notify(settings(), 7, own_chat="z1", zalo=lambda t, c, m: seen.append(c) or c != "z1")
+    assert ok and seen == ["z1", "a", "b"]
+
+
+def test_zalo_chats_reads_one_or_many():
+    def post(result):
+        return lambda *a, **k: SimpleNamespace(json=lambda: {"result": result})
+
+    item = {"message": {"chat": {"id": 5, "chat_type": "USER"}, "from": {"display_name": "Lan"}}}
+    want = [{"id": "5", "type": "USER", "name": "Lan"}]
+    assert notify.zalo_chats("t", post(item)) == want == notify.zalo_chats("t", post([item, item]))
+    assert notify.zalo_chats("t", post(None)) == []
+
+
+def test_agent_ticket_goes_to_page_owner(app, client, monkeypatch):
+    app.state.settings.encryption_key = Fernet.generate_key().decode()
+    with app.state.sessions() as session:
+        owner = session.scalar(select(User).where(User.role == "merchant"))
+        owner.zalo_chat_id, session.get(Page, 1).merchant_id = "z-lan", owner.id
+        contact = Contact(page_id=1, psid="p1", phone_enc="x", stage="dang_tu_van")
+        session.add(contact)
+        session.flush()
+        session.add(Conversation(contact_id=contact.id))
+        session.flush()
+        flow.sync_ticket(session, contact, {"hoi": {"sdt": {"cau": "xin số"}}}, create=True)
+        session.commit()
+        ticket, job = session.scalar(select(Handoff)), session.scalar(select(Job))
+        assert ticket.assignee_id == owner.id
+        job_id, ticket_id = job.id, ticket.id
+    chats = []
+    monkeypatch.setattr(notify, "notify", lambda *a, own_chat="": chats.append(own_chat) or (True, "Đã báo."))
+    notify.run_job(app.state.sessions, app.state.settings, job_id, ticket_id)
+    assert chats == ["z-lan"]

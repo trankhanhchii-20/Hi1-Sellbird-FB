@@ -17,7 +17,8 @@ PHONE = "0912345678"
 def told(monkeypatch):
     """Những phiếu Merchant đã được báo."""
     seen = []
-    monkeypatch.setattr(notify, "notify", lambda settings, handoff_id: seen.append(handoff_id) or (True, "Đã báo."))
+    monkeypatch.setattr(notify, "notify",
+                        lambda settings, handoff_id, **_: seen.append(handoff_id) or (True, "Đã báo."))
     return seen
 
 
@@ -127,7 +128,7 @@ def test_agent_stops_asking_once_merchant_accepts(shop, client, told):  # noqa: 
 
 
 def test_failed_notice_is_announced_again_when_complete(shop, client, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(notify, "notify", lambda *a: (False, "email không gửi được."))
+    monkeypatch.setattr(notify, "notify", lambda *a, **k: (False, "email không gửi được."))
     monkeypatch.setattr(notify, "MAX_ATTEMPTS", 1)
     chat = to_phone(shop, client)
     chat.type(PHONE)

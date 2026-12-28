@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import channels_web, connect_web, health, pipeline_web, public_web, web
+from app import channels_web, connect_web, health, notify, pipeline_web, public_web, staff_web, web
 from app.config import Settings, get_settings
 from app.db import make_sessionmaker
 from app.meta import webhook
@@ -44,6 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.private_sender = send_private_reply
     app.state.hub_post = httpx.post
     app.state.fetch_image = fetch_image
+    app.state.zalo_chats, app.state.zalo_send = notify.zalo_chats, notify.send_zalo
     app.state.graph = httpx.Client(timeout=20)
     logging.getLogger("httpx").setLevel(logging.WARNING)  # dòng INFO in cả URL, có mã bí mật của app Meta
     app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, same_site="lax",
@@ -76,5 +77,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(channels_web.router)
     app.include_router(connect_web.router)
     app.include_router(public_web.router)
+    app.include_router(staff_web.router)
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     return app

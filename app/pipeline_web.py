@@ -65,9 +65,10 @@ def handoff_form(request: Request, contact_id: int, loi: str = "", user: User = 
             raise HTTPException(404)
         summary = handoff.draft_summary(session, contact)
         merchants = list(session.scalars(select(User).where(User.role == "merchant", User.active)))
+        chosen = handoff.page_merchant(session, contact)
     return templates.TemplateResponse(request, "handoff_new.html", {
-        "contact": contact, "summary": summary, "merchants": merchants, "checklist": handoff.CHECKLIST,
-        "segments": handoff.SEGMENTS, "error": loi[:200], "csrf": csrf_token(request)})
+        "contact": contact, "summary": summary, "merchants": merchants, "chosen": chosen,
+        "checklist": handoff.CHECKLIST, "segments": handoff.SEGMENTS, "error": loi[:200], "csrf": csrf_token(request)})
 
 
 @router.post("/lien-he/{contact_id}/ban-giao")
@@ -93,14 +94,15 @@ def handoff_create(request: Request, contact_id: int, summary: str = Form(""), s
 def handoffs(request: Request, user: User = Depends(current_user)):
     with request.app.state.sessions() as session:
         rows = session.execute(
-            select(Handoff, Contact, Page, User.email)
+            select(Handoff, Contact, Page, User)
             .join(Contact, Contact.id == Handoff.contact_id).join(Page, Page.id == Contact.page_id)
             .outerjoin(User, User.id == Handoff.assignee_id)
             .order_by(Handoff.accepted_at.is_not(None), Handoff.id.desc()).limit(200))
-        items = [{"h": h, "name": handoff.display_name(c, p), "page": p.name, "assignee": email,
+        items = [{"h": h, "name": handoff.display_name(c, p), "page": p.name,
+                  "assignee": owner and (owner.name or owner.email),
                   "call": CALL_TIMES.get((c.facts or {}).get("gio_goi"), "Chưa hẹn"),
                   "papers": sum(bool(v) for v in h.checklist.values())}
-                 for h, c, p, email in rows]
+                 for h, c, p, owner in rows]
     return templates.TemplateResponse(request, "handoffs.html", {"user": user, "items": items})
 
 
