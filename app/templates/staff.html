@@ -3,16 +3,17 @@
 {% macro zalo_field(value) %}
 <label>Mã Zalo nhận phiếu <input name="zalo" value="{{ value }}" list="zalo-chats" autocomplete="off" placeholder="Để trống thì báo nhóm chung"></label>
 {% endmacro %}
+{% block head %}<script src="/static/staff.js" defer></script>{% endblock %}
 {% block body %}
-<header><div><h1>Nhân viên</h1><p>Ai nhận phiếu bàn giao, và báo tới Zalo nào.</p></div>{% if zalo_ready %}<a class="button" href="/nhan-vien?tim=1" data-wait="Đang đợi, nhắn bot ngay bây giờ">{{ icon("search") }}Tìm Zalo vừa nhắn bot</a>{% endif %}</header>
+<header><div><h1>Nhân viên</h1><p>Ai nhận phiếu bàn giao, và báo tới Zalo nào.</p></div>{% if zalo_ready %}<button type="button" id="find-zalo" data-csrf="{{ csrf }}">{{ icon("search") }}<span>Tìm Zalo vừa nhắn bot</span></button>{% endif %}</header>
 <main class="split">
   <div class="stack">
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
     {% if done %}<p class="done">{{ icon("check") }}{{ done }}</p>{% endif %}
     {% if not zalo_ready %}<p class="note">{{ icon("alert") }}Bot Zalo chưa được cấu hình trên máy chủ, nên phiếu chưa báo được qua Zalo.</p>{% endif %}
-    {% if (searched and not error) or chats %}<div class="panel pad"><h2>Người vừa nhắn bot</h2>
-      <ul class="rows">{% for c in chats %}<li>{{ icon("comment") }}<span>{{ c.name or "Không rõ tên" }}<small>Mã Zalo: {{ c.id }}</small></span></li>{% else %}<li>Chưa thấy ai. Bấm tìm lại, rồi nhắn bot trong lúc trang đang tải.</li>{% endfor %}</ul></div>{% endif %}
-    {% if zalo_ready %}<p class="tipnote">Lấy mã Zalo: bấm "Tìm Zalo vừa nhắn bot" trước, rồi nhắn "chào" cho bot ngay. Trang đợi tin trong 30 giây. Tin nhắn từ trước khi bấm có thể không hiện.</p>{% endif %}
+    {% if zalo_ready %}<p class="tipnote" id="zalo-status" role="status">Lấy mã Zalo: bấm "Tìm Zalo vừa nhắn bot" trước, rồi nhắn "chào" cho bot. Trang đợi tin trong 5 phút. Tin nhắn từ trước khi bấm có thể không hiện.</p>
+    <div class="panel pad{% if not chats %} hide{% endif %}" id="zalo-people"><h2>Người vừa nhắn bot</h2>
+      <ul class="rows">{% for c in chats %}<li data-id="{{ c.id }}"><span>{{ c.name or "Không rõ tên" }}<small>Mã Zalo: {{ c.id }}</small></span></li>{% endfor %}</ul></div>{% endif %}
     <datalist id="zalo-chats">{% for c in chats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</datalist>
 
     <div class="panel pad"><h2>Merchant phụ trách từng Page</h2>

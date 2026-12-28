@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import pytest
 from cryptography.fernet import Fernet
 from sqlalchemy import select
 
@@ -80,13 +81,17 @@ def test_admin_cannot_be_locked_or_demoted_here(app, client):
 def test_find_zalo_chat_and_send_test(app, client):
     token = enter(app, client)
     merchant = person(app, "mc@example.com")
-    assert "chưa được cấu hình" in client.get("/nhan-vien?tim=1").text
+    assert "chưa được cấu hình" in client.get("/nhan-vien").text
+    assert client.post("/nhan-vien/tim-zalo", data={"csrf": token}).status_code == 400
     app.state.settings.zalo_bot_token = "bot-token"
     app.state.zalo_chats = lambda t: [{"id": "z1", "type": "USER", "name": "<b>Lan</b>"}]
-    page = client.get("/nhan-vien?tim=1").text
+    assert client.post("/nhan-vien/tim-zalo", data={"csrf": "sai"}).status_code == 403
+    assert client.post("/nhan-vien/tim-zalo", data={"csrf": token}).json()["chats"][0]["id"] == "z1"
+    page = client.get("/nhan-vien").text
     assert "z1" in page and "<b>Lan</b>" not in page and "bot-token" not in page
     app.state.zalo_chats = lambda t: []
-    assert "z1" in client.get("/nhan-vien?tim=1").text  # lần tìm sau không làm mất người đã thấy
+    assert client.post("/nhan-vien/tim-zalo", data={"csrf": token}).json() == {"chats": []}
+    assert "z1" in client.get("/nhan-vien").text  # lần tìm sau không làm mất người đã thấy
     sent = []
     app.state.zalo_send = lambda *a: sent.append(a) or True
     url = f"/nhan-vien/{merchant.id}"
@@ -123,6 +128,8 @@ def test_zalo_chats_waits_for_a_new_message():
         return SimpleNamespace(json=lambda: {"ok": False, "error_code": 408})
 
     assert notify.zalo_chats("t", post) == []
+    with pytest.raises(ValueError):
+        notify.zalo_chats("t", lambda *a, **k: SimpleNamespace(json=lambda: {"ok": False, "error_code": 401}))
     assert seen["json"]["timeout"] >= 20 and seen["timeout"] > seen["json"]["timeout"]
 
 

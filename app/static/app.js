@@ -25,11 +25,3 @@ for (const [on, off] of [["pointerover", "pointerout"], ["focusin", "focusout"]]
   });
   document.addEventListener(off, () => tip.remove());
 }
-// Nút phải đợi lâu: đổi chữ để biết đang chạy, và bỏ qua lần bấm thứ hai.
-document.addEventListener("click", (e) => {
-  const link = e.target.closest("a[data-wait]");
-  if (!link) return;
-  if (link.ariaBusy) e.preventDefault();
-  link.ariaBusy = "true";
-  link.textContent = link.dataset.wait;
-});
