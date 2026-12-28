@@ -13,8 +13,8 @@ lời thoại lẫn tài liệu, vì test đối chiếu hai bên. Hai câu `hoi
 
 | Nhịp | Agent làm gì | Lên nhịp sau khi |
 | --- | --- | --- |
-| 1. Gợi quan tâm | Mời mở gian hàng miễn phí, hỏi sản phẩm, nêu lợi ích hợp sản phẩm, xin ảnh. Chưa xin SĐT | Có ảnh, hoặc bấm "Chưa có ảnh" |
-| 2. Cho thấy giá trị | Gửi bài mẫu, nêu trọn quyền lợi kèm phí cổng thanh toán và phí ship, gỡ băn khoăn, mời mở shop | Bấm "Muốn mở shop", hỏi thủ tục, đồng ý mở, hoặc cho SĐT |
+| 1. Gợi quan tâm | Mời mở gian hàng miễn phí, hỏi sản phẩm, nêu lợi ích hợp sản phẩm, xin ảnh. Chưa xin SĐT | Khách cho biết đang bán gì, không cần chờ ảnh |
+| 2. Cho thấy giá trị | Gửi bài mẫu nếu có ảnh, nêu trọn quyền lợi kèm phí cổng thanh toán và phí ship, gỡ băn khoăn, mời mở shop | Bấm "Muốn mở shop", hỏi thủ tục, đồng ý mở, hoặc cho SĐT |
 | 3. Chốt bước tiếp | Hỏi đăng ký kinh doanh, SĐT, giờ gọi, mỗi lượt một điều | Đủ thì chốt giờ gọi |
 
 Khách nhảy thẳng tới nhịp 3 được và không bị hỏi lùi về sản phẩm hay ảnh. Khi đó link nộp hồ sơ không tự gửi (thiếu ảnh),

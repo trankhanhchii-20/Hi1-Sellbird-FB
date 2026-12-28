@@ -29,7 +29,7 @@ Agent được tự nói V1, G1 và G2 đúng nguyên văn đã duyệt. Mọi c
 
 ## Nhịp 1: gợi quan tâm
 
-Mục tiêu là nhà bán nói đang bán gì hoặc gửi một ảnh. Agent chưa xin số điện thoại.
+Mục tiêu là nhà bán nói đang bán gì. Agent chưa xin số điện thoại.
 
 | Mã | Khi nào | Lời agent | Nút |
 | --- | --- | --- | --- |
@@ -44,7 +44,8 @@ Sản phẩm khác ba nhóm trên thì agent dùng câu chung: “Dạ trên Hi1
 
 Hai câu trong mã chưa nằm trong bản duyệt: hỏi tên khi khách chỉ gửi ảnh (`hoi_ten`), và hỏi chỗ cần sửa khi khách bấm "Cần sửa" ở N2.1 (`bai_mau.sua`).
 
-**Lên nhịp 2** khi đã có ảnh kèm tên sản phẩm, hoặc nhà bán bấm "Chưa có ảnh".
+**Lên nhịp 2** khi nhà bán đã cho biết đang bán gì. Ảnh chỉ để làm bài mẫu, không bắt buộc và không giữ khách lại ở
+nhịp 1 (Khanni yêu cầu 28/12/2026).
 
 ## Nhịp 2: cho thấy giá trị
 
