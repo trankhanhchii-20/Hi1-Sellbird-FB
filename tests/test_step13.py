@@ -37,20 +37,30 @@ def test_unknown_numbers_and_forbidden_promises_are_never_said():
 
 @pytest.mark.parametrize("group, words", [("nong_san", "bán thẳng tới người mua"), ("dac_san", "xem tận mắt"),
                                           ("thu_cong", "kể được cách làm")])
-def test_beat_one_benefit_fits_the_product_and_is_said_once(shop, client, group, words):  # noqa: F811
+def test_product_alone_opens_beat_two_and_invites_a_photo_once(shop, client, group, words):  # noqa: F811
     chat = Chat(shop, client)
     chat.start()
     text = chat.tap(f"SP:{group}")
-    assert text.index(words) < text.index("1 ảnh sản phẩm") and "số điện thoại" not in text
-    assert words not in chat.type("alo") and "1 ảnh sản phẩm" in chat.sender.sent[-1]
+    assert text.index(words) < text.index("phí cổng thanh toán") < text.index("1 ảnh sản phẩm")
+    assert text.endswith(WORDS["quyen_loi"]["hoi"]) and "số điện thoại" not in text
+    assert "MO:muon" in chat.sender.buttons[-1] and "ANH:bo_qua" not in chat.sender.buttons[-1]
+    assert chat.type("alo") == WORDS["quyen_loi"]["hoi"]
 
 
-def test_no_photo_yet_shows_benefits_then_steps(shop, client):  # noqa: F811
+def test_photo_in_beat_two_still_makes_the_sample(shop, client):  # noqa: F811
+    chat = Chat(shop, client, Bot({"mận sấy": MAN}))
+    chat.start()
+    assert "1 ảnh sản phẩm" in chat.type("chị bán mận sấy")
+    assert "BẢN XEM TRƯỚC" in chat.photo() and "MAU:dung" in chat.sender.buttons[-1]
+    assert chat.tap("MAU:dung") == WORDS["quyen_loi"]["hoi"]
+
+
+def test_old_no_photo_button_still_works_then_steps(shop, client):  # noqa: F811
     chat = Chat(shop, client)
     chat.start()
     chat.tap("SP:nong_san")
     text = chat.tap("ANH:bo_qua")
-    assert "có ảnh lúc nào" in text and "phí cổng thanh toán" in text and "muốn mở gian hàng luôn" in text
+    assert "có ảnh lúc nào" in text and "phí cổng thanh toán" not in text and "muốn mở gian hàng luôn" in text
     assert "có 3 bước" in chat.tap("MO:buoc")
     text = chat.tap("MO:muon")
     assert text.startswith("Dạ em hỗ trợ mình luôn ạ.") and "đăng ký kinh doanh" in text
@@ -130,8 +140,8 @@ def test_old_no_photo_button_keeps_the_sample(shop, client):  # noqa: F811
 
 
 @pytest.mark.parametrize("taps, words", [
-    (["SP:nong_san"], "Mình gửi 1 ảnh kèm tên và giá"),
-    (["SP:nong_san", "ANH:bo_qua"], "còn băn khoăn điều gì"),
+    ([], "Mình gửi 1 ảnh kèm tên và giá"),
+    (["SP:nong_san"], "còn băn khoăn điều gì"),
     (["SP:nong_san", "ANH:bo_qua", "MO:muon", "DKKD:co"], "chỉ còn thiếu số điện thoại, giờ gọi ạ"),
 ])
 def test_reminder_follows_the_beat(shop, client, taps, words):  # noqa: F811

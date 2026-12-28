@@ -46,7 +46,8 @@ def product_name(facts: dict) -> str:
 def step(contact: Contact) -> str | None:
     """Bước kế tiếp; None khi đủ để chốt giờ gọi.
 
-    Nhịp 1: san_pham, ten, anh. Nhịp 2: moi. Nhịp 3: dkkd, sdt, gio, khi đã cho SĐT hoặc facts["nhip"] là 3.
+    Nhịp 1: san_pham, ten. Nhịp 2: moi. Nhịp 3: dkkd, sdt, gio, khi đã cho SĐT hoặc facts["nhip"] là 3.
+    Biết sản phẩm là lên nhịp 2, không chờ ảnh. Khách gửi ảnh lúc nào thì làm bài mẫu lúc đó.
     """
     facts = contact.facts or {}
     if contact.phone_enc or facts.get("nhip") == 3:
@@ -54,9 +55,12 @@ def step(contact: Contact) -> str | None:
         return next((slot for slot in CLOSING if not known[slot]), None)
     if facts.get("anh") == "cho_ten" and not product_name(facts):
         return "ten"
-    if not facts.get("san_pham"):
-        return "san_pham"
-    return "moi" if facts.get("anh") else "anh"
+    return "moi" if facts.get("san_pham") else "san_pham"
+
+
+def invited_photo(facts: dict) -> bool:
+    """Đã có ảnh, khách nói chưa có, hoặc agent đã mời gửi. Lời mời luôn đi cùng câu lợi ích, chỉ một lần."""
+    return bool(facts.get("anh") or facts.get("da_noi_loi_ich"))
 
 
 def with_staff(script: dict, buttons: list | None) -> list:
@@ -72,15 +76,17 @@ def question(script: dict, words: dict, contact: Contact, where: str, pitch: boo
             text = f"{words['mo_dau']} {text}"
     elif where == "ten":
         text, buttons = words["hoi_ten"], []
-    elif where == "anh":
-        text, buttons = words["xin_anh"], script["hoi"]["anh"]["nut"]
-        if not facts.get("da_noi_loi_ich"):
-            text, marks["da_noi_loi_ich"] = f"{words['loi_ich'][facts.get('nhom') or 'khac']} {text}", True
     elif where == "moi":
         spec = words["quyen_loi"]
         text, buttons = spec["hoi"], spec["nut"]
         if not facts.get("da_noi_quyen_loi"):
-            text, marks["da_noi_quyen_loi"] = f"{spec['cau']} {text}", True
+            marks["da_noi_quyen_loi"] = True
+            if invited_photo(facts):
+                text = f"{spec['cau']} {text}"
+            else:  # vừa biết sản phẩm: lợi ích, quyền lợi, mời gửi ảnh, rồi hỏi đúng một câu
+                benefit = words["loi_ich"][facts.get("nhom") or "khac"]
+                text = "\n\n".join([benefit, spec["cau"], words["xin_anh"], text])
+                marks["da_noi_loi_ich"] = True
     else:
         text, buttons = script["hoi"][where]["cau"], script["hoi"][where].get("nut")
         if where == "dkkd" and facts.get("asked") != "dkkd":
@@ -502,7 +508,7 @@ def link_blocker(session, contact: Contact, conversation: Conversation) -> str:
         return "chưa rõ đăng ký kinh doanh"
     if facts.get("hop_nganh") != "co":
         return "chưa rõ có đúng nhóm hàng Hi1 nhận không"
-    if not facts.get("anh"):
+    if not invited_photo(facts):
         return "chưa đủ 5 điều, agent chưa xin ảnh"
     if not product_name(facts):
         return "khách mới chọn nhóm hàng, chưa nói rõ sản phẩm"
