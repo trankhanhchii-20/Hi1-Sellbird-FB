@@ -33,9 +33,32 @@ hoi_them:  # N2.4
   cau: "Dạ mình đang băn khoăn điều gì ạ?"
   nut: [["Phí bán hàng", "BK:phi"], ["Đang bán sàn khác", "BK:san_khac"], ["Ngại công nghệ", "BK:cong_nghe"], ["Có đơn không", "BK:co_don"]]
 cac_buoc:  # N2.5
-  cau: "Dạ có 3 bước: mình gửi hồ sơ, Hi1 kiểm tra và hai bên ký hợp đồng, rồi nhân viên hỗ trợ tạo gian hàng."
-  hoi: "Mình muốn bắt đầu luôn không ạ?"
-  nut: [["Muốn mở shop", "MO:muon"], ["Hỏi thêm", "MO:hoi"]]
+  cau: "Dạ có 3 bước: mình gửi hồ sơ, Hi1 kiểm tra và hai bên ký hợp đồng, rồi nhân viên hỗ trợ tạo gian hàng. Cần gấp thì mình gọi hotline {hotline}."
+  hoi: "Mình muốn bắt đầu luôn, hay xem trước 9 mục hồ sơ cần chuẩn bị ạ?"
+  nut: [["Hỏi thêm", "MO:hoi"]]  # nút ở mục ho_so đứng trước
+# Hai nút dưới câu "Các bước mở shop" (Khanni, 29/12/2026).
+ho_so:
+  nut_gui: ["Gửi hồ sơ ngay", "HS:gui"]  # chỉ hiện khi Page bật "Tự gửi link nộp hồ sơ"; không thì là nút thay_the
+  nut_thay_the: ["Muốn mở shop", "MO:muon"]
+  nut_xem: ["Xem 9 mục hồ sơ", "HS:xem"]
+  gui: |-  # N2.6
+    Dạ mình nộp hồ sơ tại: {link}
+    - Số điện thoại quản trị không đổi được sau khi tạo shop, mình chọn số dùng lâu dài.
+    - Tài khoản ngân hàng đứng tên công ty hoặc hộ kinh doanh.
+    Vướng chỗ nào mình nhắn em hoặc gọi hotline {hotline}. Gian hàng chỉ mở khi hồ sơ được duyệt.
+  danh_sach: |-  # N2.7, khớp CHECKLIST trong app/handoff.py
+    Hồ sơ mở gian hàng gồm 9 mục:
+    1. Đăng ký kinh doanh (bản PDF)
+    2. Tên shop
+    3. Số điện thoại quản trị (không đổi được sau khi tạo shop)
+    4. Địa chỉ kho lấy hàng
+    5. Logo
+    6. Email
+    7. Tài khoản ngân hàng đứng tên công ty hoặc hộ kinh doanh, không dùng tài khoản cá nhân
+    8. Giấy tờ sản phẩm (công bố, chứng nhận)
+    9. Hợp đồng và phụ lục: Hi1 gửi, mình ký rồi gửi lại
+    Trang nộp hồ sơ còn cần bảng giá (có sẵn mẫu Excel) và ảnh sản phẩm. Mình đừng gửi giấy tờ hay số tài khoản trong tin nhắn này nhé.
+  hoi: "Mình muốn làm hồ sơ luôn không ạ?"
 
 # Câu gỡ băn khoăn: mỗi câu trả lời một lần, hỏi lại thì nhân viên trả lời.
 ban_khoan:

@@ -10,6 +10,7 @@ from test_step2 import Sender, env, every, one, set_page  # noqa: F401
 from test_step6 import MAN, Bot, Chat, shop  # noqa: F401
 
 from app import reminders
+from app.handoff import CHECKLIST
 from app.models import Contact, Conversation, Draft, Handoff, utcnow
 
 WORDS = yaml.safe_load(Path("app/loi-thoai-3-nhip.yaml").read_text(encoding="utf-8"))
@@ -21,16 +22,27 @@ def spoken(line: str) -> str:
     return line.replace(" ạ", "")
 
 
+def HOT(text):
+    return text.replace("{hotline}", "1900 066 859")
+
+
 def test_every_line_matches_the_approved_document():
     lines = [WORDS["mo_dau"], *WORDS["loi_ich"].values(), WORDS["xin_anh"], WORDS["xem_thu"],
              WORDS["bai_mau"]["dau"], WORDS["bai_mau"]["hoi"], *WORDS["chua_anh"].values(),
              WORDS["quyen_loi"]["cau"], WORDS["quyen_loi"]["hoi"], WORDS["hoi_them"]["cau"],
-             WORDS["cac_buoc"]["cau"], WORDS["cac_buoc"]["hoi"], *WORDS["ban_khoan"].values(),
-             WORDS["cho_nhan_vien"], WORDS["vao_nhip_3"], WORDS["nhac"]["nhip_1"], WORDS["nhac"]["nhip_2"],
+             HOT(WORDS["cac_buoc"]["cau"]), WORDS["cac_buoc"]["hoi"], WORDS["ho_so"]["hoi"],
+             *WORDS["ban_khoan"].values(), WORDS["cho_nhan_vien"],
+             WORDS["vao_nhip_3"], WORDS["nhac"]["nhip_1"], WORDS["nhac"]["nhip_2"],
              WORDS["nhac"]["nhip_3"].replace("{thieu}", "[ĐIỀU CÒN THIẾU]"), WORDS["nhac"]["cuoi"]]
     assert [line for line in lines if line not in APPROVED] == []
     for spec in ("bai_mau", "quyen_loi", "hoi_them", "cac_buoc"):
         assert all(len(title) <= 20 and title in APPROVED for title, _ in WORDS[spec]["nut"])
+
+
+def test_paper_list_matches_the_staff_checklist():
+    text = WORDS["ho_so"]["danh_sach"]
+    assert [line.split(".")[0] for line in text.splitlines() if line[0].isdigit()] == list(CHECKLIST)
+    assert all(len(WORDS["ho_so"][key][0]) <= 20 for key in ("nut_gui", "nut_thay_the", "nut_xem"))
 
 
 def test_unknown_numbers_and_forbidden_promises_are_never_said():

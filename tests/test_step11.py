@@ -173,3 +173,55 @@ def test_regulated(text):
                                   "sản phẩm thuộc nhóm nông sản", "kem dừa", ""])
 def test_not_regulated(text):
     assert not regulated_goods(text)
+
+
+def test_opening_steps_offer_the_link_the_list_and_the_hotline(linked, client):
+    chat = seller(linked, client)
+    steps = chat.tap("MO:buoc")
+    assert "3 bước" in steps and "1900 066 859" in steps and "{" not in steps and LINK not in steps
+    assert chat.sender.buttons[-1] == ["HS:gui", "HS:xem", "MO:hoi", "NHAN_VIEN"]
+    papers = chat.tap("HS:xem")
+    assert "1. Đăng ký kinh doanh" in papers and "9. Hợp đồng" in papers and "đừng gửi giấy tờ" in papers
+    assert chat.sender.buttons[-1] == ["HS:gui", "MO:hoi", "NHAN_VIEN"]
+    link = chat.tap("HS:gui")
+    assert LINK in link and "1900 066 859" in link and link.endswith("đăng ký kinh doanh chưa ạ?")
+    assert "tu_gui_link_ho_so" in [a.action for a in every(linked, AuditLog)]
+    chat.tap("DKKD:co")
+    chat.type(PHONE)
+    done = chat.tap("GIO:sang_mai")
+    assert LINK not in done and "sáng mai" in done  # đã gửi rồi thì không gửi lại
+    assert "Link nộp hồ sơ: đã gửi lúc" in one(linked, Handoff).summary
+
+
+def test_typed_question_about_steps_gets_the_buttons_too(linked, client):
+    chat = seller(linked, client, said={"các bước": {"ban_khoan": "thu_tuc", "la_cau_hoi": True}})
+    text = chat.type("các bước mở shop thế nào em")
+    assert "3 bước" in text and "1900 066 859" in text
+    assert chat.sender.buttons[-1] == ["DKKD:co", "DKKD:chua", "HS:gui", "HS:xem", "NHAN_VIEN"]
+    text = chat.tap("HS:xem")
+    assert "9 mục" in text and text.endswith("đăng ký kinh doanh chưa ạ?")
+
+
+def test_no_link_button_when_it_is_off_or_goods_need_review(shop, client):  # noqa: F811
+    chat = seller(shop, client)
+    chat.tap("MO:buoc")
+    assert chat.sender.buttons[-1] == ["MO:muon", "HS:xem", "MO:hoi", "NHAN_VIEN"]
+    assert LINK not in chat.tap("HS:gui")  # nút cũ còn sót lại
+    set_page(shop, auto_link=True)
+    with shop.state.sessions() as session:
+        contact = session.get(Contact, 1)
+        contact.facts = dict(contact.facts) | {"can_xem_ky": "co"}
+        session.commit()
+    assert LINK not in chat.tap("HS:gui")
+
+
+def test_list_and_link_after_everything_is_known(linked, client):
+    chat = seller(linked, client)
+    chat.tap("DKKD:co")
+    chat.type(PHONE)
+    with linked.state.sessions() as session:
+        contact = session.get(Contact, 1)
+        contact.facts = dict(contact.facts) | {"gio_goi": "sang_mai"}
+        session.commit()
+    text = chat.tap("HS:gui")
+    assert text.count(LINK) == 1 and "sáng mai" in text and "đã gửi lúc" in one(linked, Handoff).summary

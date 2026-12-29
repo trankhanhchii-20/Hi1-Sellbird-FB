@@ -95,6 +95,13 @@ def question(script: dict, words: dict, contact: Contact, where: str, pitch: boo
     return text, with_staff(script, buttons), marks
 
 
+def link_ready(page: Page, facts: dict, settings) -> bool:
+    """Được đưa nút và link nộp hồ sơ khi khách hỏi các bước mở shop."""
+    return bool(page.auto_link and settings.onboarding_url.strip().startswith("https://")
+                and facts.get("dkkd") != "chua" and facts.get("hop_nganh") != "khong"
+                and not facts.get("can_xem_ky") and not regulated_goods(facts.get("san_pham") or ""))
+
+
 def reminder(settings, contact: Contact) -> tuple[str, list] | None:
     """Tin nhắc một lần, theo chỗ đang dừng; None khi không còn gì để hỏi."""
     script, words, where = load(settings.flow_path), load(settings.words_path), step(contact)
@@ -183,6 +190,22 @@ class Turn:
     def contact(self) -> Contact:
         with self.sessions() as session:
             return session.get(Contact, session.get(Conversation, self.conversation_id).contact_id)
+
+    def page(self) -> Page:
+        with self.sessions() as session:
+            return session.get(Page, self.contact().page_id)
+
+    def fill(self, text: str) -> str:
+        return text.replace("{hotline}", self.settings.hotline).replace(
+            "{link}", self.settings.onboarding_url.strip())
+
+    def link_sent(self) -> None:
+        def change(session, contact):
+            contact.facts = dict(contact.facts or {}) | {
+                "da_gui_link": f"{utcnow().astimezone(VIETNAM):%H:%M ngày %d/%m}"}
+            session.add(AuditLog(action="tu_gui_link_ho_so", target=f"contact:{contact.id}"))
+
+        self.edit(change)
 
     def remember(self, **values) -> None:
         def change(session, contact):
@@ -326,9 +349,9 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
             turn.remember(gio_goi=value)
         elif key == "BK" and value in words["ban_khoan"]:
             topic = value
-        elif key in ("MO", "MAU"):
+        elif key in ("MO", "MAU", "HS"):
             tapped = payload
-            if payload == "MO:muon":
+            if payload in ("MO:muon", "HS:gui"):
                 turn.remember(nhip=3)
 
     result = None
@@ -442,33 +465,49 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
         if turn.send(spec["cau"], with_staff(turn.script, spec["nut"])) != outbox.SUPERSEDED:
             turn.remember(asked="hoi_them", pulls=0)
         return ""
+    papers, with_link = words["ho_so"], link_ready(turn.page(), facts, turn.settings)
+    paper = ""
+    if tapped == "HS:xem":
+        paper = papers["danh_sach"]
+    elif tapped == "HS:gui" and with_link:  # nút cũ mà nay không còn đủ điều kiện thì chỉ hỏi tiếp
+        paper = turn.fill(papers["gui"])
     if after is None:
-        finish(turn, sample, scripted)
+        finish(turn, sample, "\n\n".join(p for p in (turn.fill(scripted), paper) if p))
         return ""
     if pulls > MAX_PULLS:
         turn.stop("keo_2_lan", "Đã hỏi lại 2 lần mà khách chưa theo.", turn.script["chuyen_nhan_vien"])
         return ""
 
-    lead, marks = [scripted] if scripted else [], {}
+    lead, marks = [turn.fill(text) for text in (scripted, paper) if text], {}
     if scripted:
         marks["da_giai_dap"] = [*answered_before, topic]
     if "ANH:bo_qua" in payloads and facts.get("anh") == "bo_qua":
         spec = words["chua_anh"]
         full = after == "moi" and not facts.get("da_noi_quyen_loi")
         lead.append(f"{spec['cau']} {spec['noi']}" if full else spec["cau"])
-    if tapped == "MO:buoc" and after not in CLOSING:
+    paper_buttons = [papers["nut_gui"]] if with_link and tapped != "HS:gui" else []
+    if tapped != "HS:xem":
+        paper_buttons.append(papers["nut_xem"])
+    if tapped in ("MO:buoc", "HS:xem") and after not in CLOSING:
         spec = words["cac_buoc"]
-        text, buttons, more = f"{spec['cau']} {spec['hoi']}", with_staff(turn.script, spec["nut"]), {"asked": "moi"}
+        text = papers["hoi"] if paper else f"{turn.fill(spec['cau'])} {spec['hoi']}"
+        go = [] if with_link else [papers["nut_thay_the"]]
+        buttons, more = with_staff(turn.script, [*go, *paper_buttons, *spec["nut"]]), {"asked": "moi"}
     elif looking:
         text, buttons, more = question(turn.script, words, turn.contact(), after)
         text, more["da_xem_thu"] = words["xem_thu"], True
     else:
         if tapped == "MO:buoc":
-            lead.append(words["cac_buoc"]["cau"])
+            lead.append(turn.fill(words["cac_buoc"]["cau"]))
         # Lời mời của tin đầu; vừa gỡ băn khoăn xong thì thôi, kẻo lặp ý.
         text, buttons, more = ask(turn, after, sample, start or not asked and not scripted)
+        if paper or tapped == "MO:buoc" or topic == "thu_tuc":
+            buttons = [*buttons[:-1], *map(list, paper_buttons), buttons[-1]]
     text = "\n\n".join([*lead, text])
-    if turn.send(text, buttons, kind="mau_bai" if sample else "kich_ban") == outbox.SUPERSEDED:
+    error = turn.send(text, buttons, kind="mau_bai" if sample else "kich_ban")
+    if not error and tapped == "HS:gui" and paper:
+        turn.link_sent()
+    if error == outbox.SUPERSEDED:
         if sample:  # bài mẫu chưa tới khách: lượt sau làm lại
             turn.remember(anh="cho_ten")
         return ""
@@ -554,7 +593,9 @@ def finish(turn: Turn, sample: str | None = None, lead: str = "") -> None:
         contact = session.get(Contact, conversation.contact_id)
         enabled = session.get(Page, contact.page_id).auto_link and url.startswith("https://")
         blocker = link_blocker(session, contact, conversation) if enabled else ""
-    with_link = enabled and not blocker
+    in_lead = enabled and url in lead  # khách vừa bấm "Gửi hồ sơ ngay" ở lượt này
+    sent_before = facts.get("da_gui_link") or (in_lead and f"{utcnow().astimezone(VIETNAM):%H:%M ngày %d/%m}")
+    with_link = enabled and not blocker and not sent_before
     if with_link:
         text = f"{text}\n\n{turn.settings.onboarding_text.replace('{link}', url)}"
     # Mỗi lượt chỉ gửi được một tin, nên bài mẫu vừa sửa đi cùng câu xác nhận.
@@ -572,7 +613,9 @@ def finish(turn: Turn, sample: str | None = None, lead: str = "") -> None:
         summary = handoff.draft_summary(session, contact)
         now = utcnow().astimezone(VIETNAM)
         link = ""
-        if with_link and not error:
+        if sent_before and (facts.get("da_gui_link") or not error):
+            link = f"\nLink nộp hồ sơ: đã gửi lúc {sent_before}."
+        elif with_link and not error:
             link = f"\nLink nộp hồ sơ: đã gửi lúc {now:%H:%M ngày %d/%m}."
             session.add(AuditLog(action="tu_gui_link_ho_so", target=f"contact:{contact.id}"))
         elif enabled:
