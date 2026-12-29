@@ -37,6 +37,8 @@ phiếu ghi lý do để nhân viên Merchant hỏi thêm.
 - **Chuyển nhân viên mà chưa có SĐT thì xin số ngay trong tin chuyển** (Khanni, 29/12/2026), chỉ một lần. Không xin khi đã
   có số, vừa xin ở câu trước, khách chọn "Không gọi", hoặc khách không muốn. Khách không cho số vẫn được chuyển. Khách cho
   số thì agent báo đã nhận, lập phiếu, rồi ngừng.
+- Lập phiếu tay trên web khi chưa có SĐT: màn hình cảnh báo và có nút "Xin số trước", gửi đúng câu xin số ở trên. Nhân
+  viên vẫn lập phiếu được khi chưa có số.
 - **Khách vừa cho SĐT là lập phiếu và báo Merchant ngay**, dù còn thiếu điều khác. Agent vẫn hỏi tiếp.
 - Có thêm thông tin thì cập nhật chính phiếu đó, không báo lại. Khách chọn giờ gọi hoặc Merchant bấm
   "Tôi đã nhận phiếu" thì chuyển giai đoạn "Đã chuyển Merchant" và agent thôi hỏi.

@@ -59,7 +59,9 @@ i.ok { background: var(--okbg) !important; color: var(--ok) !important; font-wei
 .error, .alarm, .note, .tipnote, .done { display: flex; gap: .5rem; padding: .65rem .85rem; border-radius: 8px; background: var(--badbg); color: var(--bad); }
 .error { display: block; } .alarm { border-radius: 0; padding: .55rem 1.5rem; }
 .note { background: var(--needbg); color: #7c2d06; } .tipnote { display: block; background: var(--tint); color: var(--ink); } .done { background: var(--okbg); color: var(--ok); }
-main > .error, main > .note { margin-bottom: 1rem; }
+main > .error, main > .note, main > .done { margin-bottom: 1rem; }
+.panel.ask-phone { margin-bottom: 1rem; background: var(--needbg); } .ask-phone h2 { display: flex; gap: .5rem; align-items: center; color: #7c2d06; }
+.ask-phone blockquote { margin: .6rem 0 .8rem; padding: .6rem .85rem; background: #fff; border-radius: 8px; max-width: 70ch; }
 .empty, .hint { color: var(--soft); } form.stack + .hint { margin-top: .8rem; } .empty { padding: 2rem 1.5rem; }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; } .pad { padding: 1.3rem 1.4rem; }
 .person { display: flex; gap: .75rem; align-items: center; } .person small { display: block; }

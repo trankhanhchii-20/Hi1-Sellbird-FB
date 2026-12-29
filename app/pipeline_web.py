@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
-from app import handoff, stages
-from app.models import STAGES, AuditLog, Contact, Conversation, Handoff, Page, User, utcnow
+from app import flow, handoff, outbox, stages
+from app.models import STAGES, AuditLog, Contact, Conversation, Draft, Handoff, Message, Page, User, utcnow
+from app.policy import refusal
 from app.security import decrypt
 from app.web import CALL_TIMES, check_csrf, csrf_token, current_user, dossier_of, inbox_user, templates
 
@@ -57,8 +58,74 @@ def move(request: Request, contact_id: int, to: str = Form(""), reason: str = Fo
     return RedirectResponse("/pipeline" + (f"?{urlencode({'loi': error})}" if error else ""), status_code=303)
 
 
+def phone_blocker(session, contact: Contact, conversation: Conversation, page: Page, words: str) -> str:
+    """Vì sao không gửi được câu xin số lúc này; "" nghĩa là gửi được."""
+    facts = contact.facts or {}
+    if contact.phone_enc:
+        return "Khách đã cho số điện thoại."
+    if contact.erased_at or facts.get("yeu_cau_xoa"):
+        return "Khách đã yêu cầu xóa dữ liệu."
+    if facts.get("flow_off") == "khong_muon":
+        return "Khách tỏ ý không muốn, nên không xin thêm."
+    last = session.scalar(select(Message).where(Message.conversation_id == conversation.id)
+                          .order_by(Message.created_at.desc(), Message.id.desc()).limit(1))
+    sending = session.scalar(select(Draft.id).where(
+        Draft.conversation_id == conversation.id, Draft.status.in_(("cho_duyet", "dang_gui")),
+        Draft.text == words).limit(1))
+    if sending or last and last.direction == "out" and words in last.text:
+        return "Đã xin số, đang chờ khách trả lời."
+    return refusal(contact, conversation, page, auto=False)
+
+
+@router.post("/lien-he/{contact_id}/xin-so")
+def ask_phone(request: Request, contact_id: int, csrf: str = Form(""), user: User = Depends(inbox_user)):
+    """Nhân viên bấm "Xin số trước": gửi đúng câu đã duyệt, rồi để agent nhận số như thường."""
+    check_csrf(request, csrf)
+    state = request.app.state
+    script = flow.load(state.settings.flow_path)
+    words = script["xin_so_khi_chuyen"]
+
+    def back(**message: str) -> RedirectResponse:
+        return RedirectResponse(f"/lien-he/{contact_id}/ban-giao?{urlencode(message)}", status_code=303)
+
+    with state.sessions() as session:
+        # Khóa để bấm hai lần liền không gửi hai tin.
+        conversation = session.scalar(select(Conversation).where(Conversation.contact_id == contact_id)
+                                      .with_for_update())
+        if conversation is None:
+            raise HTTPException(404)
+        contact = session.get(Contact, contact_id)
+        page = session.get(Page, contact.page_id)
+        blocker = phone_blocker(session, contact, conversation, page, words)
+        if blocker:
+            return back(loi=blocker)
+        draft = Draft(conversation_id=conversation.id, text=words, kind="kich_ban", needs_human=False,
+                      quick_replies=script["hoi"]["sdt"]["nut"], reason="Nhân viên bấm Xin số trước.")
+        session.add(draft)
+        session.commit()
+        draft_id, automatic = draft.id, page.auto_flow and not page.auto_send_paused
+    error = outbox.deliver(state.sessions, state.settings, draft_id, user_id=user.id, sender=state.sender)
+    with state.sessions() as session:
+        if error in ("", outbox.RETRYING):
+            contact = session.get(Contact, contact_id, with_for_update=True)
+            if not contact.erased_at:
+                contact.facts = dict(contact.facts or {}) | {"asked": flow.ASK_PHONE}
+        else:
+            draft = session.get(Draft, draft_id)
+            if draft.status == "cho_duyet":  # không để lại bản soạn chờ duyệt mà không ai cần
+                draft.status = "da_bo"
+        session.commit()
+    if error:
+        return back(loi=error)
+    return back(xong="Đã gửi câu xin số. " + (
+        "Khách cho số thì app tự lập phiếu và báo nhân viên Merchant, bạn không phải lập tay." if automatic
+        else "Khách cho số rồi thì quay lại đây lập phiếu."))
+
+
 @router.get("/lien-he/{contact_id}/ban-giao")
-def handoff_form(request: Request, contact_id: int, loi: str = "", user: User = Depends(inbox_user)):
+def handoff_form(request: Request, contact_id: int, loi: str = "", xong: str = "",
+                 user: User = Depends(inbox_user)):
+    words = flow.load(request.app.state.settings.flow_path)["xin_so_khi_chuyen"]
     with request.app.state.sessions() as session:
         contact = session.get(Contact, contact_id)
         if contact is None:
@@ -66,9 +133,12 @@ def handoff_form(request: Request, contact_id: int, loi: str = "", user: User = 
         summary = handoff.draft_summary(session, contact)
         merchants = list(session.scalars(select(User).where(User.role == "merchant", User.active)))
         chosen = handoff.page_merchant(session, contact)
+        conversation = session.scalar(select(Conversation).where(Conversation.contact_id == contact_id))
+        blocker = phone_blocker(session, contact, conversation, session.get(Page, contact.page_id), words)
     return templates.TemplateResponse(request, "handoff_new.html", {
         "contact": contact, "summary": summary, "merchants": merchants, "chosen": chosen,
-        "checklist": handoff.CHECKLIST, "segments": handoff.SEGMENTS, "error": loi[:200], "csrf": csrf_token(request)})
+        "checklist": handoff.CHECKLIST, "segments": handoff.SEGMENTS, "ask": words, "blocker": blocker,
+        "error": loi[:200], "done": xong[:200], "csrf": csrf_token(request)})
 
 
 @router.post("/lien-he/{contact_id}/ban-giao")

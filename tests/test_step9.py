@@ -9,7 +9,7 @@ from test_step6 import Bot, Chat, shop  # noqa: F401
 from test_web import login
 
 from app import notify, reminders
-from app.models import Consent, Contact, Conversation, Handoff, Job, utcnow
+from app.models import Consent, Contact, Conversation, Draft, Handoff, Job, utcnow
 
 PHONE = "0912345678"
 
@@ -198,3 +198,47 @@ def test_no_business_registration_also_asks_for_the_phone(shop, client, told):  
     chat.start()
     chat.tap("SP:dac_san")
     assert "điều kiện đăng ký" in chat.tap("DKKD:chua") and "Zalo" in chat.sender.sent[-1]
+
+
+def ask_form(client, cid=1):
+    login(client, "ad@example.com")
+    page = client.get(f"/lien-he/{cid}/ban-giao").text
+    return page, page.split('name="csrf" value="')[1].split('"')[0]
+
+
+def test_manual_ticket_warns_and_asks_for_the_phone_first(shop, client, told):  # noqa: F811
+    chat = Chat(shop, client)
+    chat.sender = sender = shop.state.sender
+    chat.start()
+    page, token = ask_form(client)
+    assert "Chưa có số điện thoại" in page and "Vẫn lập phiếu, chưa có số" in page and "Xin số trước" in page
+    assert client.post("/lien-he/1/xin-so", data={"csrf": "sai"}).status_code == 403
+    done = client.post("/lien-he/1/xin-so", data={"csrf": token}).text
+    assert len(sender.sent) == 2 and "Zalo" in sender.sent[1] and sender.buttons[-1] == ["user_phone_number"]
+    assert "app tự lập phiếu" in done and "đang chờ khách" in done and "Xin số trước" not in done
+    assert "đang chờ khách" in client.post("/lien-he/1/xin-so", data={"csrf": token}).text
+    assert len(sender.sent) == 2  # bấm lại không gửi tin thứ hai
+    chat.type(PHONE)
+    assert told == [1] and "Zalo" in one(shop, Consent).text_shown
+    page, _ = ask_form(client)
+    assert "Chưa có số điện thoại" not in page and "Lập phiếu và báo Merchant" in page
+
+
+def test_phone_is_not_asked_when_it_should_not_be(shop, client, told):  # noqa: F811
+    chat = Chat(shop, client, Bot({"phiền": {"khong_muon": True}}))
+    chat.start()
+    chat.type("phiền quá")
+    page, token = ask_form(client)
+    assert "không muốn" in page and "Xin số trước" not in page
+    client.post("/lien-he/1/xin-so", data={"csrf": token})
+    assert shop.state.sender.sent == []
+
+
+def test_phone_cannot_be_asked_after_24_hours(shop, client, told):  # noqa: F811
+    Chat(shop, client).start()
+    with shop.state.sessions() as session:
+        session.get(Conversation, 1).window_expires_at = utcnow() - timedelta(minutes=1)
+        session.commit()
+    page, token = ask_form(client)
+    assert "24 giờ" in page and "24 giờ" in client.post("/lien-he/1/xin-so", data={"csrf": token}).text
+    assert shop.state.sender.sent == [] and [d for d in every(shop, Draft) if d.status == "cho_duyet"] == []

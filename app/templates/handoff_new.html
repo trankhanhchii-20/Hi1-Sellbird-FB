@@ -4,7 +4,13 @@
 <header><a class="backlink show" href="/pipeline" aria-label="Về Pipeline">{{ icon("back") }}</a><div><h1>Chuyển nhà bán cho Merchant</h1><p>Sau khi chuyển, agent ngừng tự gửi tin cho người này.</p></div></header>
 <main>
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
-  {% if not contact.phone_enc %}<p class="note">{{ icon("alert") }}Chưa có SĐT. Nhân viên Merchant sẽ chỉ liên hệ được qua Messenger.</p>{% endif %}
+  {% if done %}<p class="done">{{ icon("check") }}{{ done }}</p>{% endif %}
+  {% if not contact.phone_enc %}<section class="panel pad ask-phone">
+    <h2>{{ icon("alert") }}Chưa có số điện thoại</h2>
+    <p>Lập phiếu bây giờ thì nhân viên Merchant chỉ liên hệ được qua Messenger.{% if not blocker %} Bấm "Xin số trước" thì khách nhận tin này:{% endif %}</p>
+    {% if blocker %}<p class="hint">{{ blocker }}</p>{% else %}<blockquote>{{ ask }}</blockquote>
+    <form method="post" action="/lien-he/{{ contact.id }}/xin-so"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">{{ icon("send") }}Xin số trước</button></form>{% endif %}
+  </section>{% endif %}
   <form method="post" class="split">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <div class="stack panel pad"><label>Tóm tắt (sửa trước khi gửi, điền dòng "Nhu cầu")<textarea name="summary" rows="18" required>{{ summary }}</textarea></label></div>
@@ -14,7 +20,7 @@
       <fieldset><legend>Giấy tờ, thông tin đã có</legend>
         {% for k, l in checklist.items() %}<label class="check"><input type="checkbox" name="items" value="{{ k }}"> {{ l }}</label>{% endfor %}
       </fieldset>
-      <button class="primary">{{ icon("move") }}Lập phiếu và báo Merchant</button>
+      <button {% if contact.phone_enc %}class="primary"{% endif %}>{{ icon("move") }}{{ "Lập phiếu và báo Merchant" if contact.phone_enc else "Vẫn lập phiếu, chưa có số" }}</button>
     </div>
   </form>
 </main>
