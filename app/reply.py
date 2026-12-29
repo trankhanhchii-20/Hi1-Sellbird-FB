@@ -1,6 +1,7 @@
 """Việc "trả lời": phân loại, chọn câu mẫu hoặc soạn, rồi để người duyệt hay tự gửi."""
 
 import logging
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -216,6 +217,16 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
         if opt_out_level(last.text) == "mo_ho":
             flag(sessions, conversation_id, "Câu có thể là từ chối. Người đọc rồi quyết định.")
             return
+        # Agent vừa xin số lúc chuyển nhân viên và chưa có ai khác nhắn xen vào.
+        previous = next((m for m in reversed(messages) if m.direction == "out"), None)
+        awaited = bool(page.auto_flow and not page.auto_send_paused and contact.phone_enc and previous
+                       and (contact.facts or {}).get("asked") == flow.ASK_PHONE
+                       and flow.load(settings.flow_path)["xin_so_khi_chuyen"] in previous.text)
+        turn = flow.Turn(sessions, settings, brain, conversation_id, last.id, sender, save_draft)
+        if awaited and all(m.payload == "PHONE" or re.fullmatch(r"[\s+\d().-]+", m.text) for m in trailing):
+            turn.ticket()
+            turn.got_phone()
+            return
         result = classify()
         with sessions() as session:
             row = session.get(Contact, contact.id)
@@ -232,6 +243,9 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
             return
         if category == "nguoi_mua":
             flag(sessions, conversation_id, "Người mua: chuyển CSKH.")
+            return
+        if awaited and not (result.khong_muon or result.la_cau_hoi or result.needs_human):
+            turn.got_phone()
             return
         fields = compose(sessions, settings, brain, conversation_id, page, stage, history, docs, question,
                          result)

@@ -1,5 +1,6 @@
 """Có SĐT là báo Merchant ngay; mỗi nhà bán chỉ một phiếu, báo một lần."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -134,3 +135,66 @@ def test_failed_notice_is_announced_again_when_complete(shop, client, monkeypatc
     chat.type(PHONE)
     chat.tap("GIO:sang_mai")
     assert len([j for j in every(shop, Job) if j.kind == "bao_merchant"]) == 2 and len(every(shop, Handoff)) == 1
+
+
+def staff_wanted(shop, client, bot=None):  # noqa: F811
+    chat = Chat(shop, client, bot)
+    chat.start()
+    chat.tap("NHAN_VIEN")
+    return chat
+
+
+def test_staff_button_asks_for_the_phone_once(shop, client, told):  # noqa: F811
+    chat = staff_wanted(shop, client)
+    sent = chat.sender.sent[-1]
+    assert "chuyển nhân viên" in sent and "Zalo" in sent and len(re.findall(r"\bạ\b", sent)) == 1
+    assert chat.sender.buttons[-1] == ["user_phone_number"] and told == []
+    assert one(shop, Conversation).needs_human and "Chưa có số" in one(shop, Conversation).note
+    count = len(chat.sender.sent)
+    assert "nhận được số" in chat.type(PHONE) and len(chat.sender.sent) == count + 1
+    assert told == [one(shop, Handoff).id] and "Zalo" in one(shop, Consent).text_shown
+    assert one(shop, Conversation).needs_human
+    chat.type("cảm ơn em")
+    assert len(chat.sender.sent) == count + 1 and told == [1]
+
+
+def test_phone_in_a_sentence_is_confirmed(shop, client, told):  # noqa: F811
+    chat = staff_wanted(shop, client)
+    assert "nhận được số" in chat.type(f"zalo chị là {PHONE} nhé") and told == [1]
+
+
+def test_shared_phone_button_is_confirmed(shop, client, told):  # noqa: F811
+    chat = staff_wanted(shop, client)
+    assert "nhận được số" in chat.tap("+84912345678", title="+84912345678") and told == [1]
+
+
+def test_phone_with_a_question_waits_for_staff(shop, client, told):  # noqa: F811
+    chat = staff_wanted(shop, client, Bot({"hoa hồng": {"la_cau_hoi": True, "needs_human": True}}))
+    chat.type(f"{PHONE}, hoa hồng bao nhiêu")
+    assert told == [1] and "nhận được số" not in chat.sender.sent[-1] and one(shop, Conversation).needs_human
+
+
+def test_known_phone_is_not_asked_again(shop, client, told):  # noqa: F811
+    chat = to_phone(shop, client)
+    chat.type(PHONE)
+    assert "số điện thoại" not in chat.tap("NHAN_VIEN") and "chuyển nhân viên" in chat.sender.sent[-1]
+
+
+def test_phone_just_asked_is_not_asked_twice(shop, client, told):  # noqa: F811
+    chat = to_phone(shop, client)
+    assert "số điện thoại" not in chat.tap("NHAN_VIEN") and "chuyển nhân viên" in chat.sender.sent[-1]
+
+
+def test_no_auto_thanks_when_staff_already_talks(shop, client, told):  # noqa: F811
+    chat = staff_wanted(shop, client)
+    say(shop, client, "Chào chị, em là Lan bên Hi1", mid="echo", is_echo=True)
+    count = len(chat.sender.sent)
+    chat.type(PHONE)
+    assert told == [1] and len(chat.sender.sent) == count
+
+
+def test_no_business_registration_also_asks_for_the_phone(shop, client, told):  # noqa: F811
+    chat = Chat(shop, client)
+    chat.start()
+    chat.tap("SP:dac_san")
+    assert "điều kiện đăng ký" in chat.tap("DKKD:chua") and "Zalo" in chat.sender.sent[-1]

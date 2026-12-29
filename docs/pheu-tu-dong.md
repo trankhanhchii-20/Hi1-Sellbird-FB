@@ -34,6 +34,9 @@ phiếu ghi lý do để nhân viên Merchant hỏi thêm.
 - Khách hỏi ngang: trả lời trước, rồi hỏi một điều còn thiếu.
 - Không theo: hỏi lại tối đa 2 lần, sau đó chuyển nhân viên.
 - Ngừng ngay khi khách bấm "Gặp nhân viên", tỏ ý không muốn, nhắn "Dừng", hoặc nhân viên nhắn từ Page.
+- **Chuyển nhân viên mà chưa có SĐT thì xin số ngay trong tin chuyển** (Khanni, 29/12/2026), chỉ một lần. Không xin khi đã
+  có số, vừa xin ở câu trước, khách chọn "Không gọi", hoặc khách không muốn. Khách không cho số vẫn được chuyển. Khách cho
+  số thì agent báo đã nhận, lập phiếu, rồi ngừng.
 - **Khách vừa cho SĐT là lập phiếu và báo Merchant ngay**, dù còn thiếu điều khác. Agent vẫn hỏi tiếp.
 - Có thêm thông tin thì cập nhật chính phiếu đó, không báo lại. Khách chọn giờ gọi hoặc Merchant bấm
   "Tôi đã nhận phiếu" thì chuyển giai đoạn "Đã chuyển Merchant" và agent thôi hỏi.

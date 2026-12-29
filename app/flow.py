@@ -21,6 +21,7 @@ from app.textutil import find_phone, fold, needs_human_topic, opt_out_level, reg
 
 log = logging.getLogger("hi1.flow")
 
+ASK_PHONE = "sdt_khi_chuyen"  # facts["asked"] sau câu xin số lúc chuyển nhân viên
 CLOSING = ("dkkd", "sdt", "gio")  # nhịp 3, mỗi lượt hỏi một điều
 MAX_PULLS = 2
 MAX_FIXES = 3  # làm lại bài mẫu quá số lần này thì chuyển nhân viên
@@ -135,11 +136,11 @@ def sync_ticket(session, contact: Contact, script: dict, create: bool = True) ->
             return
     if facts.get("gio_goi") == "khong_goi":
         contact.consent_at = None
-    elif contact.consent_at is None and facts.get("asked") == "sdt":
-        # Câu xin số đã nói rõ: số dùng để nhân viên Hi1 gọi.
+    elif contact.consent_at is None and facts.get("asked") in ("sdt", ASK_PHONE):
+        # Câu xin số đã nói rõ: số dùng để nhân viên Hi1 liên hệ.
         contact.consent_at = utcnow()
-        session.add(Consent(contact_id=contact.id, purpose="goi_huong_dan_mo_shop",
-                            text_shown=script["hoi"]["sdt"]["cau"]))
+        shown = script["hoi"]["sdt"]["cau"] if facts["asked"] == "sdt" else script["xin_so_khi_chuyen"]
+        session.add(Consent(contact_id=contact.id, purpose="goi_huong_dan_mo_shop", text_shown=shown))
     caution = CAUTION.get("khong_goi" if facts.get("gio_goi") == "khong_goi" else facts.get("flow_off"))
     lines = [caution or "Hẹn gọi: khách chưa chọn giờ."]
     if not contact.consent_at and not caution:
@@ -227,6 +228,27 @@ class Turn:
             return
         self.flag(note)
 
+    def hand_over(self, reason: str, note: str, text: str) -> None:
+        """Chuyển nhân viên. Chưa có số thì xin luôn trong tin này, một lần; khách không cho vẫn được chuyển."""
+        contact = self.contact()
+        if contact.phone_enc or (contact.facts or {}).get("asked") == "sdt":  # vừa xin số mà khách chưa cho
+            self.stop(reason, note, text)
+            return
+        self.remember(flow_off=reason)
+        ask = self.script["xin_so_khi_chuyen"]
+        error = self.send(f"{text} {ask}", self.script["hoi"]["sdt"]["nut"])
+        if error == outbox.SUPERSEDED:
+            return
+        if not error:
+            self.remember(asked=ASK_PHONE)
+        self.flag(f"{note} Chưa có số điện thoại.")
+
+    def got_phone(self) -> None:
+        """Khách cho số sau khi đã được chuyển: báo đã nhận. Phiếu đã lập ở sync_ticket."""
+        self.remember(asked="da_co_so")
+        if self.send(self.script["da_nhan_so"]) != outbox.SUPERSEDED:
+            self.flag("Khách đã cho số điện thoại, chờ nhân viên liên hệ.")
+
     def last_image(self) -> str:
         with self.sessions() as session:
             return session.scalar(select(Message.image_url).where(
@@ -286,7 +308,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
     asked, words = had.get("asked"), turn.words
 
     if "NHAN_VIEN" in payloads:
-        turn.stop("nhan_vien", "Khách muốn gặp nhân viên.", turn.script["chuyen_nhan_vien"])
+        turn.hand_over("nhan_vien", "Khách muốn gặp nhân viên.", turn.script["chuyen_nhan_vien"])
         return ""
 
     other_product, topic, tapped = False, "", ""
@@ -324,7 +346,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
             turn.stop("khong_muon", "Khách không muốn hoặc đang bực. Agent đã ngừng hỏi.")
             return ""
         if result.gap_nhan_vien:
-            turn.stop("nhan_vien", "Khách muốn gặp nhân viên.", turn.script["chuyen_nhan_vien"])
+            turn.hand_over("nhan_vien", "Khách muốn gặp nhân viên.", turn.script["chuyen_nhan_vien"])
             return ""
         heard = {"san_pham": result.san_pham, "tinh": result.tinh, "gia": result.gia,
                  "nguoi_quyet_dinh": result.nguoi_quyet_dinh,
@@ -355,7 +377,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
             fix = "co"  # vừa hỏi "cần sửa chỗ nào" nên câu này là lời sửa
     fixes = int(facts.get("lan_sua") or 0) + int(fix != "khong" and tapped != "MAU:sua")
     if fixes > MAX_FIXES and fix != "khong":
-        turn.stop("sua_mau", "Khách vẫn báo bài mẫu sai: nhân viên sửa giúp.", turn.script["chuyen_nhan_vien"])
+        turn.hand_over("sua_mau", "Khách vẫn báo bài mẫu sai: nhân viên sửa giúp.", turn.script["chuyen_nhan_vien"])
         return ""
     if (image and facts.get("anh") != "da_gui_mau") or facts.get("anh") == "cho_ten" or fix == "co":
         if product_name(facts):
@@ -370,7 +392,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
 
     facts = turn.contact().facts or {}
     if facts.get("dkkd") == "chua":
-        turn.stop("chua_dkkd", "Chưa có đăng ký kinh doanh: nhân viên tư vấn.", turn.script["chua_dang_ky"])
+        turn.hand_over("chua_dkkd", "Chưa có đăng ký kinh doanh: nhân viên tư vấn.", turn.script["chua_dang_ky"])
         return ""
     if facts.get("gio_goi") == "khong_goi":
         turn.stop("khong_goi", "Khách không muốn gọi điện, trả lời qua Messenger.",

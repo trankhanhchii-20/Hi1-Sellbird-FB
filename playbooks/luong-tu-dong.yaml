@@ -20,6 +20,9 @@ hoi:
 san_pham_khac: "Dạ mình nhắn tên sản phẩm giúp em ạ."
 chao: "Dạ em chào mình, em là trợ lý tự động của Hi1."
 chuyen_nhan_vien: "Dạ em chuyển nhân viên Hi1 ạ. Nhân viên trả lời mình trong giờ làm việc."
+# Chuyển nhân viên mà chưa có số thì nối câu này vào sau, chỉ xin một lần (Khanni, 29/12/2026).
+xin_so_khi_chuyen: "Mình cho em số điện thoại để được liên hệ nhanh nhất qua Zalo hoặc gọi điện ạ. Số này chỉ dùng để hỗ trợ mở gian hàng."
+da_nhan_so: "Dạ em nhận được số rồi. Nhân viên Hi1 sẽ liên hệ mình qua Zalo hoặc gọi điện trong giờ làm việc ạ."
 chua_dang_ky: "Dạ em ghi nhận ạ. Nhân viên Hi1 sẽ tư vấn mình về điều kiện đăng ký trong giờ làm việc."
 hoan_tat: "Dạ em đã ghi nhận. Nhân viên Hi1 sẽ gọi mình {gio} ạ."
 nhac: "Dạ em nhắc lại để mình không lỡ ạ. Không muốn nhận tin nữa thì mình nhắn Dừng giúp em."

@@ -86,6 +86,8 @@ Mục tiêu là đủ thông tin để nhân viên Merchant gọi. Điều nào 
 | N3.3 | Đã có số | Hi1 gọi mình lúc nào tiện ạ? Chọn giờ là mình đồng ý để Hi1 gọi. | Sáng mai, Chiều mai, Tối mai, Không gọi |
 | N3.4 | Đã chọn giờ | Dạ em đã ghi nhận. Nhân viên Hi1 sẽ gọi mình [GIỜ ĐÃ CHỌN] ạ. | Kèm link nộp hồ sơ nếu đủ điều kiện D1 |
 | N3.5 | Chưa có đăng ký kinh doanh | Dạ em ghi nhận ạ. Nhân viên Hi1 sẽ tư vấn mình về điều kiện đăng ký trong giờ làm việc. | Chuyển nhân viên (C9b) |
+| N3.6 | Chuyển nhân viên (khách bấm "Gặp nhân viên Hi1", chưa có đăng ký kinh doanh, sửa bài mẫu quá 3 lần) mà chưa có số | [Câu chuyển nhân viên] Mình cho em số điện thoại để được liên hệ nhanh nhất qua Zalo hoặc gọi điện ạ. Số này chỉ dùng để hỗ trợ mở gian hàng. | Gửi số điện thoại |
+| N3.7 | Vừa cho số sau N3.6 | Dạ em nhận được số rồi. Nhân viên Hi1 sẽ liên hệ mình qua Zalo hoặc gọi điện trong giờ làm việc ạ. | Lập phiếu, báo nhân viên Merchant |
 
 Nhà bán cho số điện thoại ở nhịp nào thì phiếu cũng được lập và báo nhân viên Merchant ngay.
 
