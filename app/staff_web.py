@@ -6,13 +6,13 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
-from app.models import AuditLog, Page, User
+from app.models import ROLE_NAMES, AuditLog, Page, User
 from app.security import hash_password
 from app.web import check_csrf, csrf_token, current_user, templates
 
 router = APIRouter()
 # Tài khoản quản trị chỉ tạo và khóa bằng dòng lệnh, để không ai tự khóa mình hay cấp quyền nhầm ở đây.
-ROLE_LABELS = {"merchant": "Nhân viên Merchant", "seller_dev": "Chăm nhà bán"}
+ROLE_LABELS = {role: ROLE_NAMES[role] for role in ("merchant", "seller_dev", "ceo")}
 MIN_PASSWORD = 12
 
 
@@ -83,7 +83,7 @@ def add(request: Request, email: str = Form(""), name: str = Form(""), role: str
 @router.post("/nhan-vien/phu-trach")
 def assign(request: Request, page_id: int = Form(...), merchants: list[int] = Form([]), notify: str = Form("cham"),
            csrf: str = Form(""), user: User = Depends(admin_user)):
-    """Các nhân viên Merchant phụ trách một Page. Ai nhận từng phiếu là do Chăm nhà bán giao."""
+    """Các nhân viên Merchant phụ trách một Page. Ai nhận từng phiếu là do CSKH giao."""
     check_csrf(request, csrf)
     with request.app.state.sessions() as session:
         page = session.get(Page, page_id)

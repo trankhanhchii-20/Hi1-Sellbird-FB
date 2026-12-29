@@ -14,7 +14,7 @@
       {% if h.accepted_at %}<p class="taken">{{ icon("check") }}Đã nhận lúc {{ h.accepted_at|gio }}.</p>
       {% elif can_accept %}
       <form method="post" action="/ban-giao/{{ h.id }}/nhan"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Tôi đã nhận phiếu</button></form>
-      {% elif not h.assignee_id %}<p>{{ "Đã báo cả đội nhân viên Merchant, ai nhận trước thì phụ trách." if page.notify_team else "Phiếu đang chờ Chăm nhà bán phân." }}</p>
+      {% elif not h.assignee_id %}<p>{{ "Đã báo cả đội nhân viên Merchant, ai nhận trước thì phụ trách." if page.notify_team else "Phiếu đang chờ CSKH phân." }}</p>
       {% else %}<p>Đang chờ {{ assignee.name or assignee.email }} nhận.</p>{% endif %}
     </div>
     <div class="panel pad"><h2>Tóm tắt</h2>

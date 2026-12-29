@@ -50,8 +50,8 @@ phiếu ghi lý do để nhân viên Merchant hỏi thêm.
 Admin chọn ở mục **Nhân viên**: thêm tài khoản, gắn mã Zalo của từng người, chọn các nhân viên Merchant phụ trách từng
 Page (nhiều người cho một Page), và phiếu mới báo cho ai:
 
-- **Chăm nhà bán** (mặc định): họ mở mục **Bàn giao**, giao từng phiếu cho một nhân viên Merchant.
-- **Cả đội nhân viên Merchant của Page**: ai bấm nhận trước thì phụ trách; Chăm nhà bán vẫn giao hoặc chuyển được.
+- **CSKH** (mặc định): họ mở mục **Bàn giao**, giao từng phiếu cho một nhân viên Merchant.
+- **Cả đội nhân viên Merchant của Page**: ai bấm nhận trước thì phụ trách; CSKH vẫn giao hoặc chuyển được.
 
 Người được giao nhận Zalo rồi bấm nhận phiếu. Không ai trong nhóm được báo có Zalo, hoặc Zalo lỗi, thì báo danh sách
 chung (`ZALO_CHAT_IDS`, rồi email). Lấy mã Zalo: nhân viên nhắn "chào" cho bot, admin bấm

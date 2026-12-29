@@ -18,6 +18,7 @@ from app.web import (
     current_user,
     dossier_of,
     inbox_user,
+    overview_user,
     templates,
 )
 
@@ -25,7 +26,7 @@ router = APIRouter()
 
 
 @router.get("/pipeline")
-def board(request: Request, loi: str = "", user: User = Depends(inbox_user)):
+def board(request: Request, loi: str = "", user: User = Depends(overview_user)):
     columns = {key: [] for key in STAGES}
     with request.app.state.sessions() as session:
         rows = session.execute(
@@ -43,8 +44,8 @@ def board(request: Request, loi: str = "", user: User = Depends(inbox_user)):
                 "needs_human": conversation.needs_human,
                 "proposed": contact.proposed_stage, "locked": bool(contact.opted_out_at)})
     return templates.TemplateResponse(request, "pipeline.html", {
-        "user": user, "columns": columns, "stages": STAGES, "reasons": stages.LOST_REASONS,
-        "lost": stages.LOST_STAGES, "error": loi[:200], "csrf": csrf_token(request)})
+        "user": user, "can_edit": user.role in INBOX_ROLES, "columns": columns, "stages": STAGES,
+        "reasons": stages.LOST_REASONS, "lost": stages.LOST_STAGES, "error": loi[:200], "csrf": csrf_token(request)})
 
 
 @router.post("/lien-he/{contact_id}/giai-doan")
@@ -193,13 +194,15 @@ def handoffs(request: Request, loi: str = "", xong: str = "", user: User = Depen
                  for h, c, p, owner in rows]
     return templates.TemplateResponse(request, "handoffs.html", {
         "user": user, "items": [i for i in items if not i["waiting"]],
-        "waiting": [i for i in items if i["waiting"]], "can_move": can_move,
+        "waiting": [i for i in items if i["waiting"]], "can_move": can_move, "can_open": user.role != "ceo",
         "error": loi[:200], "done": xong[:200], "csrf": csrf_token(request)})
 
 
 @router.get("/ban-giao/{handoff_id}")
 def handoff_detail(request: Request, handoff_id: int, loi: str = "", xong: str = "",
                    user: User = Depends(current_user)):
+    if user.role == "ceo":
+        raise HTTPException(403, "CEO xem danh sách phiếu, không mở thông tin liên hệ của khách.")
     state = request.app.state
     with state.sessions() as session:
         ticket = session.get(Handoff, handoff_id)
@@ -238,7 +241,7 @@ def accept(request: Request, handoff_id: int, csrf: str = Form(""), user: User =
         page = session.get(Page, session.get(Contact, ticket.contact_id).page_id)
         if not ticket.accepted_at:
             if not handoff.may_accept(session, ticket, page, user):
-                raise HTTPException(403, "Phiếu này không giao cho bạn. Chăm nhà bán sẽ phân phiếu.")
+                raise HTTPException(403, "Phiếu này không giao cho bạn. CSKH sẽ phân phiếu.")
             if user.role == "merchant":
                 ticket.assignee_id = user.id  # phiếu báo cả đội: ai nhận trước thì phụ trách
             ticket.accepted_at, ticket.accepted_by = utcnow(), user.id

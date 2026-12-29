@@ -81,8 +81,8 @@ def send_email(settings, subject: str, body: str, smtp=smtplib.SMTP, to: str | N
 
 def notify(settings, handoff_id: int, zalo=send_zalo, email=send_email, own_chats: tuple = (),
            who: str = "người phụ trách", waiting: bool = False) -> tuple[bool, str]:
-    """(đã tới được ai đó chưa, mô tả kết quả). own_chats: Zalo của `who`. waiting: phiếu cần Chăm nhà
-    bán phân. Không tới ai trong số đó thì báo nhóm chung."""
+    """(đã tới được ai đó chưa, mô tả kết quả). own_chats: Zalo của `who`. waiting: phiếu cần CSKH phân.
+    Không tới ai trong số đó thì báo nhóm chung."""
     link = f"{settings.public_url.rstrip('/')}/ban-giao/{handoff_id}"
     what = f"phiếu #{handoff_id} chờ phân cho nhân viên Merchant" if waiting else \
         f"phiếu bàn giao nhà bán #{handoff_id}"
@@ -111,7 +111,7 @@ def alert(settings, text: str, zalo=send_zalo, email=send_email) -> bool:
 
 
 def recipients(session: Session, ticket: Handoff) -> tuple[str, list[User], bool]:
-    """(gọi là gì, những ai, có cần phân không): người được giao, cả đội của Page, hoặc Chăm nhà bán."""
+    """(gọi là gì, những ai, có cần phân không): người được giao, cả đội của Page, hoặc CSKH."""
     if ticket.assignee_id:
         owner = session.get(User, ticket.assignee_id)
         return "người phụ trách", [owner] if owner.active else [], False
@@ -119,7 +119,7 @@ def recipients(session: Session, ticket: Handoff) -> tuple[str, list[User], bool
     if page.notify_team:
         return "đội nhân viên Merchant", handoff_rules.page_team(session, page), False
     carers = session.scalars(select(User).where(User.role == "seller_dev", User.active).order_by(User.id))
-    return "Chăm nhà bán", list(carers), True
+    return "CSKH", list(carers), True
 
 
 def run_job(sessions: sessionmaker, settings, job_id: int, handoff_id: int) -> None:

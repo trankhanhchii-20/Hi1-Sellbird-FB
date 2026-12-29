@@ -5,12 +5,13 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from app import comments, hub
 from app.meta.parse import clean_ref
-from app.models import AuditLog, Comment, CtaRef, Page, User, utcnow
-from app.web import check_csrf, csrf_token, inbox_user, templates
+from app.models import AuditLog, Comment, CtaRef, Handoff, Page, User, utcnow
+from app.web import INBOX_ROLES, check_csrf, csrf_token, inbox_user, overview_user, templates
 
 router = APIRouter()
 
@@ -87,16 +88,29 @@ def charts(rows: list[dict], totals: dict, names: dict) -> dict:
             "refused": _percent(totals["opted_out"], totals["new_leads"])}
 
 
+def ticket_load(session: Session) -> dict:
+    """Phiếu đang ở đâu: chờ phân, và mỗi nhân viên Merchant đang giữ bao nhiêu."""
+    taken = func.count(Handoff.accepted_at)
+    rows = session.execute(select(User, func.count(Handoff.id), taken).join(Handoff, Handoff.assignee_id == User.id)
+                           .group_by(User.id).order_by(func.count(Handoff.id).desc(), User.id)).all()
+    free = session.scalar(select(func.count(Handoff.id)).where(
+        Handoff.assignee_id.is_(None), Handoff.accepted_at.is_(None)))
+    return {"free": free, "people": [{"name": u.name or u.email, "given": given, "taken": done, "open": given - done}
+                                     for u, given, done in rows]}
+
+
 @router.get("/so-lieu")
-def numbers(request: Request, loi: str = "", user: User = Depends(inbox_user)):
+def numbers(request: Request, loi: str = "", user: User = Depends(overview_user)):
     state = request.app.state
     with state.sessions() as session:
         rows = hub.compute(session, state.settings.encryption_key)
         refs = list(session.scalars(select(CtaRef).order_by(CtaRef.id.desc())))
         pages = list(session.scalars(select(Page).order_by(Page.name)))
+        work = ticket_load(session)
     totals = {field: sum(r[field] for r in rows) for field in hub.FIELDS}
     names = {r.ref: r.campaign for r in refs}
     return templates.TemplateResponse(request, "numbers.html", {
+        "can_edit": user.role in INBOX_ROLES, "work": work,
         "rows": rows[::-1][:200], "totals": totals, "charts": charts(rows, totals, names),
         "fields": hub.FIELDS, "refs": refs, "pages": pages,
         "hub": hub.state(state.sessions), "error": loi[:200], "csrf": csrf_token(request)})

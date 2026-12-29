@@ -5,9 +5,9 @@
   <section class="col {{ key }}" data-stage="{{ key }}">
     <h2>{{ stages[key] }} <small>{{ columns[key]|length }}</small></h2>
     {% for c in columns[key] %}
-    {% set movable = not c.locked and key != "da_chuyen_merchant" %}
+    {% set movable = can_edit and not c.locked and key != "da_chuyen_merchant" %}
     <article {% if movable %}draggable="true"{% endif %}>
-      <a class="person" href="/?hoi_thoai={{ c.conversation }}">{{ avatar(c.nguoi or c.name) }}<span><b>{{ c.name }}</b>{% if c.nguoi and c.nguoi != c.name %}<small>{{ c.nguoi }}</small>{% endif %}</span></a>
+      <a class="person"{% if can_edit %} href="/?hoi_thoai={{ c.conversation }}"{% endif %}>{{ avatar(c.nguoi or c.name) }}<span><b>{{ c.name }}</b>{% if c.nguoi and c.nguoi != c.name %}<small>{{ c.nguoi }}</small>{% endif %}</span></a>
       <p class="meta">{{ dots(c.done, 5) }}<small>{% if c.tinh %}{{ c.tinh }}, {% endif %}{{ c.at|cach }}</small></p>
       {% if c.needs_human %}<i class="need">Chờ người</i>{% endif %}
       {% if movable %}
@@ -31,7 +31,7 @@
   </section>
 {% endmacro %}
 {% block body %}
-<header><div><h1>Pipeline</h1><p>Kéo thẻ sang cột khác, hoặc bấm Chuyển giai đoạn trên thẻ. Năm chấm là năm điều cần hỏi trước khi bàn giao.</p></div></header>
+<header><div><h1>Pipeline</h1><p>{% if can_edit %}Kéo thẻ sang cột khác, hoặc bấm Chuyển giai đoạn trên thẻ. {% endif %}Năm chấm là năm điều cần hỏi trước khi bàn giao.</p></div></header>
 {% if error %}<p class="alarm">{{ error }}</p>{% endif %}
 <main class="board">
   {% for key in stages if not key.startswith("khong_") and key != "tu_choi_lien_he" %}{{ column(key) }}{% endfor %}

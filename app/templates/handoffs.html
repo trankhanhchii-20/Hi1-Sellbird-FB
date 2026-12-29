@@ -2,7 +2,7 @@
 {% from "_icons.html" import icon, avatar %}
 {% from "_giao.html" import options %}
 {% block body %}
-<header><div><h1>Bàn giao</h1><p>{% if can_move %}Giao phiếu mới cho từng nhân viên Merchant, rồi theo dõi ai đã nhận.{% else %}Phiếu chưa nhận nằm trên cùng. Mở phiếu để xem số điện thoại và gọi nhà bán.{% endif %}</p></div></header>
+<header><div><h1>Bàn giao</h1><p>{% if can_move %}Giao phiếu mới cho từng nhân viên Merchant, rồi theo dõi ai đã nhận.{% elif not can_open %}Phiếu chưa nhận nằm trên cùng.{% else %}Phiếu chưa nhận nằm trên cùng. Mở phiếu để xem số điện thoại và gọi nhà bán.{% endif %}</p></div></header>
 <main>
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
   {% if done %}<p class="done">{{ icon("check") }}{{ done }}</p>{% endif %}
@@ -16,7 +16,7 @@
   {% if items or not waiting %}<div class="tickets panel">
   {% if items %}<div class="heads"><span>Nhà bán</span><span>Giờ gọi</span><span>Giấy tờ</span><span>Phụ trách</span><span>Lập lúc</span><span>Trạng thái</span></div>{% endif %}
   {% for i in items %}
-    <a href="/ban-giao/{{ i.h.id }}" class="{{ '' if i.h.accepted_at else 'new' }}">
+    <a {% if can_open %}href="/ban-giao/{{ i.h.id }}" {% endif %}class="{{ '' if i.h.accepted_at else 'new' }}">
       <span class="person">{{ avatar(i.name) }}<span><b>{{ i.name }}</b><small>Phiếu {{ i.h.id }}, {{ i.page }}</small></span></span>
       <span class="when">{{ icon("phone") }}{{ i.call }}</span>
       <span class="papers"><progress max="9" value="{{ i.papers }}"></progress>{{ i.papers }}/9</span>

@@ -187,7 +187,7 @@ main.split, main > form.split, main.stack { max-width: 1320px; width: 100%; }
 .tickets { max-width: 1320px; overflow: hidden; }
 .waiting { max-width: 1320px; margin-bottom: 1.1rem; } .waiting form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); gap: .7rem 1.5rem; align-items: center; padding: .8rem 0; border-top: 1px solid var(--line); } .waiting form:last-child { padding-bottom: 0; }
 .tickets a, .heads { display: grid; grid-template-columns: minmax(0, 2.2fr) 1fr 1.1fr 1.5fr .9fr 1fr; gap: 1rem; align-items: center; padding: .9rem 1.3rem; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; }
-.heads { color: var(--soft); font-size: .88rem; padding-block: .6rem; background: var(--wash); } .tickets a:last-child { border: 0; } .tickets a:hover { background: var(--wash); }
+.heads { color: var(--soft); font-size: .88rem; padding-block: .6rem; background: var(--wash); } .tickets a:last-child { border: 0; } .tickets a[href]:hover { background: var(--wash); }
 .tickets .new { box-shadow: inset 4px 0 #ea580c; } .tickets .person b { font-weight: 600; } .owner { overflow: hidden; text-overflow: ellipsis; }
 .when, .papers { display: flex; align-items: center; gap: .5rem; } .when .icon { color: var(--soft); } .papers progress { flex: 1; max-width: 90px; }
 .callcard { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.5rem; padding: 1.4rem 1.5rem; border-radius: 12px; background: var(--brand); color: #fff; }

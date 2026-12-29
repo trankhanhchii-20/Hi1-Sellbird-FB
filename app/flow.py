@@ -621,7 +621,7 @@ def finish(turn: Turn, sample: str | None = None, lead: str = "") -> None:
             link = f"\nLink nộp hồ sơ: CHƯA gửi, vì {blocker or 'tin xác nhận gửi lỗi, xem lại hội thoại'}."
         summary = f"Hẹn gọi: {when} (chọn ngày {now:%d/%m}){link}\n\n{summary}"
         handoff.create(session, contact, None, summary=summary, items=["3"],
-                       segment="", assignee_id=None)  # Chăm nhà bán phân cho nhân viên Merchant
+                       segment="", assignee_id=None)  # CSKH phân cho nhân viên Merchant
 
     try:
         turn.edit(change)

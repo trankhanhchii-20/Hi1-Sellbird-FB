@@ -34,7 +34,7 @@ def to_phone(shop, client, bot=None):  # noqa: F811
 
 
 def accept(shop, client):  # noqa: F811
-    with shop.state.sessions() as session:  # Chăm nhà bán đã giao phiếu cho người này
+    with shop.state.sessions() as session:  # CSKH đã giao phiếu cho người này
         session.get(Handoff, 1).assignee_id = session.scalar(select(User.id).where(User.email == "mc@example.com"))
         session.commit()
     login(client, "mc@example.com")

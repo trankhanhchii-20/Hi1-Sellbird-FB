@@ -190,7 +190,7 @@ def test_zalo_chats_waits_for_a_new_message(caplog):
 
 
 def agent_ticket(app, team=False):
-    """Agent tự lập phiếu cho một khách của Page 1; hai nhân viên Merchant và một Chăm nhà bán đều có Zalo."""
+    """Agent tự lập phiếu cho một khách của Page 1; hai nhân viên Merchant và một CSKH đều có Zalo."""
     app.state.settings.encryption_key = Fernet.generate_key().decode()
     with app.state.sessions() as session:
         first = session.scalar(select(User).where(User.email == "mc@example.com"))
@@ -235,7 +235,7 @@ def test_new_ticket_waits_for_seller_care_then_goes_to_the_chosen_person(app, cl
     assert run_notice(app, monkeypatch) == (["z-care"], True)
     sign_in(client, "mc@example.com")
     page = client.get("/ban-giao/1").text
-    assert "chờ Chăm nhà bán phân" in page and "Tôi đã nhận phiếu" not in page
+    assert "chờ CSKH phân" in page and "Tôi đã nhận phiếu" not in page
     token = csrf(client, "/ban-giao")
     assert client.post("/ban-giao/1/nhan", data={"csrf": token}).status_code == 403
     assert "Chờ phân (" not in client.get("/ban-giao").text

@@ -18,6 +18,7 @@ from app.ingest import opt_out, schedule_reply
 from app.models import (
     AUTONOMY_LEVELS,
     CATEGORY_LABELS,
+    ROLE_NAMES,
     STAGES,
     AuditLog,
     Comment,
@@ -73,6 +74,7 @@ router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates", context_processors=[navigation])
 VIETNAM = timezone(timedelta(hours=7))
 INBOX_ROLES = ("seller_dev", "admin")
+OVERVIEW_ROLES = (*INBOX_ROLES, "ceo")  # CEO chỉ xem tổng quan: không đọc hội thoại, không thấy SĐT, không sửa gì
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
 
@@ -116,6 +118,7 @@ def initials(name: str) -> str:
     return "" if "…" in name or not words else "".join(w[0] for w in words[-2:]).upper()
 
 
+templates.env.globals["role_names"] = ROLE_NAMES
 templates.env.filters.update(
     epoch_time=epoch_time,
     gio=local_time, cach=ago, ngay=day_name, chu_cai=initials,
@@ -151,6 +154,12 @@ def current_user(request: Request) -> User:
 def inbox_user(user: User = Depends(current_user)) -> User:
     if user.role not in INBOX_ROLES:
         raise HTTPException(403, "Tài khoản này không xem được Hộp thư.")
+    return user
+
+
+def overview_user(user: User = Depends(current_user)) -> User:
+    if user.role not in OVERVIEW_ROLES:
+        raise HTTPException(403, "Tài khoản này không xem được mục này.")
     return user
 
 
@@ -196,8 +205,8 @@ def logout(request: Request, csrf: str = Form("")):
 @router.get("/")
 def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = "", cho: str = "",
           loi: str = "", viewer: User = Depends(current_user)):
-    if viewer.role == "merchant":
-        return RedirectResponse("/ban-giao", status_code=303)
+    if viewer.role in ("merchant", "ceo"):
+        return RedirectResponse("/ban-giao" if viewer.role == "merchant" else "/so-lieu", status_code=303)
     user = inbox_user(viewer)
     page_id = int(page) if page.isdecimal() else None
     selected_id = int(hoi_thoai) if hoi_thoai.isdecimal() else None

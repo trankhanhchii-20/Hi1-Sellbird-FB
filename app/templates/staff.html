@@ -17,9 +17,9 @@
     <datalist id="zalo-chats">{% for c in chats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</datalist>
 
     <div class="panel pad"><h2>Nhân viên Merchant phụ trách từng Page</h2>
-      <p class="hint">Mỗi Page chọn được nhiều người. Chăm nhà bán giao phiếu cho từng người ở mục Bàn giao, ai được giao thì nhận Zalo.</p>
-      {% if not carers %}<p class="note">{{ icon("alert") }}Chưa có ai vai trò Chăm nhà bán, nên quản trị phải tự giao phiếu.</p>
-      {% elif not carers|selectattr("zalo_chat_id")|list %}<p class="note">{{ icon("alert") }}Chăm nhà bán chưa ai có mã Zalo, nên phiếu chờ phân đang báo nhóm chung. Thêm mã ở phần Sửa của họ.</p>{% endif %}
+      <p class="hint">Mỗi Page chọn được nhiều người. CSKH giao phiếu cho từng người ở mục Bàn giao, ai được giao thì nhận Zalo.</p>
+      {% if not carers %}<p class="note">{{ icon("alert") }}Chưa có ai vai trò CSKH, nên quản trị phải tự giao phiếu.</p>
+      {% elif not carers|selectattr("zalo_chat_id")|list %}<p class="note">{{ icon("alert") }}CSKH chưa ai có mã Zalo, nên phiếu chờ phân đang báo nhóm chung. Thêm mã ở phần Sửa của họ.</p>{% endif %}
       {% for p in pages %}
       <form method="post" action="/nhan-vien/phu-trach" class="stack">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="page_id" value="{{ p.id }}">
@@ -28,8 +28,8 @@
           {% else %}<p class="hint">Chưa có nhân viên Merchant nào. Thêm ở khung Thêm nhân viên.</p>{% endfor %}
         </fieldset>
         <fieldset><legend>Phiếu mới báo cho ai</legend>
-          <label class="check"><input type="radio" name="notify" value="cham" {% if not p.notify_team %}checked{% endif %}> <span>Chăm nhà bán<small>Họ giao phiếu cho một nhân viên Merchant.</small></span></label>
-          <label class="check"><input type="radio" name="notify" value="ca_doi" {% if p.notify_team %}checked{% endif %}> <span>Cả đội nhân viên Merchant của Page<small>Ai bấm nhận trước thì phụ trách. Chăm nhà bán vẫn giao hoặc chuyển được.</small></span></label>
+          <label class="check"><input type="radio" name="notify" value="cham" {% if not p.notify_team %}checked{% endif %}> <span>CSKH<small>Họ giao phiếu cho một nhân viên Merchant.</small></span></label>
+          <label class="check"><input type="radio" name="notify" value="ca_doi" {% if p.notify_team %}checked{% endif %}> <span>Cả đội nhân viên Merchant của Page<small>Ai bấm nhận trước thì phụ trách. CSKH vẫn giao hoặc chuyển được.</small></span></label>
         </fieldset>
         <div class="actions"><button>Lưu</button></div>
       </form>
@@ -38,7 +38,7 @@
 
     {% for p in people %}
     <div class="panel pad stack">
-      <div class="person">{{ avatar(p.name or p.email) }}<div><h3>{{ p.name or p.email }}</h3><p class="tags"><small>{{ p.email if p.name }}</small> <i>{{ roles.get(p.role, "Quản trị") }}</i> {% if not p.active %}<i class="het">Đã khóa</i>{% elif p.zalo_chat_id %}<i class="ok">Có Zalo</i>{% elif p.role == "merchant" %}<i class="need">Chưa có Zalo</i>{% endif %}</p></div></div>
+      <div class="person">{{ avatar(p.name or p.email) }}<div><h3>{{ p.name or p.email }}</h3><p class="tags"><small>{{ p.email if p.name }}</small> <i>{{ role_names[p.role] }}</i> {% if not p.active %}<i class="het">Đã khóa</i>{% elif p.zalo_chat_id %}<i class="ok">Có Zalo</i>{% elif p.role == "merchant" %}<i class="need">Chưa có Zalo</i>{% endif %}</p></div></div>
       <details><summary>Sửa</summary>
       <form method="post" action="/nhan-vien/{{ p.id }}" class="stack">
         <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -64,7 +64,9 @@
     <label>Mật khẩu, ít nhất {{ min_password }} ký tự <input type="password" name="password" minlength="{{ min_password }}" required autocomplete="new-password"></label>
     {{ zalo_field("") }}
     <button class="primary">Thêm nhân viên</button>
-    <p class="hint">Nhân viên Merchant chỉ xem được mục Bàn giao, không xem Hộp thư.</p>
+    <p class="hint">Nhân viên Merchant: chỉ mục Bàn giao, gọi khách được giao.</p>
+    <p class="hint">CSKH: trả lời khách và phân phiếu cho nhân viên Merchant.</p>
+    <p class="hint">CEO: chỉ xem Số liệu, Pipeline và Bàn giao, không thấy hội thoại hay số điện thoại.</p>
   </form>
 </main>
 {% endblock %}

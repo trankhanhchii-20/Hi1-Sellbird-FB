@@ -25,7 +25,14 @@
     {{ columns("Lead mới mỗi ngày", charts.daily.new_leads) }}
     {{ columns("Chuyển Merchant mỗi ngày", charts.daily.handed_to_merchant) }}
   </div>
-  <div class="split">
+  <div class="panel pad"><h2>Phiếu bàn giao</h2>
+    <p class="hint">{% if work.free %}{{ work.free }} phiếu đang chờ CSKH phân.{% else %}Không có phiếu nào chờ phân.{% endif %}</p>
+    {% if work.people %}<div class="scroll"><table>
+      <tr><th>Nhân viên Merchant</th><th class="num">Được giao</th><th class="num">Đã nhận</th><th class="num">Chưa nhận</th></tr>
+      {% for p in work.people %}<tr><td>{{ p.name }}</td><td class="num">{{ p.given }}</td><td class="num">{{ p.taken }}</td><td class="num">{% if p.open %}<b>{{ p.open }}</b>{% else %}0{% endif %}</td></tr>{% endfor %}
+    </table></div>{% endif %}
+  </div>
+  <div class="{{ 'split' if can_edit else 'stack' }}">
     <div class="stack">
       <div class="panel pad"><h2>Theo chiến dịch</h2>
         <div class="scroll"><table class="campaigns">
@@ -39,10 +46,10 @@
           <tr><th>Ngày</th><th>Mã CTA</th><th>Nguồn</th>{% for f in fields %}<th class="num">{{ labels[f] }}</th>{% endfor %}</tr>
           {% for r in rows %}<tr><td>{{ r.date[8:] }}/{{ r.date[5:7] }}</td><td>{{ r.cta_ref }}</td><td>{{ {"messenger": "Tin nhắn", "comment": "Bình luận", "lead_ads": "Form ads"}.get(r.source, r.source) }}</td>{% for f in fields %}<td class="num">{{ r[f] }}</td>{% endfor %}</tr>{% endfor %}
         </table></div>
-        <form method="post" action="/so-lieu/gui" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Gửi lại về Marketing Hub</button><small>{{ hub.get("result", "Chưa gửi lần nào.") }} {{ hub.get("tried_on", "") }}</small></form>
+        {% if can_edit %}<form method="post" action="/so-lieu/gui" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Gửi lại về Marketing Hub</button><small>{{ hub.get("result", "Chưa gửi lần nào.") }} {{ hub.get("tried_on", "") }}</small></form>{% endif %}
       </details>
     </div>
-    <div class="panel pad">
+    {% if can_edit %}<div class="panel pad">
       <h2>Mã CTA</h2>
       <p class="hint">Mỗi chiến dịch một mã, để biết nhà bán đến từ quảng cáo nào.</p>
       <form method="post" action="/so-lieu/ma-cta" class="stack">
@@ -52,7 +59,7 @@
         <button>Thêm mã</button>
       </form>
       <ul class="refs">{% for r in refs %}<li>{{ icon("link") }}<div><b>{{ r.ref }}</b> {{ r.campaign }}{% for p in pages %}<small>https://m.me/{{ p.fb_page_id }}?ref={{ r.ref }}</small>{% endfor %}</div></li>{% endfor %}</ul>
-    </div>
+    </div>{% endif %}
   </div>
 </main>
 {% endblock %}
