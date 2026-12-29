@@ -34,8 +34,15 @@ ZALO_WAIT = 25  # giây chờ một tin mới mỗi lượt hỏi; trang Nhân v
 
 def zalo_chats(token: str, post=httpx.post) -> list[dict]:
     """Người vừa nhắn cho bot: id, kiểu chat, tên. Chỉ đọc được khi bot chưa đặt webhook."""
-    data = post(f"{ZALO_API}/bot{token}/getUpdates", json={"timeout": ZALO_WAIT}, timeout=ZALO_WAIT + 10).json()
+    try:
+        # Tài liệu Zalo khai timeout là String (ví dụ lại ghi số); dạng chuỗi đã chạy được với Zalo thật.
+        data = post(f"{ZALO_API}/bot{token}/getUpdates", json={"timeout": str(ZALO_WAIT)},
+                    timeout=ZALO_WAIT + 10).json()
+    except (httpx.HTTPError, ValueError) as exc:
+        log.warning("Đọc tin bot Zalo lỗi: %s", type(exc).__name__)  # URL chứa token nên không ghi ra log
+        raise
     if data.get("ok") is False and data.get("error_code") != 408:  # 408: hết giờ chờ mà chưa có tin
+        log.warning("Zalo từ chối getUpdates: mã %s", data.get("error_code"))
         raise ValueError("Zalo từ chối getUpdates")
     result = data.get("result") or []
     chats = {}
@@ -45,6 +52,8 @@ def zalo_chats(token: str, post=httpx.post) -> list[dict]:
         if chat.get("id"):
             chats[str(chat["id"])] = {"id": str(chat["id"]), "type": chat.get("chat_type", ""),
                                       "name": (message.get("from") or {}).get("display_name", "")}
+    if result and not chats:
+        log.warning("Bot Zalo có tin mới nhưng không đọc được người gửi")
     return list(chats.values())
 
 

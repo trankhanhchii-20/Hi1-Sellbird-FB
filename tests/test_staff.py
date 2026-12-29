@@ -120,7 +120,7 @@ def test_zalo_chats_reads_one_or_many():
     assert notify.zalo_chats("t", post(None)) == []
 
 
-def test_zalo_chats_waits_for_a_new_message():
+def test_zalo_chats_waits_for_a_new_message(caplog):
     seen = {}
 
     def post(url, **kwargs):
@@ -130,7 +130,9 @@ def test_zalo_chats_waits_for_a_new_message():
     assert notify.zalo_chats("t", post) == []
     with pytest.raises(ValueError):
         notify.zalo_chats("t", lambda *a, **k: SimpleNamespace(json=lambda: {"ok": False, "error_code": 401}))
-    assert seen["json"]["timeout"] >= 20 and seen["timeout"] > seen["json"]["timeout"]
+    wait = seen["json"]["timeout"]
+    assert isinstance(wait, str) and int(wait) >= 20 and seen["timeout"] > int(wait)
+    assert "401" in caplog.text and "bott" not in caplog.text
 
 
 def test_agent_ticket_goes_to_page_owner(app, client, monkeypatch):
