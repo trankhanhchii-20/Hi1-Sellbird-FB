@@ -148,7 +148,7 @@ def test_staff_button_asks_for_the_phone_once(shop, client, told):  # noqa: F811
     chat = staff_wanted(shop, client)
     sent = chat.sender.sent[-1]
     assert "chuyển nhân viên" in sent and "Zalo" in sent and len(re.findall(r"\bạ\b", sent)) == 1
-    assert chat.sender.buttons[-1] == ["user_phone_number"] and told == []
+    assert chat.sender.buttons[-1] == [] and told == []
     assert one(shop, Conversation).needs_human and "Chưa có số" in one(shop, Conversation).note
     count = len(chat.sender.sent)
     assert "nhận được số" in chat.type(PHONE) and len(chat.sender.sent) == count + 1
@@ -214,7 +214,7 @@ def test_manual_ticket_warns_and_asks_for_the_phone_first(shop, client, told):  
     assert "Chưa có số điện thoại" in page and "Vẫn lập phiếu, chưa có số" in page and "Xin số trước" in page
     assert client.post("/lien-he/1/xin-so", data={"csrf": "sai"}).status_code == 403
     done = client.post("/lien-he/1/xin-so", data={"csrf": token}).text
-    assert len(sender.sent) == 2 and "Zalo" in sender.sent[1] and sender.buttons[-1] == ["user_phone_number"]
+    assert len(sender.sent) == 2 and "Zalo" in sender.sent[1] and sender.buttons[-1] == []
     assert "app tự lập phiếu" in done and "đang chờ khách" in done and "Xin số trước" not in done
     assert "đang chờ khách" in client.post("/lien-he/1/xin-so", data={"csrf": token}).text
     assert len(sender.sent) == 2  # bấm lại không gửi tin thứ hai

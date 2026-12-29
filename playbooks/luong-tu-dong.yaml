@@ -13,7 +13,9 @@ hoi:
     nut: [["Có rồi", "DKKD:co"], ["Chưa có", "DKKD:chua"]]
   sdt:
     cau: "Mình cho em số điện thoại để nhân viên Hi1 gọi hướng dẫn hồ sơ mở shop ạ. Số này chỉ dùng cho việc đó."
-    nut: [["", "user_phone_number"]]
+    # Không dùng nút user_phone_number: 29/12/2026 tin xin số có nút này được Meta nhận nhưng không có trong
+    # hộp thư Page và không có echo, nên có thể khách không thấy. Khách gõ số là đủ.
+    nut: []
   gio:
     cau: "Hi1 gọi mình lúc nào tiện ạ? Chọn giờ là mình đồng ý để Hi1 gọi."
     nut: [["Sáng mai", "GIO:sang_mai"], ["Chiều mai", "GIO:chieu_mai"], ["Tối mai", "GIO:toi_mai"], ["Không gọi", "GIO:khong_goi"]]

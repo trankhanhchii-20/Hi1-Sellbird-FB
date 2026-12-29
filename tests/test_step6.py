@@ -99,7 +99,7 @@ def test_full_path_to_handoff(shop, client):
     assert "phí cổng thanh toán" in chat.tap("MAU:dung") and chat.sender.buttons[-1][0] == "MO:muon"
     assert "đăng ký kinh doanh" in chat.tap("MO:muon")
     assert "số điện thoại" in chat.tap("DKKD:co")
-    assert "user_phone_number" in chat.sender.buttons[-1]
+    assert "user_phone_number" not in chat.sender.buttons[-1]
     assert "lúc nào" in chat.tap("+84912345678", "+84912345678")
     done = chat.tap("GIO:chieu_mai")
     assert "chiều mai" in done
