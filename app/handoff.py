@@ -88,15 +88,32 @@ def open_ticket(session: Session, contact: Contact) -> Handoff | None:
                           .order_by(Handoff.id.desc()).limit(1))
 
 
-def page_merchant(session: Session, contact: Contact) -> int | None:
-    """Nhân viên Merchant phụ trách Page này, nếu admin đã chọn và tài khoản còn dùng."""
-    page = session.get(Page, contact.page_id)
-    user = session.get(User, page.merchant_id) if page.merchant_id else None
-    return user.id if user and user.active and user.role == "merchant" else None
+def merchant_groups(session: Session, page: Page) -> list[tuple[str, list[User]]]:
+    """Nhân viên Merchant đang làm việc để chọn khi giao phiếu: người phụ trách Page này đứng trước."""
+    people = list(session.scalars(select(User).where(User.role == "merchant", User.active)
+                                  .order_by(User.name, User.email)))
+    here = [p for p in people if p.id in page.merchant_ids]
+    others = [p for p in people if p.id not in page.merchant_ids]
+    return [group for group in (("Phụ trách Page này", here),
+                                ("Nhân viên Merchant khác" if here else "Nhân viên Merchant", others)) if group[1]]
+
+
+def page_team(session: Session, page: Page) -> list[User]:
+    """Nhân viên Merchant phụ trách Page; chưa chọn ai (hoặc đã nghỉ hết) thì là mọi nhân viên Merchant."""
+    return merchant_groups(session, page)[0][1] if merchant_groups(session, page) else []
+
+
+def may_accept(session: Session, ticket: Handoff, page: Page, user: User) -> bool:
+    """Ai bấm nhận được phiếu: người được giao; phiếu chưa giao thì cả đội, khi Page chọn báo cả đội."""
+    if user.role != "merchant":
+        return user.role == "admin"
+    if ticket.assignee_id:
+        return ticket.assignee_id == user.id
+    return page.notify_team and user.id in {p.id for p in page_team(session, page)}
 
 
 def announce(session: Session, handoff: Handoff) -> None:
-    """Xếp việc báo Merchant, trừ khi phiếu này đã báo hoặc đang chờ báo."""
+    """Xếp việc báo, trừ khi phiếu này đã báo hoặc đang chờ báo. notify.recipients chọn ai được báo."""
     if handoff.notified_at:
         return
     waiting = session.scalars(select(Job).where(Job.kind == "bao_merchant", Job.status.in_(("pending", "running"))))
@@ -105,7 +122,7 @@ def announce(session: Session, handoff: Handoff) -> None:
 
 
 def reassign(session: Session, ticket: Handoff, contact: Contact, assignee_id: int | None, user: User) -> str:
-    """Điều chuyển phiếu. Người mới phải nhận lại phiếu và được báo Zalo. Trả về tên nơi nhận."""
+    """Giao hoặc điều chuyển phiếu. Người mới được báo Zalo và phải bấm nhận. Trả về tên họ, "" là về chờ phân."""
     if contact.erased_at:
         raise StageError("Dữ liệu người này đã xóa.")
     if contact.opted_out_at or (contact.facts or {}).get("yeu_cau_xoa"):
@@ -114,7 +131,7 @@ def reassign(session: Session, ticket: Handoff, contact: Contact, assignee_id: i
     if assignee_id and (not person or not person.active or person.role != "merchant"):
         raise StageError("Người phụ trách phải là nhân viên Merchant đang làm việc.")
     if ticket.assignee_id == assignee_id:
-        raise StageError("Phiếu đang do đúng người này phụ trách.")
+        raise StageError("Phiếu đang do đúng người này phụ trách." if person else "Phiếu đang chờ phân sẵn rồi.")
     old, ticket.assignee_id = ticket.assignee_id, assignee_id
     ticket.accepted_at = ticket.accepted_by = ticket.notified_at = None
     ticket.notify_result = ""
@@ -122,8 +139,8 @@ def reassign(session: Session, ticket: Handoff, contact: Contact, assignee_id: i
     if not any(job.payload.get("handoff_id") == ticket.id for job in pending):
         session.add(Job(kind="bao_merchant", payload={"handoff_id": ticket.id}))
     session.add(AuditLog(user_id=user.id, action="dieu_chuyen_phieu",
-                         target=f"handoff:{ticket.id} {old or 'ca_doi'} -> {assignee_id or 'ca_doi'}"))
-    return (person.name or person.email) if person else "cả đội Merchant"
+                         target=f"handoff:{ticket.id} {old or 'cho_phan'} -> {assignee_id or 'cho_phan'}"))
+    return (person.name or person.email) if person else ""
 
 
 def take_over(session: Session, contact: Contact, actor: str) -> None:
@@ -151,7 +168,9 @@ def create(session: Session, contact: Contact, user: User | None, *, summary: st
     contact.segment = segment if segment in SEGMENTS else None
     handoff = open_ticket(session, contact) or Handoff(contact_id=contact.id)
     handoff.summary, handoff.checklist = summary.strip()[:8000], {k: k in items for k in CHECKLIST}
-    handoff.assignee_id = assignee.id if assignee else None
+    if (assignee or user) and handoff.assignee_id != assignee_id:  # agent bổ sung thông tin thì giữ người đã giao
+        handoff.assignee_id = assignee_id
+        handoff.notified_at, handoff.notify_result = None, ""
     session.add(handoff)
     _record(session, contact, "da_chuyen_merchant", user.email if user else "agent")
     conversation = session.scalar(select(Conversation).where(Conversation.contact_id == contact.id))

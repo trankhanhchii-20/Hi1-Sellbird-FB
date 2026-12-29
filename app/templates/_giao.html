@@ -1,0 +1,3 @@
+{% macro options(groups, chosen) %}
+{% for label, people in groups %}<optgroup label="{{ label }}">{% for m in people %}<option value="{{ m.id }}" {% if m.id == chosen %}selected{% endif %}>{{ m.name or m.email }}{% if not m.zalo_chat_id %} (chưa có Zalo){% endif %}</option>{% endfor %}</optgroup>{% endfor %}
+{% endmacro %}

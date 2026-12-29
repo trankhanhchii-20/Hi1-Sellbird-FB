@@ -40,8 +40,8 @@ button:hover, .button:hover { background: var(--tint); border-color: #b9b7e0; }
 select, input { min-height: 2.6rem; padding: .4rem .7rem; }
 select { appearance: none; padding-right: 2rem; text-overflow: ellipsis; background: #fff url(chevron.svg) no-repeat right .6rem center / 1rem; }
 textarea { padding: .7rem .8rem; width: 100%; resize: vertical; field-sizing: content; min-height: 5rem; max-height: 22rem; }
-input[type=checkbox] { width: 1.2rem; height: 1.2rem; min-height: 0; margin: .1rem 0 0; accent-color: var(--accent); flex: none; }
-.check { display: flex; gap: .6rem; align-items: flex-start; }
+input:is([type=checkbox], [type=radio]) { width: 1.2rem; height: 1.2rem; min-height: 0; margin: .1rem 0 0; accent-color: var(--accent); flex: none; }
+.check { display: flex; gap: .6rem; align-items: flex-start; } .check small { display: block; }
 .actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
 .stack { display: grid; gap: 1.1rem; align-content: start; }
 .stack label:not(.check, .switch, .pick) { display: grid; gap: .35rem; font-weight: 600; } .stack label > * { font-weight: 400; }
@@ -185,6 +185,7 @@ main.split, main > form.split, main.stack { max-width: 1320px; width: 100%; }
 
 /* Bàn giao */
 .tickets { max-width: 1320px; overflow: hidden; }
+.waiting { max-width: 1320px; margin-bottom: 1.1rem; } .waiting form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); gap: .7rem 1.5rem; align-items: center; padding: .8rem 0; border-top: 1px solid var(--line); } .waiting form:last-child { padding-bottom: 0; }
 .tickets a, .heads { display: grid; grid-template-columns: minmax(0, 2.2fr) 1fr 1.1fr 1.5fr .9fr 1fr; gap: 1rem; align-items: center; padding: .9rem 1.3rem; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; }
 .heads { color: var(--soft); font-size: .88rem; padding-block: .6rem; background: var(--wash); } .tickets a:last-child { border: 0; } .tickets a:hover { background: var(--wash); }
 .tickets .new { box-shadow: inset 4px 0 #ea580c; } .tickets .person b { font-weight: 600; } .owner { overflow: hidden; text-overflow: ellipsis; }
@@ -241,6 +242,7 @@ table { border-collapse: collapse; width: 100%; } td, th { border-bottom: 1px so
   .inbox aside { border-left: 0; border-top: 1px solid var(--line); } .open .backlink { display: inline-block; }
   .talkhead { position: sticky; top: 0; z-index: 2; }
   .board { grid-template-columns: repeat(5, 230px); } .board.stopped { grid-template-columns: repeat(3, 230px); }
+  .waiting form { grid-template-columns: minmax(0, 1fr); }
   .heads { display: none; } .tickets a { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; } .tickets .person { grid-row: 1; } .tickets .state { grid-area: 1 / 2; } .tickets .when { grid-area: 2 / 1; } .tickets time { grid-area: 2 / 2; } .tickets .papers, .tickets .owner { display: none; } }
 @media (max-width: 640px) { .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .rail { order: 2; flex-direction: row; height: auto; padding: .3rem .2rem; gap: 0; } .rail .brand, .who { display: none; } .rail a { flex: 1; font-size: .7rem; white-space: nowrap; }

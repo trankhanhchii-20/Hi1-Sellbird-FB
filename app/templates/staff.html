@@ -16,14 +16,24 @@
       <ul class="rows">{% for c in chats %}<li data-id="{{ c.id }}"><span>{{ c.name or "Không rõ tên" }}<small>Mã Zalo: {{ c.id }}</small></span></li>{% endfor %}</ul></div>{% endif %}
     <datalist id="zalo-chats">{% for c in chats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</datalist>
 
-    <div class="panel pad"><h2>Merchant phụ trách từng Page</h2>
+    <div class="panel pad"><h2>Nhân viên Merchant phụ trách từng Page</h2>
+      <p class="hint">Mỗi Page chọn được nhiều người. Chăm nhà bán giao phiếu cho từng người ở mục Bàn giao, ai được giao thì nhận Zalo.</p>
+      {% if not carers %}<p class="note">{{ icon("alert") }}Chưa có ai vai trò Chăm nhà bán, nên quản trị phải tự giao phiếu.</p>
+      {% elif not carers|selectattr("zalo_chat_id")|list %}<p class="note">{{ icon("alert") }}Chăm nhà bán chưa ai có mã Zalo, nên phiếu chờ phân đang báo nhóm chung. Thêm mã ở phần Sửa của họ.</p>{% endif %}
       {% for p in pages %}
       <form method="post" action="/nhan-vien/phu-trach" class="stack">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="page_id" value="{{ p.id }}">
-        <label>{{ p.name }} <span class="inline"><select name="merchant"><option value="">Cả đội Merchant</option>{% for m in merchants %}<option value="{{ m.id }}" {% if m.id == p.merchant_id %}selected{% endif %}>{{ m.name or m.email }}</option>{% endfor %}</select><button>Lưu</button></span></label>
+        <fieldset><legend>{{ p.name }}</legend>
+          {% for m in merchants %}<label class="check"><input type="checkbox" name="merchants" value="{{ m.id }}" {% if m.id in p.merchant_ids %}checked{% endif %}> {{ m.name or m.email }}{% if not m.zalo_chat_id %} (chưa có Zalo){% endif %}</label>
+          {% else %}<p class="hint">Chưa có nhân viên Merchant nào. Thêm ở khung Thêm nhân viên.</p>{% endfor %}
+        </fieldset>
+        <fieldset><legend>Phiếu mới báo cho ai</legend>
+          <label class="check"><input type="radio" name="notify" value="cham" {% if not p.notify_team %}checked{% endif %}> <span>Chăm nhà bán<small>Họ giao phiếu cho một nhân viên Merchant.</small></span></label>
+          <label class="check"><input type="radio" name="notify" value="ca_doi" {% if p.notify_team %}checked{% endif %}> <span>Cả đội nhân viên Merchant của Page<small>Ai bấm nhận trước thì phụ trách. Chăm nhà bán vẫn giao hoặc chuyển được.</small></span></label>
+        </fieldset>
+        <div class="actions"><button>Lưu</button></div>
       </form>
       {% else %}<p class="hint">Chưa có Page nào.</p>{% endfor %}
-      <p class="hint">Phiếu mới tự giao cho người này và báo Zalo của họ. Người đó chưa có Zalo hoặc Zalo lỗi thì báo nhóm chung.</p>
     </div>
 
     {% for p in people %}

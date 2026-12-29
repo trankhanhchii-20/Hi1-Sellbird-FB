@@ -4,12 +4,13 @@ import re
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import select
 from test_step2 import Sender, env, every, one, say, set_page  # noqa: F401
 from test_step6 import Bot, Chat, shop  # noqa: F401
 from test_web import login
 
 from app import notify, reminders
-from app.models import Consent, Contact, Conversation, Draft, Handoff, Job, utcnow
+from app.models import Consent, Contact, Conversation, Draft, Handoff, Job, User, utcnow
 
 PHONE = "0912345678"
 
@@ -32,7 +33,10 @@ def to_phone(shop, client, bot=None):  # noqa: F811
     return chat
 
 
-def accept(client):
+def accept(shop, client):  # noqa: F811
+    with shop.state.sessions() as session:  # Chăm nhà bán đã giao phiếu cho người này
+        session.get(Handoff, 1).assignee_id = session.scalar(select(User.id).where(User.email == "mc@example.com"))
+        session.commit()
     login(client, "mc@example.com")
     token = client.get("/ban-giao/1").text.split('name="csrf" value="')[1].split('"')[0]
     client.post("/ban-giao/1/nhan", data={"csrf": token})
@@ -113,14 +117,14 @@ def test_stop_after_phone_hides_it_from_merchant(shop, client, told):  # noqa: F
     chat.type("Dừng")
     page = client.get("/ban-giao/1").text
     assert PHONE not in page and "Không gọi" in page
-    accept(client)
+    accept(shop, client)
     assert one(shop, Contact).stage == "tu_choi_lien_he"
 
 
 def test_agent_stops_asking_once_merchant_accepts(shop, client, told):  # noqa: F811
     chat = to_phone(shop, client)
     chat.type(PHONE)
-    accept(client)
+    accept(shop, client)
     assert one(shop, Contact).stage == "da_chuyen_merchant"
     assert one(shop, Conversation).handled_by == "merchant"
     count = len(chat.sender.sent)
@@ -221,7 +225,7 @@ def test_manual_ticket_warns_and_asks_for_the_phone_first(shop, client, told):  
     chat.type(PHONE)
     assert told == [1] and "Zalo" in one(shop, Consent).text_shown
     page, _ = ask_form(client)
-    assert "Chưa có số điện thoại" not in page and "Lập phiếu và báo Merchant" in page
+    assert "Chưa có số điện thoại" not in page and "Lập phiếu và báo Zalo" in page
 
 
 def test_phone_is_not_asked_when_it_should_not_be(shop, client, told):  # noqa: F811

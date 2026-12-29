@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon, avatar %}
+{% from "_giao.html" import options %}
 {% block body %}
 <header><a class="backlink show" href="/ban-giao" aria-label="Về danh sách phiếu">{{ icon("back") }}</a>{{ avatar(name) }}<div><h1>{{ name }}</h1><p>Phiếu bàn giao {{ h.id }}, {{ page.name }}</p></div></header>
 <main class="split">
@@ -11,9 +12,10 @@
       <p class="bigphone">{% if phone %}<a href="tel:{{ phone }}">{{ icon("phone") }}{{ phone }}</a>{% else %}Chưa có số điện thoại{% endif %}</p>
       <p class="callwhen">{{ icon("clock") }}{{ call }}</p>
       {% if h.accepted_at %}<p class="taken">{{ icon("check") }}Đã nhận lúc {{ h.accepted_at|gio }}.</p>
-      {% elif user.role in ("merchant", "admin") %}
+      {% elif can_accept %}
       <form method="post" action="/ban-giao/{{ h.id }}/nhan"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Tôi đã nhận phiếu</button></form>
-      {% endif %}
+      {% elif not h.assignee_id %}<p>{{ "Đã báo cả đội nhân viên Merchant, ai nhận trước thì phụ trách." if page.notify_team else "Phiếu đang chờ Chăm nhà bán phân." }}</p>
+      {% else %}<p>Đang chờ {{ assignee.name or assignee.email }} nhận.</p>{% endif %}
     </div>
     <div class="panel pad"><h2>Tóm tắt</h2>
       {% for n in summary.notes %}<p class="note">{{ n }}</p>{% endfor %}
@@ -23,17 +25,17 @@
   <div class="stack">
     {% if can_move %}<form class="panel pad stack" method="post" action="/ban-giao/{{ h.id }}/chuyen">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <h2>Điều chuyển phiếu</h2>
-      <label>Người phụ trách <select name="assignee"><option value="">Cả đội Merchant</option>{% for m in merchants %}<option value="{{ m.id }}" {% if m.id == h.assignee_id %}selected{% endif %}>{{ m.name or m.email }}{% if not m.zalo_chat_id %} (chưa có Zalo){% endif %}</option>{% endfor %}</select></label>
-      <p class="hint">Người mới được báo Zalo và phải bấm nhận lại phiếu.</p>
-      <button>{{ icon("move") }}Chuyển phiếu</button>
+      <h2>{{ "Điều chuyển phiếu" if h.assignee_id else "Giao phiếu" }}</h2>
+      <label>Nhân viên Merchant <select name="assignee"{% if not h.assignee_id %} required{% endif %}><option value="">{{ "Trả về chờ phân" if h.assignee_id else "Chọn người nhận" }}</option>{{ options(merchants, h.assignee_id) }}</select></label>
+      <p class="hint">Người được giao nhận Zalo và bấm nhận phiếu.</p>
+      <button {% if not h.assignee_id %}class="primary"{% endif %}>{{ icon("move") }}{{ "Chuyển phiếu" if h.assignee_id else "Giao phiếu" }}</button>
     </form>{% endif %}
     <div class="panel pad"><h2 class="split2">Checklist 9 mục <small>{{ h.checklist.values()|select|list|length }}/9</small></h2>
     <ol class="steps">{% for k, l in checklist.items() %}<li class="{{ 'has' if h.checklist.get(k) else '' }}">{{ icon("check") if h.checklist.get(k) }}<span>{{ l }}</span><b>{{ "Có" if h.checklist.get(k) else "Chưa" }}</b></li>{% endfor %}</ol></div>
     <div class="panel pad"><h2>Thông tin phiếu</h2><dl>
       <dt>Nhóm</dt><dd>{{ segment or "Chưa rõ" }}</dd>
       <dt>Mã CTA</dt><dd>{{ contact.first_cta_ref }}</dd>
-      <dt>Phụ trách</dt><dd>{{ (assignee.name or assignee.email) if assignee else "Cả đội Merchant" }}</dd>
+      <dt>Phụ trách</dt><dd>{{ (assignee.name or assignee.email) if assignee else "Chờ phân" }}</dd>
       <dt>Lập lúc</dt><dd>{{ h.created_at|gio }}</dd><dt>Báo tin</dt><dd>{{ h.notify_result or "Đang báo" }}</dd>
     </dl></div>
   </div>

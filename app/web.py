@@ -411,12 +411,13 @@ def settings_page(request: Request, loi: str = "", xong: str = "", user: User = 
         pages = list(session.scalars(select(Page).order_by(Page.name)))
         missing = list(session.scalars(select(MissingQuestion).where(MissingQuestion.status == "moi")
                                        .order_by(MissingQuestion.id.desc()).limit(50)))
-        merchants = {u.id: u.name or u.email for u in session.scalars(
-            select(User).where(User.role == "merchant", User.active))}
+        names = {u.id: u.name or u.email for u in session.scalars(
+            select(User).where(User.role == "merchant", User.active).order_by(User.name, User.email))}
+        page_staff = {p.id: ", ".join(name for id_, name in names.items() if id_ in p.merchant_ids) for p in pages}
         caught = {p.id: catchup.status(session, p.id) for p in pages}
     return templates.TemplateResponse(request, "settings.html", {
-        "user": user, "pages": pages, "docs": docs, "missing": missing, "merchants": merchants, "levels": LEVEL_LABELS,
-        "caught": caught,
+        "user": user, "pages": pages, "docs": docs, "missing": missing, "page_staff": page_staff,
+        "levels": LEVEL_LABELS, "caught": caught,
         "spend": month_spend(state.sessions), "budget": state.settings.ai_monthly_budget_usd,
         "csrf": csrf_token(request), "error": loi[:500], "done": xong[:500],
     })

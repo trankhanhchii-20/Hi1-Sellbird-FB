@@ -40,6 +40,7 @@ def staff(request: Request, loi: str = "", xong: str = "", user: User = Depends(
         "user": user, "people": people, "pages": pages, "roles": ROLE_LABELS,
         "chats": recent(state),
         "merchants": [p for p in people if p.role == "merchant" and p.active],
+        "carers": [p for p in people if p.role == "seller_dev" and p.active],
         "zalo_ready": bool(state.settings.zalo_bot_token), "min_password": MIN_PASSWORD,
         "csrf": csrf_token(request), "error": loi[:300], "done": xong[:300]})
 
@@ -80,20 +81,21 @@ def add(request: Request, email: str = Form(""), name: str = Form(""), role: str
 
 
 @router.post("/nhan-vien/phu-trach")
-def assign(request: Request, page_id: int = Form(...), merchant: str = Form(""), csrf: str = Form(""),
-           user: User = Depends(admin_user)):
-    """Người phụ trách mặc định cho phiếu mới của một Page."""
+def assign(request: Request, page_id: int = Form(...), merchants: list[int] = Form([]), notify: str = Form("cham"),
+           csrf: str = Form(""), user: User = Depends(admin_user)):
+    """Các nhân viên Merchant phụ trách một Page. Ai nhận từng phiếu là do Chăm nhà bán giao."""
     check_csrf(request, csrf)
     with request.app.state.sessions() as session:
         page = session.get(Page, page_id)
-        person = session.get(User, int(merchant)) if merchant.isdecimal() else None
-        if page is None or (merchant and (not person or not person.active or person.role != "merchant")):
+        chosen = sorted(session.scalars(select(User.id).where(
+            User.id.in_(merchants), User.role == "merchant", User.active)))
+        if page is None or len(chosen) != len(set(merchants)) or notify not in ("cham", "ca_doi"):
             raise HTTPException(400)
-        page.merchant_id = person.id if person else None
+        page.merchant_ids, page.notify_team = chosen, notify == "ca_doi"
         session.add(AuditLog(user_id=user.id, action="chon_phu_trach",
-                             target=f"page:{page_id} user:{page.merchant_id or 'ca_doi'}"))
+                             target=f"page:{page_id} user:{','.join(map(str, chosen)) or 'chua_chon'} bao:{notify}"))
         session.commit()
-    return back(xong="Đã lưu người phụ trách. Áp dụng cho phiếu lập từ bây giờ.")
+    return back(xong="Đã lưu nhân viên phụ trách và nơi báo phiếu mới.")
 
 
 @router.post("/nhan-vien/{person_id}")

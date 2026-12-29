@@ -1,20 +1,30 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon, avatar %}
+{% from "_giao.html" import options %}
 {% block body %}
-<header><div><h1>Bàn giao</h1><p>Phiếu chưa nhận nằm trên cùng. Mở phiếu để xem số điện thoại và gọi nhà bán.</p></div></header>
+<header><div><h1>Bàn giao</h1><p>{% if can_move %}Giao phiếu mới cho từng nhân viên Merchant, rồi theo dõi ai đã nhận.{% else %}Phiếu chưa nhận nằm trên cùng. Mở phiếu để xem số điện thoại và gọi nhà bán.{% endif %}</p></div></header>
 <main>
-  <div class="tickets panel">
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  {% if done %}<p class="done">{{ icon("check") }}{{ done }}</p>{% endif %}
+  {% if waiting %}<section class="panel pad waiting"><h2>Chờ phân ({{ waiting|length }})</h2>
+    {% for i in waiting %}<form method="post" action="/ban-giao/{{ i.h.id }}/chuyen">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ve" value="danh_sach">
+      <span class="person">{{ avatar(i.name) }}<span><b><a href="/ban-giao/{{ i.h.id }}">{{ i.name }}</a></b><small>{{ i.page }}. {{ i.call }}. Lập {{ i.h.created_at|gio }}</small></span></span>
+      <span class="inline"><select name="assignee" required aria-label="Nhân viên Merchant nhận phiếu {{ i.h.id }}"><option value="">Chọn người nhận</option>{{ options(i.groups, None) }}</select><button class="primary">Giao</button></span>
+    </form>{% endfor %}
+  </section>{% endif %}
+  {% if items or not waiting %}<div class="tickets panel">
   {% if items %}<div class="heads"><span>Nhà bán</span><span>Giờ gọi</span><span>Giấy tờ</span><span>Phụ trách</span><span>Lập lúc</span><span>Trạng thái</span></div>{% endif %}
   {% for i in items %}
     <a href="/ban-giao/{{ i.h.id }}" class="{{ '' if i.h.accepted_at else 'new' }}">
       <span class="person">{{ avatar(i.name) }}<span><b>{{ i.name }}</b><small>Phiếu {{ i.h.id }}, {{ i.page }}</small></span></span>
       <span class="when">{{ icon("phone") }}{{ i.call }}</span>
       <span class="papers"><progress max="9" value="{{ i.papers }}"></progress>{{ i.papers }}/9</span>
-      <span class="owner">{{ i.assignee or "Cả đội Merchant" }}</span>
+      <span class="owner">{{ i.assignee or ("Không ghi" if i.h.accepted_at else "Chờ phân") }}</span>
       <time>{{ i.h.created_at|gio }}</time>
-      <span class="state">{% if i.h.accepted_at %}<i class="ok">Đã nhận</i>{% else %}<i class="need">Chờ nhận</i>{% endif %}{% if not i.h.notified_at %}<small class="het">Chưa báo được{% if i.h.notify_result %}: {{ i.h.notify_result }}{% endif %}</small>{% endif %}</span>
+      <span class="state">{% if i.h.accepted_at %}<i class="ok">Đã nhận</i>{% else %}<i class="need">{{ "Chờ nhận" if i.h.assignee_id else "Chờ phân" }}</i>{% endif %}{% if not i.h.notified_at %}<small class="het">Chưa báo được{% if i.h.notify_result %}: {{ i.h.notify_result }}{% endif %}</small>{% endif %}</span>
     </a>
   {% else %}<p class="empty">Chưa có phiếu nào. Khi nhà bán cho số điện thoại, phiếu sẽ tự hiện ở đây.</p>{% endfor %}
-  </div>
+  </div>{% endif %}
 </main>
 {% endblock %}

@@ -87,6 +87,9 @@ def test_handoff_ticket_stops_auto_messages_and_merchant_accepts(env, client):
     assert brain.seen == [] and env.state.sender.sent == []
 
     assert client.post(f"/ban-giao/{ticket.id}/nhan", data={"csrf": token}).status_code == 403
+    with env.state.sessions() as session:
+        chosen = session.scalar(select(User.id).where(User.email == "mc@example.com"))
+    client.post(f"/ban-giao/{ticket.id}/chuyen", data={"csrf": token, "assignee": chosen})
     login(client, "mc@example.com")
     assert client.get("/", follow_redirects=False).headers["location"] == "/ban-giao"
     client.post(f"/ban-giao/{ticket.id}/nhan", data={"csrf": csrf(client, f"/ban-giao/{ticket.id}")})

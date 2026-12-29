@@ -140,8 +140,9 @@ def handoff_form(request: Request, contact_id: int, loi: str = "", xong: str = "
         if contact is None:
             raise HTTPException(404)
         summary = handoff.draft_summary(session, contact)
-        merchants = list(session.scalars(select(User).where(User.role == "merchant", User.active)))
-        chosen = handoff.page_merchant(session, contact)
+        merchants = handoff.merchant_groups(session, session.get(Page, contact.page_id))
+        ticket = handoff.open_ticket(session, contact)
+        chosen = ticket.assignee_id if ticket else None
         conversation = session.scalar(select(Conversation).where(Conversation.contact_id == contact_id))
         blocker = phone_blocker(session, contact, conversation, session.get(Page, contact.page_id), words)
     return templates.TemplateResponse(request, "handoff_new.html", {
@@ -169,20 +170,31 @@ def handoff_create(request: Request, contact_id: int, summary: str = Form(""), s
     return RedirectResponse(f"/ban-giao/{ticket.id}", status_code=303)
 
 
+def refused(contact: Contact) -> bool:
+    return bool(contact.opted_out_at or contact.erased_at or (contact.facts or {}).get("yeu_cau_xoa"))
+
+
 @router.get("/ban-giao")
-def handoffs(request: Request, user: User = Depends(current_user)):
+def handoffs(request: Request, loi: str = "", xong: str = "", user: User = Depends(current_user)):
     with request.app.state.sessions() as session:
         rows = session.execute(
             select(Handoff, Contact, Page, User)
             .join(Contact, Contact.id == Handoff.contact_id).join(Page, Page.id == Contact.page_id)
             .outerjoin(User, User.id == Handoff.assignee_id)
-            .order_by(Handoff.accepted_at.is_not(None), Handoff.id.desc()).limit(200))
+            .order_by(Handoff.accepted_at.is_not(None), Handoff.assignee_id.is_not(None), Handoff.id.desc())
+            .limit(200)).all()
+        can_move = user.role in INBOX_ROLES
+        groups = {p.id: handoff.merchant_groups(session, p) for _, _, p, _ in rows} if can_move else {}
         items = [{"h": h, "name": handoff.display_name(c, p), "page": p.name,
                   "assignee": owner and (owner.name or owner.email),
                   "call": CALL_TIMES.get((c.facts or {}).get("gio_goi"), "Chưa hẹn"),
-                  "papers": sum(bool(v) for v in h.checklist.values())}
+                  "papers": sum(bool(v) for v in h.checklist.values()), "groups": groups.get(p.id, []),
+                  "waiting": can_move and not h.assignee_id and not h.accepted_at and not refused(c)}
                  for h, c, p, owner in rows]
-    return templates.TemplateResponse(request, "handoffs.html", {"user": user, "items": items})
+    return templates.TemplateResponse(request, "handoffs.html", {
+        "user": user, "items": [i for i in items if not i["waiting"]],
+        "waiting": [i for i in items if i["waiting"]], "can_move": can_move,
+        "error": loi[:200], "done": xong[:200], "csrf": csrf_token(request)})
 
 
 @router.get("/ban-giao/{handoff_id}")
@@ -196,18 +208,19 @@ def handoff_detail(request: Request, handoff_id: int, loi: str = "", xong: str =
         contact = session.get(Contact, ticket.contact_id)
         page = session.get(Page, contact.page_id)
         assignee = session.get(User, ticket.assignee_id) if ticket.assignee_id else None
-        merchants = list(session.scalars(select(User).where(User.role == "merchant", User.active)
-                                         .order_by(User.name, User.email))) if user.role in INBOX_ROLES else []
+        can_accept = handoff.may_accept(session, ticket, page, user)
+        merchants = handoff.merchant_groups(session, page) if user.role in INBOX_ROLES else []
         session.add(AuditLog(user_id=user.id, action="xem_phieu", target=f"handoff:{handoff_id}"))
         session.commit()
     phone = ""
-    refused = bool(contact.opted_out_at or (contact.facts or {}).get("yeu_cau_xoa"))
-    if contact.phone_enc and not refused and state.settings.encryption_key:
+    stopped = refused(contact)
+    if contact.phone_enc and not stopped and state.settings.encryption_key:
         phone = decrypt(state.settings.encryption_key, contact.phone_enc)
     return templates.TemplateResponse(request, "handoff.html", {
         "user": user, "h": ticket, "contact": contact, "page": page, "phone": phone, "assignee": assignee,
-        "merchants": merchants, "can_move": user.role in INBOX_ROLES and not refused and not contact.erased_at,
-        "error": loi[:200], "done": xong[:200], "refused": refused, "summary": handoff.summary_parts(ticket.summary),
+        "merchants": merchants, "can_accept": can_accept, "can_move": user.role in INBOX_ROLES and not stopped,
+        "error": loi[:200], "done": xong[:200], "refused": stopped and not contact.erased_at,
+        "summary": handoff.summary_parts(ticket.summary),
         "call": CALL_TIMES.get((contact.facts or {}).get("gio_goi"), "Chưa hẹn giờ gọi"),
         "segment": handoff.SEGMENTS.get(contact.segment, ""), "checklist": handoff.CHECKLIST,
         "name": handoff.display_name(contact, page), "csrf": csrf_token(request)})
@@ -222,7 +235,12 @@ def accept(request: Request, handoff_id: int, csrf: str = Form(""), user: User =
         ticket = session.get(Handoff, handoff_id, with_for_update=True)
         if ticket is None:
             raise HTTPException(404)
+        page = session.get(Page, session.get(Contact, ticket.contact_id).page_id)
         if not ticket.accepted_at:
+            if not handoff.may_accept(session, ticket, page, user):
+                raise HTTPException(403, "Phiếu này không giao cho bạn. Chăm nhà bán sẽ phân phiếu.")
+            if user.role == "merchant":
+                ticket.assignee_id = user.id  # phiếu báo cả đội: ai nhận trước thì phụ trách
             ticket.accepted_at, ticket.accepted_by = utcnow(), user.id
             contact = session.get(Contact, ticket.contact_id, with_for_update=True)
             if not contact.opted_out_at and not contact.erased_at:
@@ -233,8 +251,8 @@ def accept(request: Request, handoff_id: int, csrf: str = Form(""), user: User =
 
 
 @router.post("/ban-giao/{handoff_id}/chuyen")
-def reassign(request: Request, handoff_id: int, assignee: str = Form(""), csrf: str = Form(""),
-             user: User = Depends(inbox_user)):
+def reassign(request: Request, handoff_id: int, assignee: str = Form(""), ve: str = Form(""),
+             csrf: str = Form(""), user: User = Depends(inbox_user)):
     check_csrf(request, csrf)
     with request.app.state.sessions() as session:
         ticket = session.get(Handoff, handoff_id, with_for_update=True)
@@ -244,7 +262,9 @@ def reassign(request: Request, handoff_id: int, assignee: str = Form(""), csrf: 
             name = handoff.reassign(session, ticket, session.get(Contact, ticket.contact_id),
                                     int(assignee) if assignee.isdecimal() else None, user)
             session.commit()
-            message = {"xong": f"Đã chuyển phiếu cho {name}. App đang báo Zalo."}
+            message = {"xong": f"Đã giao phiếu cho {name}. App đang báo Zalo." if name else
+                       "Đã trả phiếu về hàng chờ phân."}
         except stages.StageError as exc:
             message = {"loi": str(exc)}
-    return RedirectResponse(f"/ban-giao/{handoff_id}?{urlencode(message)}", status_code=303)
+    place = "/ban-giao" if ve == "danh_sach" else f"/ban-giao/{handoff_id}"
+    return RedirectResponse(f"{place}?{urlencode(message)}", status_code=303)
