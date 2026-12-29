@@ -71,6 +71,7 @@ class Page(Id, Base):
     auto_groups: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")  # id câu mẫu được bật
     # Tin tự động đặt bên Meta Business Suite, cách nhau một dòng trống: để không nhầm là nhân viên trả lời.
     meta_auto_text: Mapped[str] = mapped_column(Text, default="", server_default="")
+    merchant_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))  # bỏ, thay bằng merchant_ids; xóa ở bản sau
     # Các nhân viên Merchant phụ trách Page; Chăm nhà bán chọn ai nhận từng phiếu.
     merchant_ids: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # Phiếu mới báo ai: tắt là Chăm nhà bán để họ phân; bật là cả đội Merchant của Page, ai nhận trước thì phụ trách.
