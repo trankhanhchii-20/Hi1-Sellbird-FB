@@ -17,6 +17,9 @@
       </form>
     </div>
     {% if user.role == "admin" %}<p>Phiếu bàn giao: <b>{{ merchants.get(p.merchant_id, "Cả đội Merchant") }}</b> phụ trách. <a href="/nhan-vien">Đổi ở mục Nhân viên</a></p>{% endif %}
+    {% set c = caught.get(p.id) or {} %}
+    {% if c.error %}<p class="error">Chưa đọc bù được tin bị lỡ khi máy chủ tắt: {{ c.error }}</p>
+    {% elif c.at %}<p>Đọc bù tin bị lỡ: đang chạy, lần cuối {{ c.at|epoch_time }}.</p>{% endif %}
     {% if p.notice %}<p class="error">{{ p.notice }}</p>{% endif %}
     {% if user.role == "admin" %}
     <form method="post" action="/thiet-lap/{{ p.id }}" class="stack">

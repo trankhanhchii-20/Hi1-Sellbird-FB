@@ -2,7 +2,7 @@
 
 import hmac
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -11,7 +11,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select, update
 
-from app import erase, flow, handoff, health, knowledge, outbox
+from app import catchup, erase, flow, handoff, health, knowledge, outbox
 from app.ai import month_spend
 from app.comments import REPLY_WINDOW
 from app.ingest import opt_out, schedule_reply
@@ -80,6 +80,10 @@ def local_time(value: datetime | None) -> str:
     return value.astimezone(VIETNAM).strftime("%d/%m %H:%M") if value else ""
 
 
+def epoch_time(value: float) -> str:
+    return local_time(datetime.fromtimestamp(value, UTC))
+
+
 def window_left(expires: datetime | None, now: datetime | None = None) -> tuple[str, str]:
     """(nhãn, mức) của đồng hồ cửa sổ 24 giờ. Mức: ok | sap_het | het."""
     seconds = (expires - (now or utcnow())).total_seconds() if expires else 0
@@ -113,6 +117,7 @@ def initials(name: str) -> str:
 
 
 templates.env.filters.update(
+    epoch_time=epoch_time,
     gio=local_time, cach=ago, ngay=day_name, chu_cai=initials,
     phut=lambda value: value.astimezone(VIETNAM).strftime("%H:%M"),
     mau=lambda name: sum(map(ord, name)) % 6)  # màu ảnh đại diện, cố định theo tên
@@ -408,8 +413,10 @@ def settings_page(request: Request, loi: str = "", xong: str = "", user: User = 
                                        .order_by(MissingQuestion.id.desc()).limit(50)))
         merchants = {u.id: u.name or u.email for u in session.scalars(
             select(User).where(User.role == "merchant", User.active))}
+        caught = {p.id: catchup.status(session, p.id) for p in pages}
     return templates.TemplateResponse(request, "settings.html", {
         "user": user, "pages": pages, "docs": docs, "missing": missing, "merchants": merchants, "levels": LEVEL_LABELS,
+        "caught": caught,
         "spend": month_spend(state.sessions), "budget": state.settings.ai_monthly_budget_usd,
         "csrf": csrf_token(request), "error": loi[:500], "done": xong[:500],
     })

@@ -3,6 +3,7 @@ import time
 
 from app import erase, health, hub, outbox, reminders
 from app.ai import Brain
+from app.catchup import Catchup
 from app.config import get_settings
 from app.db import make_sessionmaker
 from app.ingest import process_one
@@ -12,10 +13,11 @@ log = logging.getLogger("hi1.worker")
 CHORES_EVERY = 60
 
 
-def chores(sessions, settings) -> bool:
+def chores(sessions, settings, catchup=None) -> bool:
     """Việc định kỳ. Mỗi việc chạy riêng để một việc hỏng không chặn việc khác. False nếu có việc lỗi."""
     ok = True
-    for name, chore in (("tin kẹt", lambda: outbox.release_stuck(sessions)),
+    for name, chore in (("đọc bù", catchup.step if catchup else lambda: None),
+                        ("tin kẹt", lambda: outbox.release_stuck(sessions)),
                         ("gửi Hub", lambda: hub.maybe_send(sessions, settings)),
                         ("nhắc", lambda: reminders.run(sessions, settings)),
                         ("thời hạn lưu", lambda: erase.run_retention(sessions, settings))):
@@ -31,6 +33,7 @@ class Loop:
     def __init__(self, sessions, settings, brain):
         self.sessions, self.settings, self.brain = sessions, settings, brain
         self.errors = self.bad_chores = 0
+        self.catchup = Catchup(sessions, settings)
         self.next_chores = self.next_beat = 0.0
 
     def step(self) -> float:
@@ -39,7 +42,7 @@ class Loop:
         try:
             if time.monotonic() >= self.next_chores:
                 self.next_chores = time.monotonic() + CHORES_EVERY
-                self.bad_chores = 0 if chores(self.sessions, self.settings) else self.bad_chores + 1
+                self.bad_chores = 0 if chores(self.sessions, self.settings, self.catchup) else self.bad_chores + 1
             # Ghi hết tin đang chờ trước, để một tin "Dừng" được thấy trước khi soạn hay gửi.
             wrote = process_one(self.sessions, self.settings.reply_delay_seconds, self.settings.encryption_key)
             if not wrote and not run_one(self.sessions, self.settings, self.brain):

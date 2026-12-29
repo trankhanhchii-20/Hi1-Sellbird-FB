@@ -139,6 +139,10 @@ Web chết thì không tự báo được: dùng một dịch vụ theo dõi bê
 - Claude quá tải, mất mạng: thử lại sau 30 giây, 2 phút, 5 phút; vẫn hỏng thì chuyển người.
 - Meta từ chối vì giới hạn tốc độ hoặc không kết nối được: gửi lại sau 30 giây, 2 phút, 10 phút. Mỗi lần đều kiểm lại
   "Dừng", tin mới và cửa sổ 24 giờ.
+- Máy chủ tắt rồi chạy lại: app tự đọc hộp thư Page qua Conversations API, 5 phút một lần (`CATCHUP_MINUTES`), và
+  bù tin webhook bị lỡ, tối đa 20 tin mới nhất mỗi hội thoại trong 7 ngày. Tin trễ dưới 1 giờ thì agent trả lời tiếp,
+  trễ hơn hoặc không có chữ thì chờ người. Không bù được bình luận. Địa chỉ webhook đổi thì vẫn phải khai lại trên
+  Meta. Tài liệu Meta ghi cần thêm quyền `pages_read_engagement`. Kiểm bằng `python -m app.cli check-missed` (chỉ đếm).
 - Không rõ tin đã đi chưa (đứt mạng giữa chừng): **không** gửi lại, giao nhân viên xem trên Page.
 
 ## 9. Cập nhật và sự cố

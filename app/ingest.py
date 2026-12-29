@@ -29,6 +29,8 @@ from app.textutil import erase_request, find_phone, is_auto_text, opt_out_level
 log = logging.getLogger("hi1.ingest")
 WINDOW = timedelta(hours=24)
 MAX_ATTEMPTS = 5
+LATE = timedelta(hours=1)
+LATE_NOTE = "Tin tới lúc máy chủ tắt, app vừa đọc bù. Xem rồi trả lời khách."
 ERASE_NOTE = "Yêu cầu xóa dữ liệu: admin xác minh, xóa, rồi báo lại người gửi."
 
 
@@ -138,6 +140,12 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, ke
             cancel_drafts(session, conversation.id)
             if not payload and opt_out_level(item.text) == "ro":
                 opt_out(session, contact, conversation, item.text)
+            elif item.recovered and (item.recovered == "xem" or utcnow() - item.at > LATE):
+                # Tin đã lâu: người đọc trước, tránh agent trả lời lạc lõng. Đã có tin trả lời sau đó thì thôi.
+                if not session.scalar(select(Message.id).where(
+                        Message.conversation_id == conversation.id, Message.direction == "out",
+                        Message.created_at > item.at).limit(1)):
+                    conversation.needs_human, conversation.note = True, LATE_NOTE
             else:
                 schedule_reply(session, conversation.id, reply_delay)
         if not conversation.last_message_at or item.at > conversation.last_message_at:

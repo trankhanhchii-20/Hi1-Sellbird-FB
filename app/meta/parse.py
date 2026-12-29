@@ -20,6 +20,7 @@ class Incoming:
     ref: str | None
     payload: str = ""
     image_url: str = ""
+    recovered: str = ""  # đọc bù sau khi máy chủ tắt: "co", hoặc "xem" khi người phải mở Page xem
 
 
 def split_events(body: dict) -> list[tuple[str, str, dict]]:
@@ -103,4 +104,4 @@ def parse_event(page_id: str, event: dict, dedupe_key: str) -> Incoming | None:
     if referral:
         ref = clean_ref(referral.get("ref"))
     return Incoming(page_id, psid, _time(event.get("timestamp")), kind, mid or dedupe_key, text, ref,
-                    payload, image_url)
+                    payload, image_url, str(event.get("recovered") or ""))

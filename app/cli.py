@@ -7,9 +7,10 @@ from pathlib import Path
 import httpx
 from sqlalchemy import select
 
-from app import erase, faq_import, flow, hub
+from app import catchup, erase, faq_import, flow, hub
 from app.config import get_settings
 from app.db import make_sessionmaker
+from app.meta.connect import ConnectError
 from app.meta.send import SendError, setup_messenger
 from app.models import ROLES, AuditLog, Page, User
 from app.notify import zalo_chats
@@ -47,6 +48,7 @@ def main(argv: list[str] | None = None) -> None:
     menu.add_argument("fb_page_id")
     again = sub.add_parser("erase-again", help="Sau khi khôi phục sao lưu: xóa lại những người đã xóa")
     again.add_argument("list_path", help="tệp da-xoa.csv trong thư mục sao lưu")
+    sub.add_parser("check-missed", help="Đếm tin trên Page mà app chưa có. Chỉ đọc, chỉ in số lượng")
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -74,6 +76,19 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "erase-again":
         lines = Path(args.list_path).read_text(encoding="utf-8").splitlines()
         print(f"Đã xóa lại {erase.erase_again(make_sessionmaker(settings.database_url), settings, lines)} liên hệ.")
+        return
+    if args.command == "check-missed":
+        sessions = make_sessionmaker(settings.database_url)
+        with sessions() as session:
+            pages = list(session.scalars(select(Page.id).where(Page.token_enc.is_not(None))))
+        with httpx.Client(timeout=15) as client:
+            for page_id in pages:
+                try:
+                    found = catchup.check_page(sessions, settings, client, page_id, write=False)
+                except ConnectError as exc:
+                    raise SystemExit(str(exc)) from None
+                print(f"Page {page_id}: đọc {found.read} tin, đã có {found.by_id} theo mã, "
+                      f"{found.by_text} theo chữ, còn thiếu {found.missing}.")
         return
     if args.command == "send-hub":
         print(hub.send(make_sessionmaker(settings.database_url), settings) or "Đã gửi.")

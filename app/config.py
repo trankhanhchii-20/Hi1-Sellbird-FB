@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     holding_message_flow: str = (  # Page chạy phễu: gửi ngay khi câu hỏi phải chờ nhân viên
         "Dạ em ghi nhận câu hỏi ạ. Nhân viên Hi1 trả lời mình trong giờ làm việc.")
     reply_delay_seconds: int = 8
+    catchup_minutes: int = 5  # mỗi bấy nhiêu phút đọc hộp thư Page tìm tin webhook bị lỡ; 0 là tắt
     graph_version: str = "v27.0"
     knowledge_dir: str = "knowledge"
     playbook_path: str = "playbooks/pheu-nha-ban.yaml"
