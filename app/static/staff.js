@@ -1,4 +1,4 @@
-// Tìm Zalo vừa nhắn bot: hỏi máy chủ từng lượt ngắn, nối tiếp tới 5 phút, và hiện người mới ngay trên trang.
+// Tìm Zalo vừa nhắn bot: hỏi lại danh sách mỗi 2 giây, tới 5 phút, và hiện người mới ngay trên trang.
 const WAIT = 5 * 60 * 1000;
 const find = document.getElementById("find-zalo");
 const people = document.getElementById("zalo-people");
@@ -22,9 +22,9 @@ function show({ id, name }) {
 
 async function search() {
   const end = Date.now() + WAIT;
+  const known = new Set([...people.querySelectorAll("li")].map((row) => row.dataset.id));
   let errors = 0;
   while (Date.now() < end) {
-    const began = Date.now();
     let response = null;
     try {
       response = await fetch("/nhan-vien/tim-zalo", {
@@ -34,14 +34,13 @@ async function search() {
     if (response?.status === 403 || response?.redirected) return "Phiên đã hết hạn. Tải lại trang rồi bấm tìm lại.";
     if (response?.ok) {
       errors = 0;
-      const { chats } = await response.json();
-      chats.forEach(show);
-      if (chats.length) return `Đã thấy ${chats.map((c) => c.name || "một người").join(", ")}. Chép mã bên dưới vào ô "Mã Zalo nhận phiếu".`;
+      const fresh = (await response.json()).chats.filter((c) => !known.has(c.id));
+      fresh.reverse().forEach(show);
+      if (fresh.length) return `Đã thấy ${fresh.map((c) => c.name || "một người").join(", ")}. Chép mã bên dưới vào ô "Mã Zalo nhận phiếu".`;
     } else if (++errors === 3) return "Chưa đọc được từ Zalo. Thử lại sau ít phút.";
-    // Hỏi lại ngay để khỏi lỡ tin; chỉ nghỉ khi có lỗi hoặc máy chủ trả lời quá nhanh.
-    if (errors || Date.now() - began < 2000) await pause(1000 + errors * 2000);
+    await pause(2000);
   }
-  return "Đã đợi 5 phút mà chưa thấy ai. Bấm tìm lại, rồi nhắn bot trong lúc trang đang đợi.";
+  return "Đã đợi 5 phút mà chưa thấy ai mới. Nhờ người đó kiểm lại đúng tên bot rồi nhắn lần nữa.";
 }
 
 find?.addEventListener("click", async () => {

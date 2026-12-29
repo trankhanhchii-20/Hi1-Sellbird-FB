@@ -27,7 +27,7 @@ Lời agent nói ở từng nhịp của khâu C: [lời thoại 3 nhịp](docs/
 ## Báo nhân viên Merchant
 
 1. Tạo bot tại Zalo Bot Platform, đặt `ZALO_BOT_TOKEN` trong `.env`.
-2. Mỗi nhân viên nhắn một tin cho bot, rồi chạy `python -m app.cli zalo-chats` để lấy `ZALO_CHAT_IDS`.
+2. Mỗi nhân viên nhắn một tin cho bot, bot trả lại mã Zalo để điền `ZALO_CHAT_IDS` hoặc trang Nhân viên. `python -m app.cli zalo-chats` chỉ dùng khi web đang tắt, vì hai nơi sẽ giành tin của nhau.
    Chat nhóm của Zalo Bot còn thử nghiệm, nên dùng chat riêng.
 3. Đặt `PUBLIC_URL`, và `SMTP_*`, `MERCHANT_EMAILS` làm dự phòng.
 

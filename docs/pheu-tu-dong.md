@@ -45,7 +45,7 @@ phiếu ghi lý do để nhân viên Merchant hỏi thêm.
 Admin chọn ở mục **Nhân viên**: thêm tài khoản Merchant, gắn mã Zalo của từng người, chọn người phụ trách cho từng Page.
 Phiếu agent tự lập được giao cho người đó và chỉ báo Zalo của họ. Page chưa chọn ai, người đó chưa có Zalo hoặc Zalo
 lỗi thì báo danh sách chung (`ZALO_CHAT_IDS`, rồi email). Lấy mã Zalo: nhân viên nhắn "chào" cho bot, admin bấm
-"Tìm Zalo vừa nhắn bot". Tài khoản admin chỉ tạo bằng `python -m app.cli create-user`.
+"Tìm Zalo vừa nhắn bot". Web nghe bot liên tục: nhân viên nhắn lúc nào bot cũng trả lại mã Zalo của họ. Tài khoản admin chỉ tạo bằng `python -m app.cli create-user`.
 
 ## Gửi không chờ duyệt
 

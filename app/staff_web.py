@@ -2,7 +2,6 @@
 
 from urllib.parse import urlencode
 
-import httpx
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
@@ -27,6 +26,10 @@ def back(**message: str) -> RedirectResponse:
     return RedirectResponse("/nhan-vien" + (f"?{urlencode(message)}" if message else ""), status_code=303)
 
 
+def recent(state) -> list[dict]:
+    return [{"id": c["id"], "name": c["name"]} for c in reversed(list(state.zalo_seen.values()))]
+
+
 @router.get("/nhan-vien")
 def staff(request: Request, loi: str = "", xong: str = "", user: User = Depends(admin_user)):
     state = request.app.state
@@ -35,7 +38,7 @@ def staff(request: Request, loi: str = "", xong: str = "", user: User = Depends(
         pages = list(session.scalars(select(Page).order_by(Page.name)))
     return templates.TemplateResponse(request, "staff.html", {
         "user": user, "people": people, "pages": pages, "roles": ROLE_LABELS,
-        "chats": list(state.zalo_seen.values()),
+        "chats": recent(state),
         "merchants": [p for p in people if p.role == "merchant" and p.active],
         "zalo_ready": bool(state.settings.zalo_bot_token), "min_password": MIN_PASSWORD,
         "csrf": csrf_token(request), "error": loi[:300], "done": xong[:300]})
@@ -43,18 +46,14 @@ def staff(request: Request, loi: str = "", xong: str = "", user: User = Depends(
 
 @router.post("/nhan-vien/tim-zalo")
 def find_zalo(request: Request, csrf: str = Form(""), user: User = Depends(admin_user)):
-    """Một lượt chờ tin nhắn bot. static/staff.js gọi nối tiếp, vì một yêu cầu dài 5 phút sẽ bị đường nối cắt."""
+    """Người đã nhắn bot, mới nhất trước. zalo_listen nghe liên tục; trang chỉ hỏi lại danh sách."""
     check_csrf(request, csrf)
     state = request.app.state
     if not state.settings.zalo_bot_token:
         raise HTTPException(400)
-    try:
-        chats = state.zalo_chats(state.settings.zalo_bot_token)
-    except (httpx.HTTPError, ValueError):
-        raise HTTPException(502, "Chưa đọc được từ Zalo.") from None
-    # Zalo chỉ trả mỗi tin một lần, nên giữ người đã thấy tới khi web khởi động lại.
-    state.zalo_seen.update({chat["id"]: chat for chat in chats})
-    return {"chats": chats}
+    if not state.zalo_ok:
+        raise HTTPException(502, "Chưa đọc được từ Zalo.")
+    return {"chats": recent(state)}
 
 
 @router.post("/nhan-vien")

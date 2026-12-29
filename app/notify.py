@@ -29,7 +29,7 @@ def send_zalo(token: str, chat_id: str, text: str, post=httpx.post) -> bool:
         return False
 
 
-ZALO_WAIT = 25  # giây chờ một tin mới mỗi lượt hỏi; trang Nhân viên hỏi nối tiếp cho đủ 5 phút
+ZALO_WAIT = 25  # giây chờ một tin mới mỗi lượt hỏi; zalo_listen hỏi nối tiếp
 
 
 def zalo_chats(token: str, post=httpx.post) -> list[dict]:

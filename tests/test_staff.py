@@ -1,12 +1,13 @@
 """Mục Nhân viên: thêm Merchant, chọn người phụ trách từng Page, báo đúng Zalo của họ."""
 
+import threading
 from types import SimpleNamespace
 
 import pytest
 from cryptography.fernet import Fernet
 from sqlalchemy import select
 
-from app import flow, handoff, notify
+from app import flow, handoff, notify, zalo_listen
 from app.models import Contact, Conversation, Handoff, Job, Page, User
 from app.security import hash_password
 from tests.conftest import PASSWORD
@@ -85,20 +86,65 @@ def test_find_zalo_chat_and_send_test(app, client):
     assert client.post("/nhan-vien/tim-zalo", data={"csrf": token}).status_code == 400
     app.state.settings.zalo_bot_token = "bot-token"
     app.state.zalo_chats = lambda t: [{"id": "z1", "type": "USER", "name": "<b>Lan</b>"}]
+    sent = []
+    app.state.zalo_send = lambda *a: sent.append(a) or True
     assert client.post("/nhan-vien/tim-zalo", data={"csrf": "sai"}).status_code == 403
+    assert client.post("/nhan-vien/tim-zalo", data={"csrf": token}).json() == {"chats": []}
+    assert zalo_listen.step(app.state)
     assert client.post("/nhan-vien/tim-zalo", data={"csrf": token}).json()["chats"][0]["id"] == "z1"
     page = client.get("/nhan-vien").text
     assert "z1" in page and "<b>Lan</b>" not in page and "bot-token" not in page
     app.state.zalo_chats = lambda t: []
-    assert client.post("/nhan-vien/tim-zalo", data={"csrf": token}).json() == {"chats": []}
-    assert "z1" in client.get("/nhan-vien").text  # lần tìm sau không làm mất người đã thấy
-    sent = []
-    app.state.zalo_send = lambda *a: sent.append(a) or True
+    assert zalo_listen.step(app.state)
+    assert "z1" in client.get("/nhan-vien").text  # lượt sau không làm mất người đã thấy
+    sent.clear()
     url = f"/nhan-vien/{merchant.id}"
     assert "Chưa có Zalo" in client.post(url, data={"csrf": token, "action": "thu_zalo"}).text
     client.post(url, data={"csrf": token, "action": "luu", "role": "merchant", "zalo": "z1"})
     assert "Đã gửi tin thử" in client.post(url, data={"csrf": token, "action": "thu_zalo"}).text
     assert sent[0][1] == "z1"
+
+
+def test_bot_replies_with_the_code_once_a_minute(app):
+    state, sent, clock = app.state, [], [0.0]
+    state.settings.zalo_bot_token = "bot-token"
+    state.zalo_chats = lambda t: [{"id": "z1", "type": "USER", "name": "Lan"}]
+    state.zalo_send = lambda token, chat, text: sent.append((chat, text)) or True
+    for clock[0] in (0.0, 10.0, 61.0):
+        assert zalo_listen.step(state, now=lambda: clock[0])
+    assert [chat for chat, _ in sent] == ["z1", "z1"] and "z1" in sent[0][1] and "tự động" in sent[0][1]
+    state.zalo_send = lambda *a: False  # trả lời hỏng: mã vẫn hiện trên trang
+    state.zalo_chats = lambda t: [{"id": "z2", "type": "USER", "name": ""}]
+    assert zalo_listen.step(state) and list(state.zalo_seen) == ["z1", "z2"]
+
+
+def test_zalo_error_is_shown_not_hidden(app, client):
+    token = enter(app, client)
+    app.state.settings.zalo_bot_token = "bot-token"
+
+    def refuse(token):
+        raise ValueError
+    app.state.zalo_chats = refuse
+    assert not zalo_listen.step(app.state)
+    assert client.post("/nhan-vien/tim-zalo", data={"csrf": token}).status_code == 502
+
+
+def test_listener_starts_only_with_a_token_and_survives_errors(app):
+    state, calls = app.state, []
+    names = lambda: [t.name for t in threading.enumerate()]  # noqa: E731
+    zalo_listen.start(state).set()
+    assert "zalo" not in names()
+    state.settings.zalo_bot_token = "bot-token"
+    seen = threading.Event()
+
+    def broken(token):
+        calls.append(token)
+        seen.set()
+        raise RuntimeError
+    state.zalo_chats = broken
+    stop = zalo_listen.start(state)
+    assert seen.wait(5) and "zalo" in names()
+    stop.set()
 
 
 def test_notify_owner_first_then_team():

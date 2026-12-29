@@ -11,7 +11,7 @@
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
     {% if done %}<p class="done">{{ icon("check") }}{{ done }}</p>{% endif %}
     {% if not zalo_ready %}<p class="note">{{ icon("alert") }}Bot Zalo chưa được cấu hình trên máy chủ, nên phiếu chưa báo được qua Zalo.</p>{% endif %}
-    {% if zalo_ready %}<p class="tipnote" id="zalo-status" role="status">Lấy mã Zalo: bấm "Tìm Zalo vừa nhắn bot" trước, rồi nhắn "chào" cho bot. Trang đợi tin trong 5 phút. Tin nhắn từ trước khi bấm có thể không hiện.</p>
+    {% if zalo_ready %}<p class="tipnote" id="zalo-status" role="status">Lấy mã Zalo: nhân viên nhắn "chào" cho bot, bot trả lại mã ngay. Mã cũng hiện ở đây khi bạn bấm "Tìm Zalo vừa nhắn bot".</p>
     <div class="panel pad{% if not chats %} hide{% endif %}" id="zalo-people"><h2>Người vừa nhắn bot</h2>
       <ul class="rows">{% for c in chats %}<li data-id="{{ c.id }}"><span>{{ c.name or "Không rõ tên" }}<small>Mã Zalo: {{ c.id }}</small></span></li>{% endfor %}</ul></div>{% endif %}
     <datalist id="zalo-chats">{% for c in chats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</datalist>
