@@ -9,7 +9,7 @@ import yaml
 from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
-from app import answers, comments, flow, guard, knowledge, leads, notify, outbox, stages
+from app import answers, comments, flow, guard, knowledge, leads, learn, notify, outbox, stages
 from app.ai import AiTemporary, AiUnavailable, Brain
 from app.ingest import ERASE_NOTE
 from app.meta.media import fetch_image
@@ -107,8 +107,8 @@ def flag(sessions: sessionmaker, conversation_id: int, note: str) -> None:
 
 
 def can_auto(fields: dict, page: Page, settings) -> bool:
-    """Câu mẫu đã bật, hoặc câu soạn an toàn khi Page cho tự gửi mặc định."""
-    if fields["needs_human"]:
+    """Câu mẫu đã bật, hoặc câu soạn an toàn khi Page cho tự gửi mặc định. Dựa vào câu mới học thì chờ người."""
+    if fields["needs_human"] or any(s.startswith(learn.PREFIX) for s in fields["sources"]):
         return False
     if fields["kind"] == "faq":
         return True
@@ -128,10 +128,14 @@ def compose(sessions, settings, brain, conversation_id, page, stage, history, do
                   "sources": [faq.id], "needs_human": False, "confidence": result.confidence,
                   "reason": "Câu mẫu đã duyệt."}
     else:
+        with sessions() as session:
+            samples = learn.samples_for(session, question)
         reply = brain.draft(history, knowledge.select_docs(docs, question),
-                            stage_guide(settings.playbook_path, stage, settings.offer_text))
+                            stage_guide(settings.playbook_path, stage, settings.offer_text),
+                            **({"samples": samples} if samples else {}))
         known = {d.id for d in docs}
-        sources = [s for s in reply.sources if s in known]
+        # Ghi mọi câu mẫu đã đưa, kể cả khi model không nhắc: người duyệt thấy, và can_auto chặn tự gửi.
+        sources = [s for s in reply.sources if s in known] + [d.id for d in samples]
         human = human or reply.needs_human or not reply.in_knowledge or needs_human_topic(reply.text)
         fields = {"text": reply.text if reply.in_knowledge else NOT_IN_KNOWLEDGE, "kind": "ai",
                   "sources": sources, "needs_human": human, "confidence": reply.confidence,

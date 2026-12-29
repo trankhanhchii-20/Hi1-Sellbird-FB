@@ -152,6 +152,11 @@ DRAFT_RULES = """Bạn soạn câu trả lời Messenger cho nhân viên phát t
 - reason: một câu tiếng Việt cho người duyệt."""
 
 
+SAMPLES_NOTE = """Câu trả lời nhân viên Hi1 đã sửa và duyệt cho câu hỏi tương tự. Theo cách nói và thông tin ở đây như
+trong KHO, nhưng chỉ khi đúng điều khách đang hỏi; viết lại cho hợp hội thoại, không chép tên hay chi tiết của khách
+khác. Mẫu trái với KHO thì needs_human=true và nêu chỗ trái trong reason."""
+
+
 def offer_line(offer: str) -> str:
     if offer.strip():
         return f"Ưu đãi hiện hành: {offer.strip()}"
@@ -163,6 +168,14 @@ def render_history(history: list[tuple[str, str]]) -> str:
     tags = {"meta": "tin_tu_dong"}
     return "\n".join(fence(text) if direction == "in" else
                      "<{0}>{1}</{0}>".format(tags.get(direction, "page"), text) for direction, text in history)
+
+
+def render_samples(samples: list[Doc]) -> str:
+    """Để ngoài phần KHO được cache, vì mỗi câu hỏi có mẫu khác nhau."""
+    if not samples:
+        return ""
+    pairs = "\n\n".join(f"[{d.id}] Khách hỏi:\n{fence(d.topic)}\nCâu đã duyệt:\n{d.body}" for d in samples)
+    return f"{SAMPLES_NOTE}\n\n{pairs}\n\n"
 
 
 def output_schema(model: type[BaseModel]) -> dict:
@@ -232,11 +245,13 @@ class Brain:
         return self._call(self.settings.model_classify, CommentIntent, max_tokens=1000, system=COMMENT_SYSTEM,
                           messages=[{"role": "user", "content": fence(mask_pii(text))}])
 
-    def draft(self, history: list[tuple[str, str]], docs: list[Doc], stage_guide: str) -> Reply:
+    def draft(self, history: list[tuple[str, str]], docs: list[Doc], stage_guide: str,
+              samples: list[Doc] | None = None) -> Reply:
         knowledge = "\n\n".join(f"[{d.id}] {d.topic}\n{d.body}" for d in docs) or "(kho trống)"
         system = [{"type": "text", "cache_control": {"type": "ephemeral", "ttl": "1h"},
                    "text": f"{DRAFT_RULES}\n\n{offer_line(self.settings.offer_text)}\n\nKHO:\n{knowledge}"}]
-        content = f"Kịch bản giai đoạn này:\n{stage_guide}\n\nHội thoại:\n{render_history(history[-12:])}"
+        content = (f"Kịch bản giai đoạn này:\n{stage_guide}\n\n{render_samples(samples or [])}"
+                   f"Hội thoại:\n{render_history(history[-12:])}")
         extra = {}
         if self.settings.model_draft.startswith("claude-sonnet-5-"):
             extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}

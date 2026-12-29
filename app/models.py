@@ -231,7 +231,7 @@ class MissingQuestion(Id, Base):
 
 
 class Answer(Id, Base):
-    """Câu trả lời mẫu soạn trên web. status: cho_duyet | da_duyet | tu_choi."""
+    """Câu trả lời mẫu soạn trên web. status: cho_duyet | da_duyet | tu_choi | da_go."""
 
     __tablename__ = "answers"
     doc_id: Mapped[str] = mapped_column(Text, default="", server_default="")  # câu đang sửa; "" là câu mới
@@ -243,6 +243,11 @@ class Answer(Id, Base):
     reviewer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     reviewed_at: Mapped[datetime | None]
+    origin: Mapped[str] = mapped_column(Text, default="", server_default="")  # sua_nhap: học từ bản CSKH sửa
+    draft_text: Mapped[str] = mapped_column(Text, default="", server_default="")  # bản agent soạn trước khi sửa
+    reason: Mapped[str] = mapped_column(Text, default="", server_default="")  # xem learn.REASONS
+    seen: Mapped[int] = mapped_column(default=1, server_default="1")  # số lần CSKH sửa giống vậy
+    conversation_id: Mapped[int | None] = mapped_column(ForeignKey("conversations.id"))  # để xóa theo khách
 
 
 class WebhookEvent(Id, Base):

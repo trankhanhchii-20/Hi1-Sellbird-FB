@@ -10,6 +10,7 @@ from cryptography.fernet import InvalidToken
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app import learn
 from app.models import (
     AuditLog,
     Comment,
@@ -64,6 +65,7 @@ def _wipe(session: Session, contact: Contact) -> None:
             raise EraseError("Đang gửi một tin cho người này, thử lại sau một phút.")
         session.execute(delete(Draft).where(Draft.conversation_id == conversation.id))
         session.execute(delete(Message).where(Message.conversation_id == conversation.id))
+        learn.forget(session, conversation.id)
         session.execute(delete(MissingQuestion).where(MissingQuestion.conversation_id == conversation.id))
         conversation.needs_human, conversation.note = False, ""
         conversation.window_expires_at, conversation.held_at = None, None

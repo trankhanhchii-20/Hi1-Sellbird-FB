@@ -11,7 +11,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select, update
 
-from app import answers, catchup, erase, flow, handoff, health, outbox
+from app import answers, catchup, erase, flow, handoff, health, learn, outbox
 from app.ai import month_spend
 from app.comments import REPLY_WINDOW
 from app.ingest import opt_out, schedule_reply
@@ -285,7 +285,7 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
         "rows": rows, "pages": pages, "stages": STAGES, "page_id": page_id,
         "stage": stage if stage in STAGES else "", "selected": selected, "messages": messages,
         "csrf": csrf_token(request), "drafts": drafts, "phone": phone, "cho": bool(cho), "error": loi[:200],
-        "categories": CATEGORY_LABELS, "kinds": KIND_LABELS,
+        "reasons": learn.REASONS, "learn_kinds": learn.LEARN_KINDS, "categories": CATEGORY_LABELS, "kinds": KIND_LABELS,
         "alarms": alarms, "dossier": dossier, "waiting": waiting, "funnel": [STAGES[key] for key in FUNNEL],
         "photo": next((m.id for m in messages[::-1] if m.image_url and m.direction == "in"), None),
     })
@@ -354,7 +354,7 @@ def _back(conversation_id: int, error: str = "") -> RedirectResponse:
 
 
 @router.post("/ban-soan/{draft_id}")
-def review(request: Request, draft_id: int, action: str = Form(""), text: str = Form(""),
+def review(request: Request, draft_id: int, action: str = Form(""), text: str = Form(""), ly_do: str = Form(""),
            csrf: str = Form(""), user: User = Depends(inbox_user)):
     check_csrf(request, csrf)
     state = request.app.state
@@ -362,7 +362,7 @@ def review(request: Request, draft_id: int, action: str = Form(""), text: str = 
         draft = session.get(Draft, draft_id)
         if draft is None:
             raise HTTPException(404)
-        conversation_id = draft.conversation_id
+        conversation_id, before = draft.conversation_id, draft.text
         if action == "bo":
             done = session.execute(update(Draft).where(Draft.id == draft_id, Draft.status == "cho_duyet")
                                    .values(status="da_bo", reviewed_by=user.id, reviewed_at=utcnow()))
@@ -374,6 +374,8 @@ def review(request: Request, draft_id: int, action: str = Form(""), text: str = 
         raise HTTPException(400)
     error = outbox.deliver(state.sessions, state.settings, draft_id, user_id=user.id,
                            text=text.replace("\r\n", "\n"), sender=state.sender)
+    if error in ("", outbox.RETRYING):
+        learn.capture(state.sessions, draft_id, before, user.id, ly_do)
     return _back(conversation_id, error)
 
 

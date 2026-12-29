@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import knowledge
+from app.learn import ORIGIN
 from app.models import Answer
 from app.textutil import find_phone, needs_human_topic
 
@@ -52,5 +53,7 @@ def merge(docs: list[knowledge.Doc], approved: list[Answer]) -> list[knowledge.D
 
 def load(session: Session, folder: Path, today: date) -> list[knowledge.Doc]:
     """Kho kiến thức agent dùng: tệp đã duyệt cộng câu đã duyệt trên web."""
-    approved = list(session.scalars(select(Answer).where(Answer.status == "da_duyet").order_by(Answer.id)))
+    # Câu học từ bản sửa không vào kho chung: learn.samples_for chọn riêng vài câu giống câu khách hỏi.
+    approved = list(session.scalars(select(Answer).where(Answer.status == "da_duyet", Answer.origin != ORIGIN)
+                                    .order_by(Answer.id)))
     return merge(knowledge.load(folder, today), approved)

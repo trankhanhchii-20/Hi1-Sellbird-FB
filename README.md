@@ -39,6 +39,8 @@ Webhook của Page cần đăng ký: `messages`, `messaging_postbacks`, `messagi
 `leads_retrieval`, `pages_manage_ads`, `ads_management`, `pages_show_list`.
 
 - Nhắc một lần khi nhà bán im lặng (chờ duyệt); hết cửa sổ và đã đồng ý thì tạo việc gọi điện.
+- Agent học từ bản soạn CSKH đã sửa: câu sửa vào khung "Chờ học" (mục Câu trả lời), duyệt rồi mới làm mẫu soạn nháp.
+  Bản soạn theo mẫu này không tự gửi; câu về phí, hợp đồng, chính sách chỉ Quản trị duyệt (xem `app/learn.py`).
 - Admin xóa dữ liệu theo yêu cầu; tự xóa sau `RETENTION_DAYS` ngày không tương tác.
 
 - Phễu tự động theo kịch bản, bật theo từng Page (xem docs/pheu-tu-dong.md).

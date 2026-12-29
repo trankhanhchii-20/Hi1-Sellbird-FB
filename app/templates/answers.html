@@ -12,10 +12,28 @@
         {% if w.a.doc_id %}<p class="was"><small>Đang dùng</small>{{ w.old or "Câu này không còn trong kho" }}</p>{% endif %}
         <p><small>{{ "Sửa thành" if w.a.doc_id else "Câu mới" }}</small>{{ w.a.answer }}</p>
         <small>{{ w.author }}, {{ w.a.created_at|gio }}</small>
-        {% if can_review %}<form method="post" action="/cau-tra-loi/{{ w.a.id }}" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" name="action" value="duyet">{{ icon("check") }}Duyệt và dùng</button><button name="action" value="tu_choi">Từ chối</button></form>{% endif %}
+        {% if w.admin_only and not is_admin %}<p class="tags"><i class="need">Quản trị duyệt</i></p>{% elif can_review %}<form method="post" action="/cau-tra-loi/{{ w.a.id }}" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" name="action" value="duyet">{{ icon("check") }}Duyệt và dùng</button><button name="action" value="tu_choi">Từ chối</button></form>{% endif %}
+      </article>{% endfor %}
+    </div>{% endif %}
+    {% if learn %}<div class="panel pad proposals"><h2>Chờ học ({{ learn|length }})</h2>
+      <p class="hint">Bản soạn CSKH đã sửa trước khi gửi. Hệ thống tự che tên, số điện thoại, địa chỉ nhưng có thể sót. Đọc lại, xóa nốt chi tiết riêng của khách rồi duyệt.</p>
+      {% for w in learn %}<article>
+        <p class="tags">{% if w.a.reason %}<i>{{ reasons[w.a.reason] }}</i>{% endif %}{% if w.a.seen > 1 %}<i>Đã sửa {{ w.a.seen }} lần</i>{% endif %}{% if w.admin_only %}<i class="need">Quản trị duyệt</i>{% endif %}</p>
+        <p class="was"><small>Agent soạn</small>{{ w.a.draft_text }}</p>
+        {% if can_review and (is_admin or not w.admin_only) %}<form method="post" action="/cau-tra-loi/{{ w.a.id }}" class="stack"><input type="hidden" name="csrf" value="{{ csrf }}">
+          <label>Khách hỏi <textarea name="question" rows="2" maxlength="300" required>{{ w.a.question }}</textarea></label>
+          <label>CSKH sửa thành <textarea name="answer" rows="4" maxlength="{{ limit }}" required>{{ w.a.answer }}</textarea></label>
+          <div class="actions"><button class="primary" name="action" value="duyet">{{ icon("check") }}Cho agent học</button><button name="action" value="tu_choi" formnovalidate>Bỏ qua</button></div></form>
+        {% else %}<p><small>Khách hỏi</small>{{ w.a.question }}</p><p><small>CSKH sửa thành</small>{{ w.a.answer }}</p>{% endif %}
+        <small>{{ w.author }}, {{ w.a.created_at|gio }}</small>
       </article>{% endfor %}
     </div>{% endif %}
     {% if refused %}<div class="panel pad"><h2>Câu của bạn bị từ chối</h2><ul class="rows">{% for a in refused %}<li><span>{{ a.question }}<small>{{ a.answer }}</small></span></li>{% endfor %}</ul></div>{% endif %}
+    {% if learned %}<div class="panel pad"><h2>Đã học từ CSKH ({{ learned|length }})</h2>
+      <p class="hint">Agent lấy vài câu gần nhất làm mẫu khi khách hỏi tương tự. Bản soạn theo mẫu luôn chờ CSKH duyệt.</p>
+      <div class="answers">{% for a in learned %}<details><summary>{{ a.question }}</summary><p class="pre">{{ a.answer }}</p>
+        {% if can_review %}<form method="post" action="/cau-tra-loi/{{ a.id }}" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="action" value="go">Gỡ, không dùng nữa</button></form>{% endif %}</details>{% endfor %}</div>
+    </div>{% endif %}
     <div class="panel pad"><h2>Đang dùng ({{ docs|length }})</h2>
       <label class="search">{{ icon("search") }}<input type="search" data-find=".answers details" placeholder="Tìm câu hỏi hoặc câu trả lời" aria-label="Tìm câu trả lời"></label>
       <div class="answers">{% for d in docs %}<details><summary>{{ d.topic }}</summary>

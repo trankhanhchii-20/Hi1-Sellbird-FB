@@ -11,6 +11,14 @@ document.addEventListener("input", (e) => {
     row.classList.toggle("hide", !plain(row.textContent).includes(words));
   }
 });
+// Sửa bản soạn thì mới hỏi lý do; trả lại nguyên văn thì ẩn đi và bỏ lý do đã chọn.
+document.addEventListener("input", (e) => {
+  if (!e.target.dataset.edited) return;
+  const why = document.querySelector(e.target.dataset.edited);
+  const same = e.target.value.trim() === e.target.defaultValue.trim();
+  why.classList.toggle("hide", same);
+  if (same) for (const pick of why.querySelectorAll("input")) pick.checked = false;
+});
 const tip = document.createElement("div");
 tip.className = "tip";
 for (const [on, off] of [["pointerover", "pointerout"], ["focusin", "focusout"]]) {
