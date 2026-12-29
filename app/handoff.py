@@ -6,7 +6,7 @@ from datetime import timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AuditLog, Contact, Conversation, Handoff, Job, Message, Page, User
+from app.models import MERCHANT_ROLES, AuditLog, Contact, Conversation, Handoff, Job, Message, Page, User
 from app.stages import FUNNEL, StageError, _record
 from app.textutil import mask_pii
 
@@ -90,7 +90,7 @@ def open_ticket(session: Session, contact: Contact) -> Handoff | None:
 
 def merchant_groups(session: Session, page: Page) -> list[tuple[str, list[User]]]:
     """Nhân viên Merchant đang làm việc để chọn khi giao phiếu: người phụ trách Page này đứng trước."""
-    people = list(session.scalars(select(User).where(User.role == "merchant", User.active)
+    people = list(session.scalars(select(User).where(User.role.in_(MERCHANT_ROLES), User.active)
                                   .order_by(User.name, User.email)))
     here = [p for p in people if p.id in page.merchant_ids]
     others = [p for p in people if p.id not in page.merchant_ids]
@@ -105,7 +105,7 @@ def page_team(session: Session, page: Page) -> list[User]:
 
 def may_accept(session: Session, ticket: Handoff, page: Page, user: User) -> bool:
     """Ai bấm nhận được phiếu: người được giao; phiếu chưa giao thì cả đội, khi Page chọn báo cả đội."""
-    if user.role != "merchant":
+    if user.role not in MERCHANT_ROLES:
         return user.role == "admin"
     if ticket.assignee_id:
         return ticket.assignee_id == user.id
@@ -128,7 +128,7 @@ def reassign(session: Session, ticket: Handoff, contact: Contact, assignee_id: i
     if contact.opted_out_at or (contact.facts or {}).get("yeu_cau_xoa"):
         raise StageError("Người này đã từ chối liên hệ, không chuyển phiếu nữa.")
     person = session.get(User, assignee_id) if assignee_id else None
-    if assignee_id and (not person or not person.active or person.role != "merchant"):
+    if assignee_id and (not person or not person.active or person.role not in MERCHANT_ROLES):
         raise StageError("Người phụ trách phải là nhân viên Merchant đang làm việc.")
     if ticket.assignee_id == assignee_id:
         raise StageError("Phiếu đang do đúng người này phụ trách." if person else "Phiếu đang chờ phân sẵn rồi.")
@@ -163,7 +163,7 @@ def create(session: Session, contact: Contact, user: User | None, *, summary: st
     if not summary.strip():
         raise StageError("Cần có tóm tắt.")
     assignee = session.get(User, assignee_id) if assignee_id else None
-    if assignee_id and (not assignee or not assignee.active or assignee.role != "merchant"):
+    if assignee_id and (not assignee or not assignee.active or assignee.role not in MERCHANT_ROLES):
         raise StageError("Người phụ trách phải là nhân viên Merchant.")
     contact.segment = segment if segment in SEGMENTS else None
     handoff = open_ticket(session, contact) or Handoff(contact_id=contact.id)

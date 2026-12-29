@@ -9,7 +9,7 @@ import yaml
 from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
-from app import comments, flow, guard, knowledge, leads, notify, outbox, stages
+from app import answers, comments, flow, guard, knowledge, leads, notify, outbox, stages
 from app.ai import AiTemporary, AiUnavailable, Brain
 from app.ingest import ERASE_NOTE
 from app.meta.media import fetch_image
@@ -179,7 +179,8 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
     # Tin tự động của Meta không tính là agent đã trả lời, nên agent vẫn tự giới thiệu là trợ lý tự động.
     history = [("meta" if m.sent_by == "meta" else m.direction, mask_pii(m.text)) for m in messages]
     today = utcnow().astimezone(VIETNAM).date()
-    docs = knowledge.load(Path(settings.knowledge_dir), today)
+    with sessions() as session:
+        docs = answers.load(session, Path(settings.knowledge_dir), today)
     flow_off = (contact.facts or {}).get("flow_off")
     in_flow = (page.auto_flow and not page.auto_send_paused and not flow_off
                and contact.category in ("chua_phan_loai", "nha_ban"))

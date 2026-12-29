@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block head %}<script src="/static/staff.js" defer></script>{% endblock %}
+{% block body %}
+<header><div><h1>Kiểm tra</h1><p>Page, Zalo và các tin gửi lỗi. Trang này chỉ xem và gửi thử, không đổi thiết lập.</p></div>{% if zalo_ready %}<button type="button" id="find-zalo" data-csrf="{{ csrf }}">{{ icon("search") }}<span>Tìm Zalo vừa nhắn bot</span></button>{% endif %}</header>
+<main class="split">
+  <div class="stack">
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    {% if done %}<p class="done">{{ icon("check") }}{{ done }}</p>{% endif %}
+    {% for a in alarms %}<p class="error">{{ a }}</p>{% else %}<p class="done">{{ icon("check") }}Hệ thống không có sự cố nào.</p>{% endfor %}
+    <div class="panel pad"><h2>Page</h2><ul class="rows">
+      {% for x in pages %}<li><span>{{ x.p.name }}
+        <small>{{ "Đã kết nối Facebook" if x.p.token_enc else "Chưa kết nối Facebook" }}. {% if x.p.auto_send_paused %}Đã dừng tự gửi{% elif x.p.auto_flow %}Agent đang tự trả lời{% else %}Agent chỉ soạn, người gửi{% endif %}.</small>
+        {% if x.caught.error %}<small>Đọc bù tin bị lỡ đang lỗi: {{ x.caught.error }}</small>{% elif x.caught.at %}<small>Đọc bù tin bị lỡ lần cuối {{ x.caught.at|epoch_time }}.</small>{% endif %}</span></li>
+      {% else %}<li>Chưa có Page nào.</li>{% endfor %}</ul></div>
+    <div class="panel pad"><h2>Tin gửi lỗi trong {{ days }} ngày</h2>
+      {% if failed %}<ul class="rows">{% for f in failed %}<li><span><a href="/?hoi_thoai={{ f.d.conversation_id }}">{{ f.name }}</a>, {{ f.d.created_at|gio }}<small>{{ f.d.error }}</small></span></li>{% endfor %}</ul>
+      {% else %}<p class="hint">Không có tin nào gửi lỗi.</p>{% endif %}</div>
+    <div class="panel pad"><h2>Phiếu chưa báo được</h2>
+      {% if untold %}<ul class="rows">{% for h in untold %}<li><span><a href="/ban-giao/{{ h.id }}">Phiếu {{ h.id }}</a>, {{ h.created_at|gio }}<small>{{ h.notify_result or "Đang báo" }}</small></span></li>{% endfor %}</ul>
+      {% else %}<p class="hint">Mọi phiếu trong {{ days }} ngày đã báo xong.</p>{% endif %}</div>
+  </div>
+  <div class="stack">
+    <div class="panel pad"><h2>Bot Zalo</h2>
+      <p id="zalo-status" role="status" class="hint">{% if not zalo_ready %}Bot chưa được cấu hình trên máy chủ.{% elif not zalo_ok %}Lần gần nhất không đọc được tin từ Zalo.{% else %}Đang chạy. Nhân viên nhắn "chào" cho bot thì nhận lại mã Zalo của họ.{% endif %}</p>
+      <div id="zalo-people" class="{{ '' if chats else 'hide' }}"><h3>Người vừa nhắn bot</h3><ul class="rows">{% for c in chats %}<li data-id="{{ c.id }}"><span>{{ c.name or "Không rõ tên" }}<small>Mã Zalo: {{ c.id }}</small></span></li>{% endfor %}</ul></div>
+      <datalist id="zalo-chats"></datalist>
+      <p class="hint">Quản trị là người điền mã vào tài khoản nhân viên.</p></div>
+    <div class="panel pad"><h2>Gửi thử Zalo</h2><ul class="rows trial">
+      {% for p in people %}<li><span>{{ p.name or p.email }}<small>{{ role_names[p.role] }}{% if not p.zalo_chat_id %}, chưa có mã Zalo{% endif %}</small></span>{% if zalo_ready and p.zalo_chat_id %}<form method="post" action="/kiem-tra/thu-zalo/{{ p.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ icon("send") }}Gửi thử</button></form>{% endif %}</li>{% endfor %}</ul></div>
+  </div>
+</main>
+{% endblock %}

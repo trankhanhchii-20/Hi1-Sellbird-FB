@@ -31,9 +31,14 @@ Kiểm: `https://<tên miền>/healthz` trả `{"ok":true}`.
 docker compose run --rm web python -m app.cli create-user ban@hi1.vn admin
 ```
 
-Tạo thêm 2 tài khoản `seller_dev` và các tài khoản `merchant`. `seller_dev` (CSKH) xem mọi mục trừ Nhân viên và
+Tạo thêm 2 tài khoản `seller_dev` và các tài khoản `merchant`. `seller_dev` (CSKH) xem mọi mục trừ Nhân viên, Kiểm tra và
 phân phiếu cho nhân viên Merchant; `merchant` chỉ xem Bàn giao; `ceo` chỉ xem
-Số liệu, Pipeline, danh sách Bàn giao, không thấy hội thoại hay SĐT; `admin` làm được tất cả.
+Số liệu, Pipeline, danh sách Bàn giao, không thấy hội thoại hay SĐT; `sub_admin` là nhân viên Merchant kiêm thử nghiệm: nhận phiếu, đọc Hộp thư và
+Số liệu, xem mục Kiểm tra, gửi thử Zalo, soạn câu trả lời chờ duyệt. SĐT và email khách bị che với `sub_admin`, trừ
+khách có phiếu giao cho họ; ảnh khách gửi thì không che được. `admin` làm được tất cả.
+
+Mục **Câu trả lời**: câu mới hoặc bản sửa chỉ được agent dùng sau khi CSKH hoặc admin duyệt. Tệp trong `knowledge/` là
+gốc: tệp đổi câu nào thì bản sửa trên web của câu đó hết tác dụng. Câu mới soạn trên web không tự gửi nguyên văn.
 
 ```bash
 docker compose run --rm web python -m app.cli add-page <PAGE_ID> "<Tên Page>"

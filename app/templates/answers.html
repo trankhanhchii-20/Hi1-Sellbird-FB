@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block body %}
+<header><div><h1>Câu trả lời</h1><p>Câu mẫu agent đang dùng. Câu mới hoặc bản sửa phải được CSKH hoặc Quản trị duyệt.</p></div></header>
+<main class="split">
+  <div class="stack">
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    {% if done %}<p class="done">{{ icon("check") }}{{ done }}</p>{% endif %}
+    {% if waiting %}<div class="panel pad proposals"><h2>Chờ duyệt ({{ waiting|length }})</h2>
+      {% for w in waiting %}<article>
+        <h3>{{ w.a.question }}</h3>
+        {% if w.a.doc_id %}<p class="was"><small>Đang dùng</small>{{ w.old or "Câu này không còn trong kho" }}</p>{% endif %}
+        <p><small>{{ "Sửa thành" if w.a.doc_id else "Câu mới" }}</small>{{ w.a.answer }}</p>
+        <small>{{ w.author }}, {{ w.a.created_at|gio }}</small>
+        {% if can_review %}<form method="post" action="/cau-tra-loi/{{ w.a.id }}" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" name="action" value="duyet">{{ icon("check") }}Duyệt và dùng</button><button name="action" value="tu_choi">Từ chối</button></form>{% endif %}
+      </article>{% endfor %}
+    </div>{% endif %}
+    {% if refused %}<div class="panel pad"><h2>Câu của bạn bị từ chối</h2><ul class="rows">{% for a in refused %}<li><span>{{ a.question }}<small>{{ a.answer }}</small></span></li>{% endfor %}</ul></div>{% endif %}
+    <div class="panel pad"><h2>Đang dùng ({{ docs|length }})</h2>
+      <label class="search">{{ icon("search") }}<input type="search" data-find=".answers details" placeholder="Tìm câu hỏi hoặc câu trả lời" aria-label="Tìm câu trả lời"></label>
+      <div class="answers">{% for d in docs %}<details><summary>{{ d.topic }}</summary>
+        <form method="post" action="/cau-tra-loi" class="stack"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="doc_id" value="{{ d.id }}">
+          <label>Câu trả lời <textarea name="answer" rows="5" maxlength="{{ limit }}" required>{{ d.answer }}</textarea></label>
+          <div class="actions"><button>Gửi bản sửa</button></div></form></details>
+      {% else %}<p class="empty">Kho chưa có câu mẫu nào.</p>{% endfor %}</div>
+    </div>
+  </div>
+  <form method="post" action="/cau-tra-loi" class="stack panel pad">
+    <h2>Soạn câu mới</h2>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Khách hỏi gì <input name="question" maxlength="300" required></label>
+    <label>Agent trả lời <textarea name="answer" rows="7" maxlength="{{ limit }}" required></textarea></label>
+    <p class="hint">Chỉ ghi điều Hi1 đã công bố. Không hứa phí, doanh số hay thời hạn. Mỗi câu tối đa một chữ "ạ".</p>
+    <button class="primary">Gửi duyệt</button>
+  </form>
+</main>
+{% endblock %}

@@ -11,15 +11,17 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select, update
 
-from app import catchup, erase, flow, handoff, health, knowledge, outbox
+from app import answers, catchup, erase, flow, handoff, health, outbox
 from app.ai import month_spend
 from app.comments import REPLY_WINDOW
 from app.ingest import opt_out, schedule_reply
 from app.models import (
     AUTONOMY_LEVELS,
     CATEGORY_LABELS,
+    MERCHANT_ROLES,
     ROLE_NAMES,
     STAGES,
+    Answer,
     AuditLog,
     Comment,
     Consent,
@@ -35,7 +37,7 @@ from app.models import (
 )
 from app.security import check_password, decrypt, hash_password
 from app.stages import FUNNEL
-from app.textutil import auto_texts
+from app.textutil import auto_texts, mask_pii
 
 MIN_AUTO_TEXT = 20  # câu ngắn hơn dễ trùng lời nhân viên tự gõ
 LEVEL_LABELS = {
@@ -60,21 +62,24 @@ def navigation(request: Request) -> dict:
             return session.scalar(select(func.count()).select_from(query.subquery()))
 
         tickets = count(select(Handoff.id).where(Handoff.accepted_at.is_(None)))
-        waiting = comments = 0
+        waiting = comments = proposals = 0
         if user.role in INBOX_ROLES:
             waiting = count(select(Conversation.id).join(Contact, Contact.id == Conversation.contact_id)
                             .where(Conversation.needs_human, Contact.erased_at.is_(None)))
             comments = count(select(Comment.id).where(
                 Comment.status.in_(("moi", "loi_gui")), Comment.created_at > utcnow() - REPLY_WINDOW))
+            proposals = count(select(Answer.id).where(Answer.status == "cho_duyet"))
     return {"me": user, "nav": {"path": request.url.path, "waiting": waiting, "comments": comments,
-                                "tickets": tickets, "csrf": csrf_token(request)}}
+                                "proposals": proposals, "tickets": tickets, "csrf": csrf_token(request)}}
 
 
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates", context_processors=[navigation])
 VIETNAM = timezone(timedelta(hours=7))
 INBOX_ROLES = ("seller_dev", "admin")
-OVERVIEW_ROLES = (*INBOX_ROLES, "ceo")  # CEO chỉ xem tổng quan: không đọc hội thoại, không thấy SĐT, không sửa gì
+# CEO chỉ xem tổng quan: không đọc hội thoại, không thấy SĐT, không sửa gì.
+# Sub-admin đọc Hộp thư và Số liệu để kiểm tra agent; SĐT che trừ phiếu của họ, không gửi hay sửa gì ở đó.
+HOME = {"merchant": "/ban-giao", "ceo": "/so-lieu"}
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
 
@@ -157,10 +162,18 @@ def inbox_user(user: User = Depends(current_user)) -> User:
     return user
 
 
-def overview_user(user: User = Depends(current_user)) -> User:
-    if user.role not in OVERVIEW_ROLES:
-        raise HTTPException(403, "Tài khoản này không xem được mục này.")
-    return user
+def allow(*roles: str):
+    def check(user: User = Depends(current_user)) -> User:
+        if user.role not in roles:
+            raise HTTPException(403, "Tài khoản này không xem được mục này.")
+        return user
+    return check
+
+
+overview_user = allow(*INBOX_ROLES, "ceo", "sub_admin")  # Số liệu
+board_user = allow(*INBOX_ROLES, "ceo")  # Pipeline
+reader_user = allow(*INBOX_ROLES, "sub_admin")  # Hộp thư, Câu trả lời
+checker_user = allow("admin", "sub_admin")  # Kiểm tra
 
 
 @router.get("/dang-nhap")
@@ -205,9 +218,9 @@ def logout(request: Request, csrf: str = Form("")):
 @router.get("/")
 def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = "", cho: str = "",
           loi: str = "", viewer: User = Depends(current_user)):
-    if viewer.role in ("merchant", "ceo"):
-        return RedirectResponse("/ban-giao" if viewer.role == "merchant" else "/so-lieu", status_code=303)
-    user = inbox_user(viewer)
+    if viewer.role in HOME:
+        return RedirectResponse(HOME[viewer.role], status_code=303)
+    user = reader_user(viewer)
     page_id = int(page) if page.isdecimal() else None
     selected_id = int(hoi_thoai) if hoi_thoai.isdecimal() else None
     with request.app.state.sessions() as session:
@@ -223,12 +236,15 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
         if cho:  # hàng chờ: cửa sổ sắp hết xếp trước
             query = query.where(Conversation.needs_human)
             order = Conversation.window_expires_at.asc().nulls_last()
-        rows = []
+        rows, own = [], None
+        if user.role not in INBOX_ROLES:  # những khách mà phiếu đang giao cho người này: không che
+            own = set(session.scalars(select(Handoff.contact_id).where(Handoff.assignee_id == user.id)))
         for conv, contact, fb_page in session.execute(query.order_by(order).limit(200)):
             last = session.scalar(select(Message.text).where(Message.conversation_id == conv.id)
                                   .order_by(Message.created_at.desc(), Message.id.desc()).limit(1))
-            rows.append(_row(conv, contact, fb_page, last or ""))
-        selected, messages, drafts, phone, dossier = None, [], [], "", None
+            last = last or ""
+            rows.append(_row(conv, contact, fb_page, last if own is None or contact.id in own else mask_pii(last)))
+        selected, messages, drafts, phone, dossier, hidden = None, [], [], "", None, False
         if selected_id:
             found = session.execute(
                 select(Conversation, Contact, Page)
@@ -238,7 +254,8 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
             if found:
                 selected, dossier = _row(*found, ""), dossier_of(found[1])
                 key = request.app.state.settings.encryption_key
-                allowed = found[1].first_source == "lead_ads" or found[1].consent_at
+                hidden = own is not None and found[1].id not in own
+                allowed = not hidden and (found[1].first_source == "lead_ads" or found[1].consent_at)
                 if allowed and found[1].phone_enc and key:
                     phone = decrypt(key, found[1].phone_enc)  # để nhân viên gọi
                 messages = list(session.scalars(
@@ -247,6 +264,13 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
                 drafts = list(session.scalars(select(Draft).where(
                     Draft.conversation_id == selected_id, Draft.status.in_(("cho_duyet", "loi_gui")))
                     .order_by(Draft.id.desc()).limit(3)))
+                if hidden:
+                    session.expunge_all()  # chỉ che trên trang, không ghi lại vào cơ sở dữ liệu
+                    selected["note"] = mask_pii(selected["note"])
+                    dossier["slots"] = [(label, mask_pii(value)) for label, value in dossier["slots"]]
+                    dossier["extra"] = [(label, mask_pii(value)) for label, value in dossier["extra"]]
+                    for row in (*messages, *drafts):
+                        row.text = mask_pii(row.text)
         pages = list(session.scalars(select(Page).order_by(Page.name)))
         waiting = session.scalar(select(func.count()).select_from(Conversation)
                                  .join(Contact, Contact.id == Conversation.contact_id)
@@ -257,7 +281,8 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
             session.add(AuditLog(user_id=user.id, action="xem_sdt", target=f"hoi_thoai:{selected_id}"))
             session.commit()
     return templates.TemplateResponse(request, "inbox.html", {
-        "user": user, "rows": rows, "pages": pages, "stages": STAGES, "page_id": page_id,
+        "user": user, "can_edit": user.role in INBOX_ROLES, "hidden": hidden,
+        "rows": rows, "pages": pages, "stages": STAGES, "page_id": page_id,
         "stage": stage if stage in STAGES else "", "selected": selected, "messages": messages,
         "csrf": csrf_token(request), "drafts": drafts, "phone": phone, "cho": bool(cho), "error": loi[:200],
         "categories": CATEGORY_LABELS, "kinds": KIND_LABELS,
@@ -267,7 +292,7 @@ def inbox(request: Request, page: str = "", stage: str = "", hoi_thoai: str = ""
 
 
 @router.get("/anh/{message_id}")
-def photo(request: Request, message_id: int, user: User = Depends(inbox_user)):
+def photo(request: Request, message_id: int, user: User = Depends(reader_user)):
     """Ảnh khách gửi. Lấy qua máy chủ vì trình duyệt không được tải từ nơi khác; ảnh không lưu lại."""
     with request.app.state.sessions() as session:
         message = session.scalar(select(Message).join(Conversation, Conversation.id == Message.conversation_id)
@@ -415,13 +440,13 @@ def erase_contact(request: Request, contact_id: int, xac_nhan: str = Form(""), c
 @router.get("/thiet-lap")
 def settings_page(request: Request, loi: str = "", xong: str = "", user: User = Depends(inbox_user)):
     state = request.app.state
-    docs = knowledge.load(Path(state.settings.knowledge_dir), utcnow().astimezone(VIETNAM).date())
     with state.sessions() as session:
+        docs = answers.load(session, Path(state.settings.knowledge_dir), utcnow().astimezone(VIETNAM).date())
         pages = list(session.scalars(select(Page).order_by(Page.name)))
         missing = list(session.scalars(select(MissingQuestion).where(MissingQuestion.status == "moi")
                                        .order_by(MissingQuestion.id.desc()).limit(50)))
         names = {u.id: u.name or u.email for u in session.scalars(
-            select(User).where(User.role == "merchant", User.active).order_by(User.name, User.email))}
+            select(User).where(User.role.in_(MERCHANT_ROLES), User.active).order_by(User.name, User.email))}
         page_staff = {p.id: ", ".join(name for id_, name in names.items() if id_ in p.merchant_ids) for p in pages}
         caught = {p.id: catchup.status(session, p.id) for p in pages}
     return templates.TemplateResponse(request, "settings.html", {

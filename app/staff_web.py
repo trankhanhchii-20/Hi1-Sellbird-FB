@@ -6,13 +6,13 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
-from app.models import ROLE_NAMES, AuditLog, Page, User
+from app.models import MERCHANT_ROLES, ROLE_NAMES, AuditLog, Page, User
 from app.security import hash_password
-from app.web import check_csrf, csrf_token, current_user, templates
+from app.web import check_csrf, checker_user, csrf_token, current_user, templates
 
 router = APIRouter()
 # Tài khoản quản trị chỉ tạo và khóa bằng dòng lệnh, để không ai tự khóa mình hay cấp quyền nhầm ở đây.
-ROLE_LABELS = {role: ROLE_NAMES[role] for role in ("merchant", "seller_dev", "ceo")}
+ROLE_LABELS = {role: ROLE_NAMES[role] for role in ("merchant", "sub_admin", "seller_dev", "ceo")}
 MIN_PASSWORD = 12
 
 
@@ -30,6 +30,15 @@ def recent(state) -> list[dict]:
     return [{"id": c["id"], "name": c["name"]} for c in reversed(list(state.zalo_seen.values()))]
 
 
+def try_zalo(state, person: User) -> dict:
+    """Gửi tin thử tới Zalo của một nhân viên; trả về lời báo cho trang web."""
+    token = state.settings.zalo_bot_token
+    if not token or not person.zalo_chat_id:
+        return {"loi": "Chưa có Zalo để gửi thử."}
+    ok = state.zalo_send(token, person.zalo_chat_id, "Hi1 Sellbird: tin thử. Phiếu bàn giao sẽ báo ở đây.")
+    return {"xong": "Đã gửi tin thử tới Zalo."} if ok else {"loi": "Zalo không nhận tin thử."}
+
+
 @router.get("/nhan-vien")
 def staff(request: Request, loi: str = "", xong: str = "", user: User = Depends(admin_user)):
     state = request.app.state
@@ -39,14 +48,14 @@ def staff(request: Request, loi: str = "", xong: str = "", user: User = Depends(
     return templates.TemplateResponse(request, "staff.html", {
         "user": user, "people": people, "pages": pages, "roles": ROLE_LABELS,
         "chats": recent(state),
-        "merchants": [p for p in people if p.role == "merchant" and p.active],
+        "merchants": [p for p in people if p.role in MERCHANT_ROLES and p.active],
         "carers": [p for p in people if p.role == "seller_dev" and p.active],
         "zalo_ready": bool(state.settings.zalo_bot_token), "min_password": MIN_PASSWORD,
         "csrf": csrf_token(request), "error": loi[:300], "done": xong[:300]})
 
 
 @router.post("/nhan-vien/tim-zalo")
-def find_zalo(request: Request, csrf: str = Form(""), user: User = Depends(admin_user)):
+def find_zalo(request: Request, csrf: str = Form(""), user: User = Depends(checker_user)):
     """Người đã nhắn bot, mới nhất trước. zalo_listen nghe liên tục; trang chỉ hỏi lại danh sách."""
     check_csrf(request, csrf)
     state = request.app.state
@@ -88,7 +97,7 @@ def assign(request: Request, page_id: int = Form(...), merchants: list[int] = Fo
     with request.app.state.sessions() as session:
         page = session.get(Page, page_id)
         chosen = sorted(session.scalars(select(User.id).where(
-            User.id.in_(merchants), User.role == "merchant", User.active)))
+            User.id.in_(merchants), User.role.in_(MERCHANT_ROLES), User.active)))
         if page is None or len(chosen) != len(set(merchants)) or notify not in ("cham", "ca_doi"):
             raise HTTPException(400)
         page.merchant_ids, page.notify_team = chosen, notify == "ca_doi"
@@ -108,11 +117,7 @@ def change(request: Request, person_id: int, action: str = Form("luu"), name: st
         if person is None:
             raise HTTPException(404)
         if action == "thu_zalo":
-            token = state.settings.zalo_bot_token
-            if not token or not person.zalo_chat_id:
-                return back(loi="Chưa có Zalo để gửi thử.")
-            ok = state.zalo_send(token, person.zalo_chat_id, "Hi1 Sellbird: tin thử. Phiếu bàn giao sẽ báo ở đây.")
-            return back(xong="Đã gửi tin thử tới Zalo.") if ok else back(loi="Zalo không nhận tin thử.")
+            return back(**try_zalo(state, person))
         if action in ("khoa", "mo_khoa"):
             if person.role == "admin":
                 raise HTTPException(400)

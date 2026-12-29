@@ -7,18 +7,31 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
 from app import flow, handoff, outbox, stages
-from app.models import STAGES, AuditLog, Contact, Conversation, Draft, Handoff, Message, Page, User, utcnow
+from app.models import (
+    MERCHANT_ROLES,
+    STAGES,
+    AuditLog,
+    Contact,
+    Conversation,
+    Draft,
+    Handoff,
+    Message,
+    Page,
+    User,
+    utcnow,
+)
 from app.policy import refusal
 from app.security import decrypt
+from app.textutil import mask_pii
 from app.web import (
     CALL_TIMES,
     INBOX_ROLES,
+    board_user,
     check_csrf,
     csrf_token,
     current_user,
     dossier_of,
     inbox_user,
-    overview_user,
     templates,
 )
 
@@ -26,7 +39,7 @@ router = APIRouter()
 
 
 @router.get("/pipeline")
-def board(request: Request, loi: str = "", user: User = Depends(overview_user)):
+def board(request: Request, loi: str = "", user: User = Depends(board_user)):
     columns = {key: [] for key in STAGES}
     with request.app.state.sessions() as session:
         rows = session.execute(
@@ -217,13 +230,15 @@ def handoff_detail(request: Request, handoff_id: int, loi: str = "", xong: str =
         session.commit()
     phone = ""
     stopped = refused(contact)
-    if contact.phone_enc and not stopped and state.settings.encryption_key:
+    hidden = user.role == "sub_admin" and ticket.assignee_id != user.id  # Sub-admin chỉ thấy số ở phiếu của mình
+    if contact.phone_enc and not stopped and not hidden and state.settings.encryption_key:
         phone = decrypt(state.settings.encryption_key, contact.phone_enc)
     return templates.TemplateResponse(request, "handoff.html", {
         "user": user, "h": ticket, "contact": contact, "page": page, "phone": phone, "assignee": assignee,
-        "merchants": merchants, "can_accept": can_accept, "can_move": user.role in INBOX_ROLES and not stopped,
+        "merchants": merchants, "can_accept": can_accept, "hidden": hidden and bool(contact.phone_enc),
+        "can_move": user.role in INBOX_ROLES and not stopped,
         "error": loi[:200], "done": xong[:200], "refused": stopped and not contact.erased_at,
-        "summary": handoff.summary_parts(ticket.summary),
+        "summary": handoff.summary_parts(mask_pii(ticket.summary) if hidden else ticket.summary),
         "call": CALL_TIMES.get((contact.facts or {}).get("gio_goi"), "Chưa hẹn giờ gọi"),
         "segment": handoff.SEGMENTS.get(contact.segment, ""), "checklist": handoff.CHECKLIST,
         "name": handoff.display_name(contact, page), "csrf": csrf_token(request)})
@@ -232,7 +247,7 @@ def handoff_detail(request: Request, handoff_id: int, loi: str = "", xong: str =
 @router.post("/ban-giao/{handoff_id}/nhan")
 def accept(request: Request, handoff_id: int, csrf: str = Form(""), user: User = Depends(current_user)):
     check_csrf(request, csrf)
-    if user.role not in ("merchant", "admin"):
+    if user.role not in (*MERCHANT_ROLES, "admin"):
         raise HTTPException(403, "Chỉ nhân viên Merchant xác nhận đã nhận.")
     with request.app.state.sessions() as session:
         ticket = session.get(Handoff, handoff_id, with_for_update=True)
@@ -242,7 +257,7 @@ def accept(request: Request, handoff_id: int, csrf: str = Form(""), user: User =
         if not ticket.accepted_at:
             if not handoff.may_accept(session, ticket, page, user):
                 raise HTTPException(403, "Phiếu này không giao cho bạn. CSKH sẽ phân phiếu.")
-            if user.role == "merchant":
+            if user.role in MERCHANT_ROLES:
                 ticket.assignee_id = user.id  # phiếu báo cả đội: ai nhận trước thì phụ trách
             ticket.accepted_at, ticket.accepted_by = utcnow(), user.id
             contact = session.get(Contact, ticket.contact_id, with_for_update=True)

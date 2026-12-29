@@ -1,13 +1,26 @@
-"""Vai trò: CSKH phân phiếu, CEO chỉ xem tổng quan."""
+"""Vai trò: CSKH phân phiếu, CEO chỉ xem tổng quan, Sub-admin kiểm tra và soạn câu mẫu chờ duyệt."""
+
+from datetime import date
 
 from sqlalchemy import select
 
-from app.models import Contact, Conversation, Handoff, User, utcnow
+from app import answers
+from app.models import AuditLog, Contact, Conversation, Draft, Handoff, Message, User, utcnow
 from app.security import encrypt, hash_password
 from tests.conftest import PASSWORD
 from tests.test_staff import csrf, enter, sign_in
 
 PHONE = "0912345678"
+DOC = """---
+id: faq-1
+chu_de: "Hi1 có giao hàng không?"
+nguoi_duyet: "Lan"
+tra_loi_mau: "Hi1 có giao hàng."
+tu_dong: true
+---
+Câu hỏi: Hi1 có giao hàng không?
+Trả lời: Hi1 có giao hàng.
+"""
 
 
 def add_user(app, email, role):
@@ -61,3 +74,122 @@ def test_ceo_only_looks(app, client):
     for url in ("/ban-giao/1/chuyen", "/ban-giao/1/nhan", "/so-lieu/gui", "/so-lieu/ma-cta", "/lien-he/1/giai-doan",
                 "/lien-he/1/ban-giao", "/lien-he/1/xin-so", "/lien-he/1/xoa"):
         assert client.post(url, data={"csrf": token, "ref": "abcd"}).status_code == 403, url
+
+
+def talk(app, contact_id, text):
+    with app.state.sessions() as session:
+        conv = session.scalar(select(Conversation).where(Conversation.contact_id == contact_id))
+        session.add(Message(conversation_id=conv.id, mid="m1", direction="in", sent_by="khach", text=text,
+                            created_at=utcnow()))
+        session.add(Draft(conversation_id=conv.id, text=f"Số {PHONE} đúng không", kind="ai", status="cho_duyet"))
+        contact = session.get(Contact, contact_id)
+        contact.consent_at = utcnow()
+        session.get(Handoff, 1).summary = f"Sản phẩm: Mận sấy\nGọi {PHONE}"
+        session.commit()
+        return conv.id
+
+
+def test_sub_admin_reads_chats_with_phones_hidden(app, client):
+    add_user(app, "sub@example.com", "sub_admin")
+    add_ticket(app, "mc@example.com")
+    conv = talk(app, 1, f"Gọi mình {PHONE} nhé")
+    sign_in(client, "sub@example.com")
+    page = client.get(f"/?hoi_thoai={conv}")
+    assert page.url.path == "/" and "[SĐT] nhé" in page.text and PHONE not in page.text
+    body = page.text.split("</nav>")[1]
+    assert 'method="post"' not in body and "/lien-he/" not in body
+    ticket = client.get("/ban-giao/1").text
+    assert "Số điện thoại đang che" in ticket and PHONE not in ticket and "/chuyen" not in ticket
+    with app.state.sessions() as session:  # che khi hiện, không sửa dữ liệu
+        assert PHONE in session.scalar(select(Message.text)) and PHONE in session.scalar(select(Draft.text))
+        assert session.scalar(select(AuditLog).where(AuditLog.action == "xem_sdt")) is None
+        session.get(Handoff, 1).assignee_id = session.scalar(select(User.id).where(User.role == "sub_admin"))
+        session.commit()
+    assert PHONE in client.get(f"/?hoi_thoai={conv}").text and PHONE in client.get("/ban-giao/1").text
+
+
+def test_sub_admin_cannot_change_the_system(app, client):
+    add_user(app, "sub@example.com", "sub_admin")
+    add_ticket(app)
+    sign_in(client, "sub@example.com")
+    for url in ("/pipeline", "/binh-luan", "/thiet-lap", "/nhan-vien", "/lien-he/1/ban-giao"):
+        assert client.get(url).status_code == 403, url
+    assert 'action="/so-lieu' not in client.get("/so-lieu").text
+    token = csrf(client, "/cau-tra-loi")
+    for url in ("/ban-giao/1/chuyen", "/so-lieu/gui", "/lien-he/1/xoa", "/lien-he/1/giai-doan", "/nhan-vien",
+                "/nhan-vien/1", "/nhan-vien/phu-trach", "/thiet-lap/1", "/cau-tra-loi/1"):
+        assert client.post(url, data={"csrf": token, "email": "a@b.vn", "page_id": 1}).status_code in (403, 404), url
+
+
+def test_sub_admin_takes_tickets(app, client):
+    add_user(app, "sub@example.com", "sub_admin")
+    ticket = add_ticket(app, "sub@example.com")
+    sign_in(client, "sub@example.com")
+    client.post(f"/ban-giao/{ticket}/nhan", data={"csrf": csrf(client, "/ban-giao/1")})
+    with app.state.sessions() as session:
+        assert session.get(Handoff, ticket).accepted_at
+
+
+def test_check_page_sends_a_test_message(app, client):
+    add_user(app, "sub@example.com", "sub_admin")
+    sent = []
+    app.state.settings.zalo_bot_token = "t"
+    app.state.zalo_send = lambda token, chat, text: sent.append(chat) or True
+    with app.state.sessions() as session:
+        merchant = session.scalar(select(User).where(User.email == "mc@example.com"))
+        merchant.zalo_chat_id = "z-mc"
+        merchant_id = merchant.id
+        session.commit()
+    sign_in(client, "sub@example.com")
+    page = client.get("/kiem-tra").text
+    assert "Worker không chạy" in page and "Gửi thử" in page
+    token = csrf(client, "/kiem-tra")
+    assert "Đã gửi tin thử" in client.post(f"/kiem-tra/thu-zalo/{merchant_id}", data={"csrf": token}).text
+    assert sent == ["z-mc"]
+    assert client.post("/nhan-vien/tim-zalo", data={"csrf": token}).status_code == 200
+    sign_in(client, "sd@example.com")
+    assert client.get("/kiem-tra").status_code == 403
+
+
+def test_answer_is_used_only_after_review(app, client, tmp_path):
+    (tmp_path / "faq-1.md").write_text(DOC, encoding="utf-8")
+    app.state.settings.knowledge_dir = str(tmp_path)
+    today = date.today()
+
+    def used():
+        with app.state.sessions() as session:
+            return {d.id: d for d in answers.load(session, tmp_path, today)}
+    old = used()["faq-1"]
+    add_user(app, "sub@example.com", "sub_admin")
+    sign_in(client, "sub@example.com")
+    form = {"csrf": csrf(client, "/cau-tra-loi")}
+    new = "Hi1 giao hàng toàn quốc qua các đơn vị vận chuyển."
+    same = {"doc_id": "faq-1", "answer": old.answer}
+    unsure = {"question": "Có ship không?", "answer": "Có [CẦN XÁC NHẬN]"}
+    assert "chưa có gì thay đổi" in client.post("/cau-tra-loi", data=form | same).text
+    assert "còn chỗ [CẦN" in client.post("/cau-tra-loi", data=form | unsure).text
+    assert client.post("/cau-tra-loi", data=form | {"doc_id": "khong-co", "answer": new}).status_code == 404
+    client.post("/cau-tra-loi", data=form | {"doc_id": "faq-1", "answer": new})
+    client.post("/cau-tra-loi", data=form | {"question": "Có hỗ trợ chụp ảnh không?",
+                                             "answer": "Hi1 có hướng dẫn chụp ảnh."})
+    assert used() == {"faq-1": old}
+    assert client.post("/cau-tra-loi/1", data=form | {"action": "duyet"}).status_code == 403
+
+    sign_in(client, "sd@example.com")
+    form = {"csrf": csrf(client, "/cau-tra-loi")}
+    assert "Chờ duyệt (2)" in client.get("/cau-tra-loi").text
+    assert "Đã duyệt" in client.post("/cau-tra-loi/1", data=form | {"action": "duyet"}).text
+    assert "đã có người xử lý" in client.post("/cau-tra-loi/1", data=form | {"action": "tu_choi"}).text
+    assert used()["faq-1"].answer == new and new in used()["faq-1"].body and old.answer not in used()["faq-1"].body
+    client.post("/cau-tra-loi/2", data=form | {"action": "duyet"})
+    assert used()["web-2"].auto is False and "chụp ảnh" in used()["web-2"].body
+
+    # Sửa tiếp bản đã sửa, và sửa câu soạn trên web.
+    client.post("/cau-tra-loi", data=form | {"doc_id": "faq-1", "answer": new + " Rất nhanh."})
+    client.post("/cau-tra-loi/3", data=form | {"action": "duyet"})
+    client.post("/cau-tra-loi", data=form | {"doc_id": "web-2", "answer": "Hi1 gửi tài liệu chụp ảnh."})
+    client.post("/cau-tra-loi/4", data=form | {"action": "duyet"})
+    assert used()["faq-1"].answer.endswith("Rất nhanh.") and used()["web-2"].answer == "Hi1 gửi tài liệu chụp ảnh."
+    # Tệp gốc đổi sau đó thì theo tệp.
+    (tmp_path / "faq-1.md").write_text(DOC.replace(old.answer, "Câu mới trong tệp."), encoding="utf-8")
+    assert used()["faq-1"].answer == "Câu mới trong tệp."

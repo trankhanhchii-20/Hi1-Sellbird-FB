@@ -17,8 +17,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-ROLES = ("seller_dev", "merchant", "ceo", "admin")
-ROLE_NAMES = {"seller_dev": "CSKH", "merchant": "Nhân viên Merchant", "ceo": "CEO", "admin": "Quản trị"}
+ROLES = ("seller_dev", "merchant", "sub_admin", "ceo", "admin")
+ROLE_NAMES = {"seller_dev": "CSKH", "merchant": "Nhân viên Merchant", "sub_admin": "Sub-admin", "ceo": "CEO",
+              "admin": "Quản trị"}
+MERCHANT_ROLES = ("merchant", "sub_admin")  # nhận được phiếu; Sub-admin là nhân viên Merchant kiêm thử nghiệm
 CATEGORIES = ("chua_phan_loai", "nha_ban", "nguoi_mua", "doi_tac_khac", "spam")
 STAGES = {
     "moi": "Mới",
@@ -226,6 +228,21 @@ class MissingQuestion(Id, Base):
     conversation_id: Mapped[int | None] = mapped_column(ForeignKey("conversations.id"))
     question: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, default="moi")
+
+
+class Answer(Id, Base):
+    """Câu trả lời mẫu soạn trên web. status: cho_duyet | da_duyet | tu_choi."""
+
+    __tablename__ = "answers"
+    doc_id: Mapped[str] = mapped_column(Text, default="", server_default="")  # câu đang sửa; "" là câu mới
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    base: Mapped[str] = mapped_column(Text, default="", server_default="")  # câu gốc trong tệp lúc sửa
+    status: Mapped[str] = mapped_column(Text)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    reviewer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    reviewed_at: Mapped[datetime | None]
 
 
 class WebhookEvent(Id, Base):

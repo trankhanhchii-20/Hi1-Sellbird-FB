@@ -60,7 +60,9 @@
     <div class="reply">
       {% if error %}<p class="error">{{ error }}</p>{% endif %}
       {% for d in drafts %}
-      {% if d.status == "cho_duyet" %}
+      {% if d.status == "cho_duyet" and not can_edit %}
+      <div class="draft"><p class="drafthead">{{ icon("spark") }}<b>{{ kinds.get(d.kind, d.kind) }}, CSKH chưa duyệt</b></p><p>{{ d.text }}</p><small>{{ d.reason }}. Nguồn: {{ d.sources|join(", ") or "không có" }}.</small></div>
+      {% elif d.status == "cho_duyet" %}
       <form class="draft {{ 'careful' if d.needs_human }}" method="post" action="/ban-soan/{{ d.id }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <p class="drafthead">{{ icon("spark") }}<b>{{ kinds.get(d.kind, d.kind) }}, chờ duyệt</b>{% if d.needs_human %}<i class="need">Cần đọc kỹ</i>{% endif %}</p>
@@ -75,7 +77,7 @@
       <p class="error">Gửi lỗi: {{ d.error }}<br><small>{{ d.text }}</small></p>
       {% endif %}
       {% else %}
-      <p class="hint">Không có tin chờ duyệt. Muốn tự nhắn, trả lời ngay trên Page: agent sẽ dừng để bạn nói chuyện.</p>
+      <p class="hint">{% if can_edit %}Không có tin chờ duyệt. Muốn tự nhắn, trả lời ngay trên Page: agent sẽ dừng để bạn nói chuyện.{% else %}Bạn đang xem để kiểm tra agent. {% if hidden %}Số điện thoại, email của khách bị che.{% endif %}{% endif %}</p>
       {% endfor %}
     </div>
     {% else %}
@@ -89,7 +91,7 @@
       <span>{% for label in funnel %}<i title="{{ label }}" class="{{ 'on' if loop.index0 <= selected.track }}"></i>{% endfor %}</span>
     </div>
     {% if selected.note %}<p class="note">{{ icon("alert") }}{{ selected.note }}</p>{% endif %}
-    {% if selected.proposed %}<p class="tipnote">Agent đề xuất chuyển sang "{{ selected.proposed }}". <a href="/pipeline">Xác nhận ở Pipeline</a></p>{% endif %}
+    {% if selected.proposed %}<p class="tipnote">Agent đề xuất chuyển sang "{{ selected.proposed }}".{% if can_edit %} <a href="/pipeline">Xác nhận ở Pipeline</a>{% endif %}</p>{% endif %}
     {% if photo or dossier.extra %}
     <div class="product">
       {% if photo %}<img src="/anh/{{ photo }}" alt="Ảnh sản phẩm" loading="lazy">{% endif %}
@@ -105,7 +107,7 @@
       </ol>
     </div>
     {% if phone %}<p class="call">{{ icon("phone") }} SĐT: <b>{{ phone }}</b></p>{% endif %}
-    <a class="button" href="/lien-he/{{ selected.contact_id }}/ban-giao">{{ icon("move") }}Chuyển Merchant</a>
+    {% if can_edit %}<a class="button" href="/lien-he/{{ selected.contact_id }}/ban-giao">{{ icon("move") }}Chuyển Merchant</a>
     <form method="post" action="/hoi-thoai/{{ selected.id }}" class="stack">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       {% if selected.needs_human %}<button name="action" value="xong">{{ icon("check") }}Đã xử lý</button>{% endif %}
@@ -115,6 +117,7 @@
       </select><button name="action" value="phan_loai">Đổi phân loại</button></span>
       {% if not selected.opted_out %}<button class="quiet" name="action" value="tu_choi">Ghi nhận từ chối liên hệ</button>{% endif %}
     </form>
+    {% endif %}
     {% if user.role == "admin" %}
     <details>
       <summary>Xóa dữ liệu cá nhân</summary>
