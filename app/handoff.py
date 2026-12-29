@@ -104,6 +104,28 @@ def announce(session: Session, handoff: Handoff) -> None:
         session.add(Job(kind="bao_merchant", payload={"handoff_id": handoff.id}))
 
 
+def reassign(session: Session, ticket: Handoff, contact: Contact, assignee_id: int | None, user: User) -> str:
+    """Điều chuyển phiếu. Người mới phải nhận lại phiếu và được báo Zalo. Trả về tên nơi nhận."""
+    if contact.erased_at:
+        raise StageError("Dữ liệu người này đã xóa.")
+    if contact.opted_out_at or (contact.facts or {}).get("yeu_cau_xoa"):
+        raise StageError("Người này đã từ chối liên hệ, không chuyển phiếu nữa.")
+    person = session.get(User, assignee_id) if assignee_id else None
+    if assignee_id and (not person or not person.active or person.role != "merchant"):
+        raise StageError("Người phụ trách phải là nhân viên Merchant đang làm việc.")
+    if ticket.assignee_id == assignee_id:
+        raise StageError("Phiếu đang do đúng người này phụ trách.")
+    old, ticket.assignee_id = ticket.assignee_id, assignee_id
+    ticket.accepted_at = ticket.accepted_by = ticket.notified_at = None
+    ticket.notify_result = ""
+    pending = session.scalars(select(Job).where(Job.kind == "bao_merchant", Job.status == "pending"))
+    if not any(job.payload.get("handoff_id") == ticket.id for job in pending):
+        session.add(Job(kind="bao_merchant", payload={"handoff_id": ticket.id}))
+    session.add(AuditLog(user_id=user.id, action="dieu_chuyen_phieu",
+                         target=f"handoff:{ticket.id} {old or 'ca_doi'} -> {assignee_id or 'ca_doi'}"))
+    return (person.name or person.email) if person else "cả đội Merchant"
+
+
 def take_over(session: Session, contact: Contact, actor: str) -> None:
     """Merchant phụ trách từ đây: agent thôi hỏi và thôi tự gửi."""
     if contact.stage in FUNNEL[:-1]:

@@ -10,7 +10,16 @@ from app import flow, handoff, outbox, stages
 from app.models import STAGES, AuditLog, Contact, Conversation, Draft, Handoff, Message, Page, User, utcnow
 from app.policy import refusal
 from app.security import decrypt
-from app.web import CALL_TIMES, check_csrf, csrf_token, current_user, dossier_of, inbox_user, templates
+from app.web import (
+    CALL_TIMES,
+    INBOX_ROLES,
+    check_csrf,
+    csrf_token,
+    current_user,
+    dossier_of,
+    inbox_user,
+    templates,
+)
 
 router = APIRouter()
 
@@ -177,7 +186,8 @@ def handoffs(request: Request, user: User = Depends(current_user)):
 
 
 @router.get("/ban-giao/{handoff_id}")
-def handoff_detail(request: Request, handoff_id: int, user: User = Depends(current_user)):
+def handoff_detail(request: Request, handoff_id: int, loi: str = "", xong: str = "",
+                   user: User = Depends(current_user)):
     state = request.app.state
     with state.sessions() as session:
         ticket = session.get(Handoff, handoff_id)
@@ -186,6 +196,8 @@ def handoff_detail(request: Request, handoff_id: int, user: User = Depends(curre
         contact = session.get(Contact, ticket.contact_id)
         page = session.get(Page, contact.page_id)
         assignee = session.get(User, ticket.assignee_id) if ticket.assignee_id else None
+        merchants = list(session.scalars(select(User).where(User.role == "merchant", User.active)
+                                         .order_by(User.name, User.email))) if user.role in INBOX_ROLES else []
         session.add(AuditLog(user_id=user.id, action="xem_phieu", target=f"handoff:{handoff_id}"))
         session.commit()
     phone = ""
@@ -194,7 +206,8 @@ def handoff_detail(request: Request, handoff_id: int, user: User = Depends(curre
         phone = decrypt(state.settings.encryption_key, contact.phone_enc)
     return templates.TemplateResponse(request, "handoff.html", {
         "user": user, "h": ticket, "contact": contact, "page": page, "phone": phone, "assignee": assignee,
-        "refused": refused, "summary": handoff.summary_parts(ticket.summary),
+        "merchants": merchants, "can_move": user.role in INBOX_ROLES and not refused and not contact.erased_at,
+        "error": loi[:200], "done": xong[:200], "refused": refused, "summary": handoff.summary_parts(ticket.summary),
         "call": CALL_TIMES.get((contact.facts or {}).get("gio_goi"), "Chưa hẹn giờ gọi"),
         "segment": handoff.SEGMENTS.get(contact.segment, ""), "checklist": handoff.CHECKLIST,
         "name": handoff.display_name(contact, page), "csrf": csrf_token(request)})
@@ -217,3 +230,21 @@ def accept(request: Request, handoff_id: int, csrf: str = Form(""), user: User =
             session.add(AuditLog(user_id=user.id, action="nhan_phieu", target=f"handoff:{handoff_id}"))
             session.commit()
     return RedirectResponse(f"/ban-giao/{handoff_id}", status_code=303)
+
+
+@router.post("/ban-giao/{handoff_id}/chuyen")
+def reassign(request: Request, handoff_id: int, assignee: str = Form(""), csrf: str = Form(""),
+             user: User = Depends(inbox_user)):
+    check_csrf(request, csrf)
+    with request.app.state.sessions() as session:
+        ticket = session.get(Handoff, handoff_id, with_for_update=True)
+        if ticket is None:
+            raise HTTPException(404)
+        try:
+            name = handoff.reassign(session, ticket, session.get(Contact, ticket.contact_id),
+                                    int(assignee) if assignee.isdecimal() else None, user)
+            session.commit()
+            message = {"xong": f"Đã chuyển phiếu cho {name}. App đang báo Zalo."}
+        except stages.StageError as exc:
+            message = {"loi": str(exc)}
+    return RedirectResponse(f"/ban-giao/{handoff_id}?{urlencode(message)}", status_code=303)

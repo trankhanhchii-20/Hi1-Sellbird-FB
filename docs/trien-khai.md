@@ -31,7 +31,8 @@ Kiểm: `https://<tên miền>/healthz` trả `{"ok":true}`.
 docker compose run --rm web python -m app.cli create-user ban@hi1.vn admin
 ```
 
-Tạo thêm 2 tài khoản `seller_dev` và các tài khoản `merchant`.
+Tạo thêm 2 tài khoản `seller_dev` và các tài khoản `merchant`. `seller_dev` (Chăm nhà bán) xem mọi mục trừ Nhân viên và
+điều chuyển được phiếu; `merchant` chỉ xem Bàn giao; `admin` làm được tất cả.
 
 ```bash
 docker compose run --rm web python -m app.cli add-page <PAGE_ID> "<Tên Page>"

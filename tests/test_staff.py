@@ -8,7 +8,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy import select
 
 from app import flow, handoff, notify, zalo_listen
-from app.models import Contact, Conversation, Handoff, Job, Page, User
+from app.models import Contact, Conversation, Handoff, Job, Page, User, utcnow
 from app.security import hash_password
 from tests.conftest import PASSWORD
 from tests.test_step3 import csrf, settings
@@ -200,3 +200,46 @@ def test_agent_ticket_goes_to_page_owner(app, client, monkeypatch):
     monkeypatch.setattr(notify, "notify", lambda *a, own_chat="": chats.append(own_chat) or (True, "Đã báo."))
     notify.run_job(app.state.sessions, app.state.settings, job_id, ticket_id)
     assert chats == ["z-lan"]
+
+
+def test_seller_care_sees_all_tickets_and_moves_them(app, client):
+    token = enter(app, client)
+    for name in ("lan", "minh"):
+        client.post("/nhan-vien", data={"csrf": token, "email": f"{name}@example.com", "name": name.title(),
+                                        "role": "merchant", "zalo": f"z-{name}", "password": PASSWORD})
+    lan, minh = person(app, "lan@example.com"), person(app, "minh@example.com")
+    with app.state.sessions() as session:
+        contact = Contact(page_id=1, psid="p1", facts={"san_pham": "Mận sấy"})
+        session.add(contact)
+        session.flush()
+        session.add(Conversation(contact_id=contact.id))
+        ticket = Handoff(contact_id=contact.id, summary="x", assignee_id=lan.id, notified_at=utcnow(),
+                         accepted_at=utcnow(), accepted_by=lan.id, notify_result="Đã báo")
+        session.add(ticket)
+        session.commit()
+    client.cookies.clear()
+    client.post("/dang-nhap", data={"email": "sd@example.com", "password": PASSWORD,
+                                    "csrf": csrf(client, "/dang-nhap")})
+    assert "Lan" in client.get("/ban-giao").text and "Điều chuyển phiếu" in client.get("/ban-giao/1").text
+    for url in ("/", "/binh-luan", "/pipeline", "/so-lieu", "/thiet-lap"):
+        assert client.get(url).status_code == 200
+    token = csrf(client, "/ban-giao/1")
+    move = {"csrf": token, "assignee": minh.id}
+    assert client.post("/ban-giao/1/chuyen", data=move | {"csrf": "sai"}).status_code == 403
+    assert "phải là nhân viên Merchant" in client.post(
+        "/ban-giao/1/chuyen", data=move | {"assignee": person(app, "sd@example.com").id}).text
+    assert "Đã chuyển phiếu cho Minh" in client.post("/ban-giao/1/chuyen", data=move).text
+    assert "đúng người này" in client.post("/ban-giao/1/chuyen", data=move).text
+    with app.state.sessions() as session:
+        ticket, jobs = session.get(Handoff, 1), list(session.scalars(select(Job)))
+        assert ticket.assignee_id == minh.id and not ticket.accepted_at and not ticket.notified_at
+        assert [j.payload for j in jobs] == [{"handoff_id": 1}]
+        session.get(Contact, 1).opted_out_at = utcnow()
+        session.commit()
+    assert "từ chối liên hệ" in client.post("/ban-giao/1/chuyen", data=move | {"assignee": lan.id}).text
+
+
+def test_merchant_cannot_move_tickets(app, client):
+    client.post("/dang-nhap", data={"email": "mc@example.com", "password": PASSWORD,
+                                    "csrf": csrf(client, "/dang-nhap")})
+    assert client.post("/ban-giao/1/chuyen", data={"csrf": "x"}).status_code == 403
