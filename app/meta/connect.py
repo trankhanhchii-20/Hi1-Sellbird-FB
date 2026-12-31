@@ -9,7 +9,8 @@ import httpx
 
 GRAPH = "https://graph.facebook.com"
 # Quyền xin khi chưa đặt META_LOGIN_CONFIG_ID. Giữ khớp với docs/app-review.md.
-SCOPES = ("pages_show_list", "pages_manage_metadata", "pages_messaging", "business_management")
+SCOPES = ("pages_show_list", "pages_manage_metadata", "pages_messaging", "pages_read_engagement",
+          "business_management")
 # Sự kiện Meta gửi về webhook. Lead Ads (leadgen) để đợt sau.
 FIELDS = ("messages", "messaging_postbacks", "messaging_referrals", "message_echoes", "feed",
           "messaging_policy_enforcement")
