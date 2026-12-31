@@ -191,7 +191,7 @@ def answer_after_handoff(sessions, settings, brain, conversation_id: int, page: 
         return
     else:
         try:
-            result = brain.classify(history, docs)
+            result = flow.settle(brain.classify(history, docs), settings)
         except AiUnavailable as exc:
             if not isinstance(exc, AiTemporary) or last_try:
                 promise()
@@ -308,7 +308,7 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
                and contact.category in ("chua_phan_loai", "nha_ban"))
 
     def classify():
-        result = brain.classify(history, docs)
+        result = flow.settle(brain.classify(history, docs), settings)
         with sessions() as session:
             row = session.get(Contact, contact.id, with_for_update=True)
             if row.erased_at:

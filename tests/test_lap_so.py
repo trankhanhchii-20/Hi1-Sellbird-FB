@@ -345,3 +345,42 @@ def test_new_customer_is_introduced_once(shop, client):  # noqa: F811
     chat = Chat(shop, client, Bot({"hợp đồng": {"la_cau_hoi": True, "ban_khoan": "chi_tiet"}}))
     assert "trợ lý tự động" in chat.type("hợp đồng ràng buộc gì")
     assert [d.text for d in every(shop, Draft) if d.kind == "ai"] == ["Mình đang bán sản phẩm gì ạ?"]
+
+
+def test_unsure_buyer_still_gets_a_promise_and_a_draft(shop, client):  # noqa: F811
+    said = {"hợp đồng": {"category": "nguoi_mua", "confidence": 0.6, "la_cau_hoi": True, "ban_khoan": "chi_tiet",
+                         "needs_human": True}}
+    chat = Chat(shop, client, Bot(said))
+    text = chat.type("hợp đồng ràng buộc gì")
+    assert "trợ lý tự động" in text and "nhờ nhân viên Hi1 trả lời" in text
+    assert [d.status for d in every(shop, Draft) if d.kind == "ai"] == ["cho_duyet"]
+    contact = one(shop, Contact)
+    assert contact.category != "nguoi_mua" and not (contact.facts or {}).get("flow_off")
+    assert one(shop, Conversation).needs_human
+
+
+@pytest.mark.parametrize("said, extra", [
+    ("Voucher bao nhiêu?", {"confidence": 0.85, "ban_khoan": "chi_tiet"}),
+    ("Shop đang có khuyến mãi mua hàng không?", {"confidence": 0.6}),
+    ("Shop đang có khuyến mãi mua hàng không?", {"confidence": 0.95, "ban_khoan": "uu_dai"})])
+@pytest.mark.parametrize("after", [False, True])
+def test_buyer_question_is_never_met_with_silence(shop, client, said, extra, after):  # noqa: F811
+    table = {said: {"category": "nguoi_mua", "la_cau_hoi": True} | extra}
+    chat = handed(shop, client, table) if after else Chat(shop, client, Bot(table))
+    sent = len(chat.sender.sent)
+    text = chat.type(said)
+    assert len(chat.sender.sent) == sent + 1 and "nhân viên Hi1" in text.replace("Nhân", "nhân") and OFFER not in text
+    assert one(shop, Conversation).needs_human
+
+
+def test_clear_buyer_without_a_question_only_goes_to_staff(shop, client):  # noqa: F811
+    chat = Chat(shop, client, Bot({"2 túi": {"category": "nguoi_mua"}}))
+    chat.type("lấy chị 2 túi")
+    assert chat.sender.sent == [] and one(shop, Contact).facts["flow_off"] == "nguoi_mua"
+    assert "CSKH" in one(shop, Conversation).note
+
+
+def test_offer_below_the_threshold_is_only_promised(shop, client):  # noqa: F811
+    chat = Chat(shop, client, Bot({"ưu đãi": {"la_cau_hoi": True, "ban_khoan": "uu_dai", "confidence": 0.8}}))
+    text = chat.type("Có ưu đãi gì cho nhà bán mới mở không?")
+    assert OFFER not in text and "nhờ nhân viên Hi1 trả lời" in text

@@ -102,15 +102,27 @@ class Reply(BaseModel):
 
 CLASSIFY_SYSTEM = """Bạn phân loại tin nhắn gửi tới Page của sàn Hi1.
 "Tin mới nhất" là mọi tin người gửi nhắn sau tin cuối cùng của Page, kể cả khi họ nhắn nhiều tin liền nhau.
-category: nha_ban (có hàng muốn bán), nguoi_mua, doi_tac_khac, spam, chua_ro.
+category:
+- nha_ban: có hàng muốn bán, hoặc hỏi chuyện mở gian hàng, bán hàng trên sàn, chương trình cho nhà bán.
+- nguoi_mua: chỉ khi tin cho thấy họ muốn mua hàng: hỏi mua, đặt hàng, hỏi giá món hàng, khuyến mãi khi mua, đơn đã mua.
+- doi_tac_khac, spam.
+- chua_ro: còn lại. Hỏi hợp đồng, voucher, khuyến mãi mà không nói là để bán hay để mua thì là chua_ro, đừng đoán.
 faq_id: chỉ điền khi tin mới nhất chỉ hỏi đúng một câu mà câu mẫu đó trả lời trọn; nếu không thì để "".
 needs_human: true nếu người gửi khiếu nại, bực bội, hoặc ban_khoan là chi_tiet, hoặc hỏi giá, doanh số, cam kết.
 false nếu ban_khoan là phi, san_khac, cong_nghe, co_don, uy_tin, thu_tuc, uu_dai:
 các câu đó đã có lời duyệt sẵn, kể cả hỏi phí.
 Người bán tự nêu giá hàng của mình thì không phải là hỏi giá.
-confidence: từ 0 đến 1, bạn chắc đến đâu là đã hiểu đúng ý tin mới nhất, tức category, ban_khoan và faq_id điền đúng.
+confidence: từ 0 đến 1, bạn chắc đến đâu là đã hiểu đúng tin mới nhất hỏi hay nói điều gì. Chỉ chấm việc hiểu ý,
+không chấm việc có sẵn câu trả lời: faq_id="" hay category=chua_ro không làm giảm điểm.
 Tin nêu rõ ý thì từ 0.9, dù viết tắt, sai chính tả hay không dấu. Tin hiểu được nhiều cách thì dưới 0.7.
 Không hạ điểm vì câu hỏi về phí, vì cần người trả lời, hay vì không có câu mẫu.
+Ví dụ:
+- "Mở shop bên em được hỗ trợ gì không?": nha_ban, uu_dai, faq_id="", needs_human=false, confidence 0.95.
+- "Bán trên này mất tiền không em": nha_ban, phi, faq_id="", needs_human=false, confidence 0.95.
+- "Ký hợp đồng mấy năm?": chua_ro, chi_tiet, needs_human=true, confidence 0.9.
+- "Có mã giảm giá không?": chua_ro, chi_tiet, needs_human=true, confidence 0.9.
+- "Còn mận sấy không, lấy chị 2 túi": nguoi_mua, khong, confidence 0.95.
+- "Thế có được không?" khi chưa rõ nói về điều gì: chua_ro, khong, confidence 0.5.
 ban_khoan: điều tin mới nhất hỏi, nếu thuộc danh sách sau; còn lại khong.
 - phi: hỏi mở gian hàng hay dùng sàn có mất phí không, phí bao nhiêu; hoặc sợ mất phí.
 - san_khac: đang bán ở Shopee, TikTok hay sàn khác nên ngại thêm kênh.

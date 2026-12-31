@@ -28,7 +28,9 @@ phiếu ghi lý do để nhân viên Merchant hỏi thêm.
   bán, Khanni đồng ý 31/12/2026). Mỗi câu nói một lần. Khách hỏi hai điều đều có lời duyệt thì trả lời đủ hai.
 - Chờ người: hoa hồng, phần trăm, hợp đồng, thuế, phí ship, thanh toán, ngày nhận tiền, câu có con số, câu Claude không
   chắc, hoặc hỏi lại câu đã đáp. Khách nhận câu G6.
-- Không nói: ưu đãi nhà bán mới, thời gian mở shop, chi tiết hỗ trợ truyền thông, số đơn. Hi1 chưa có thông tin.
+- Người mua: Claude chắc thì agent ngừng hỏi, chuyển CSKH; khách có hỏi thì nhận câu G6. Chưa chắc thì coi như chưa rõ và
+  phễu vẫn chạy.
+- Không nói: ưu đãi ngoài câu G7, thời gian mở shop, chi tiết hỗ trợ truyền thông, số đơn. Hi1 chưa có thông tin.
 
 ## Cách chạy
 

@@ -352,6 +352,13 @@ OFFER_DETAIL = re.compile(
     r"(?:den|toi) (?:bao gio|khi nao|ngay nao))\b")
 
 
+def settle(result, settings):
+    """Chưa chắc là người mua thì coi như chưa rõ, để không bỏ rơi một nhà bán."""
+    if result.category == "nguoi_mua" and result.confidence < settings.auto_confidence:
+        result.category = "chua_ro"
+    return result
+
+
 def topics_of(result, said: str, settings) -> list[str]:
     """Một hoặc hai điều mà lời đã duyệt trả lời được; ["chi_tiet"] phải chờ người; [] là không thuộc nhóm nào."""
     if result.ban_khoan == "khong":
@@ -429,7 +436,8 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
         if result.category == "spam":
             return ""
         if result.category == "nguoi_mua":
-            turn.stop("nguoi_mua", "Người mua: chuyển CSKH.")
+            asks = result.la_cau_hoi or result.needs_human or result.ban_khoan != "khong" or "?" in said
+            turn.stop("nguoi_mua", "Người mua: chuyển CSKH.", words["cho_nhan_vien"] if asks else "")
             return ""
         if result.khong_muon:
             turn.stop("khong_muon", "Khách không muốn hoặc đang bực. Agent đã ngừng hỏi.")
