@@ -32,8 +32,8 @@ quyen_loi:  # N2.3
 hoi_them:  # N2.4
   cau: "Dạ mình đang băn khoăn điều gì ạ?"
   nut: [["Phí bán hàng", "BK:phi"], ["Đang bán sàn khác", "BK:san_khac"], ["Ngại công nghệ", "BK:cong_nghe"], ["Có đơn không", "BK:co_don"]]
-cac_buoc:  # N2.5
-  cau: "Dạ có 3 bước: mình gửi hồ sơ, Hi1 kiểm tra và hai bên ký hợp đồng, rồi nhân viên hỗ trợ tạo gian hàng. Cần gấp thì mình gọi hotline {hotline}."
+cac_buoc:  # N2.5, khớp CH-001 trong kho (Khanni chọn 4 bước, 31/12/2026)
+  cau: "Dạ có 4 bước: (1) mình gửi hồ sơ; (2) Hi1 kiểm tra hồ sơ; (3) hai bên ký hợp đồng; (4) Hi1 hỗ trợ tạo tài khoản và gian hàng. Cần gấp thì mình gọi hotline {hotline}."
   hoi: "Mình muốn bắt đầu luôn, hay xem trước 9 mục hồ sơ cần chuẩn bị ạ?"
   nut: [["Hỏi thêm", "MO:hoi"]]  # nút ở mục ho_so đứng trước
 # Hai nút dưới câu "Các bước mở shop" (Khanni, 29/12/2026).

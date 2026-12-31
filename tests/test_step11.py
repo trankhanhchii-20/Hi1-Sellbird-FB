@@ -178,7 +178,7 @@ def test_not_regulated(text):
 def test_opening_steps_offer_the_link_the_list_and_the_hotline(linked, client):
     chat = seller(linked, client)
     steps = chat.tap("MO:buoc")
-    assert "3 bước" in steps and "1900 066 859" in steps and "{" not in steps and LINK not in steps
+    assert "4 bước" in steps and "1900 066 859" in steps and "{" not in steps and LINK not in steps
     assert chat.sender.buttons[-1] == ["HS:gui", "HS:xem", "MO:hoi", "NHAN_VIEN"]
     papers = chat.tap("HS:xem")
     assert "1. Đăng ký kinh doanh" in papers and "9. Hợp đồng" in papers and "đừng gửi giấy tờ" in papers
@@ -196,7 +196,7 @@ def test_opening_steps_offer_the_link_the_list_and_the_hotline(linked, client):
 def test_typed_question_about_steps_gets_the_buttons_too(linked, client):
     chat = seller(linked, client, said={"các bước": {"ban_khoan": "thu_tuc", "la_cau_hoi": True}})
     text = chat.type("các bước mở shop thế nào em")
-    assert "3 bước" in text and "1900 066 859" in text
+    assert "4 bước" in text and "1900 066 859" in text
     assert chat.sender.buttons[-1] == ["DKKD:co", "DKKD:chua", "HS:gui", "HS:xem", "NHAN_VIEN"]
     text = chat.tap("HS:xem")
     assert "9 mục" in text and text.endswith("đăng ký kinh doanh chưa ạ?")

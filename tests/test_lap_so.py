@@ -280,3 +280,16 @@ def test_zalo_listening_can_be_turned_off(app, monkeypatch, on):
     stop = zalo_listen.start(app.state)
     assert heard.wait(1 if on else 0.2) == on
     stop.set()
+
+
+@pytest.mark.parametrize("said", ["Thủ tục mở shop như nào?", "thu tuc mo shop nhu nao", "cần giấy tờ gì để mở shop"])
+@pytest.mark.parametrize("greeted", [False, True])
+def test_steps_are_answered_at_once_for_a_newcomer(shop, client, said, greeted):  # noqa: F811
+    chat = Chat(shop, client, Bot({said: {"la_cau_hoi": True, "ban_khoan": "thu_tuc", "dong_y_mo_shop": True}}))
+    if greeted:
+        chat.start()
+    text = chat.type(said)
+    steps = text.index("4 bước")
+    assert steps < text.index("đăng ký kinh doanh") and "sản phẩm gì" not in text and "số điện thoại" not in text
+    assert ("trợ lý tự động" in text[:steps]) != greeted and "HS:xem" in chat.sender.buttons[-1]
+    assert count(text) == 1 and not one(shop, Conversation).needs_human

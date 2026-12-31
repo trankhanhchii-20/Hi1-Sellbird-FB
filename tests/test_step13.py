@@ -78,7 +78,7 @@ def test_old_no_photo_button_still_works_then_steps(shop, client):  # noqa: F811
     chat.tap("SP:nong_san")
     text = chat.tap("ANH:bo_qua")
     assert "có ảnh lúc nào" in text and "phí cổng thanh toán" not in text and WORDS["hoi_lai"]["moi"][0] in text
-    assert "có 3 bước" in chat.tap("MO:buoc")
+    assert "có 4 bước" in chat.tap("MO:buoc")
     text = chat.tap("MO:muon")
     assert text.startswith("Dạ em hỗ trợ mình luôn.") and "đăng ký kinh doanh" in text
 
