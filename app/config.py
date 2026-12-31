@@ -61,6 +61,7 @@ class Settings(BaseSettings):
         "Vướng chỗ nào mình cứ để đó, nhân viên gọi sẽ hướng dẫn. Gian hàng chỉ mở khi hồ sơ được duyệt ạ.")
     public_url: str = ""  # ví dụ https://sellbird.example.vn, dùng cho link trong tin báo
     zalo_bot_token: str = ""
+    zalo_listen: bool = True  # tắt ở bản thử chạy song song: mỗi bot chỉ một nơi được nghe tin
     zalo_chat_ids: str = ""  # cách nhau bằng dấu phẩy
     smtp_host: str = ""
     smtp_port: int = 587

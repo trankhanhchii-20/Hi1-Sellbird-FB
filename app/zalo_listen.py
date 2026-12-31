@@ -56,6 +56,8 @@ def step(state, now=time.monotonic) -> bool:
 
 def start(state) -> threading.Event:
     stop = threading.Event()
+    if not state.settings.zalo_listen:
+        return stop
 
     def run() -> None:
         errors = 0

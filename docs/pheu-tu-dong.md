@@ -52,7 +52,9 @@ phiếu ghi lý do để nhân viên Merchant hỏi thêm.
   "Tôi đã nhận phiếu" thì chuyển giai đoạn "Đã chuyển Merchant" và agent thôi hỏi.
 - **Sau khi chuyển Merchant** (Khanni, 31/12/2026): agent vẫn trả lời câu có lời duyệt sẵn (phí mở shop, các bước, 9 mục hồ
   sơ, các câu gỡ băn khoăn), không hỏi hay kéo gì. Câu khác thì nhắn câu G6 và để bản soạn chờ người. Câu trong kho chỉ tự
-  gửi khi Page cho phép, như trước khi chuyển. Nhân viên đã nhắn khách, hoặc khách đã xin gặp người hay từ chối: agent im.
+  gửi khi Page cho phép, như trước khi chuyển. Nhân viên đã nhắn khách, khách từ chối, hoặc đã xin gặp
+  người trước khi chuyển: agent im. Bản soạn ở bước này bỏ câu
+  hỏi dẫn cuối tin. Câu hẹn gửi nhiều nhất mỗi giờ một lần.
 - Khách chọn "Không gọi", tỏ ý bực, nhắn "Dừng" hay xin xóa dữ liệu: phiếu ghi rõ; hai trường hợp sau ẩn luôn SĐT.
 - Page tắt phễu hoặc đang "Dừng tự gửi": không tự lập phiếu, nhân viên bấm Chuyển Merchant.
 

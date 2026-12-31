@@ -16,7 +16,7 @@ from app.meta.media import fetch_image
 from app.meta.send import send_private_reply, send_text
 from app.models import Contact, Conversation, Draft, Job, Message, MissingQuestion, Page, StageEvent, utcnow
 from app.policy import VIETNAM, off_hours, refusal
-from app.textutil import mask_pii, needs_human_topic, opt_out_level, soften, wrong_phone
+from app.textutil import drop_last_question, mask_pii, needs_human_topic, opt_out_level, soften, wrong_phone
 
 log = logging.getLogger("hi1.reply")
 HANDED = "Đã chuyển Merchant: nhân viên Merchant trả lời."
@@ -165,7 +165,7 @@ def staff_took_over(sessions, contact: Contact) -> bool:
 
 
 def answer_after_handoff(sessions, settings, brain, conversation_id: int, page: Page, trailing: list, history: list,
-                         docs: list, sender, waiting: bool) -> None:
+                         docs: list, sender, waiting: bool, last_try: bool = True) -> None:
     """Đã chuyển Merchant mà khách hỏi thêm (Khanni, 31/12/2026): trả lời câu đã có lời duyệt, không hỏi hay kéo gì.
 
     Câu khác thì soạn để người duyệt và nhắn khách là nhân viên sẽ trả lời. Hội thoại đã gắn cờ chờ người từ trước;
@@ -178,6 +178,10 @@ def answer_after_handoff(sessions, settings, brain, conversation_id: int, page: 
     said = "\n".join(m.text for m in trailing if not m.payload and not m.text.startswith("[Đính kèm"))
     if "NHAN_VIEN" in payloads or opt_out_level(said):
         return
+
+    def promise():
+        hold(sessions, settings, conversation_id, last.id, sender, turn.words["cho_nhan_vien"], after_handoff=True)
+
     papers, topic, result = turn.words["ho_so"], "", None
     text, buttons = "", []
     if "HS:xem" in payloads:
@@ -185,13 +189,22 @@ def answer_after_handoff(sessions, settings, brain, conversation_id: int, page: 
     elif not said or re.fullmatch(r"[\s+\d().-]+", said):
         return
     else:
-        result = brain.classify(history, docs)
-        if result.khong_muon or result.gap_nhan_vien or result.category in ("spam", "nguoi_mua"):
-            if result.khong_muon:
-                turn.remember(flow_off="khong_muon")
+        try:
+            result = brain.classify(history, docs)
+        except AiUnavailable as exc:
+            if not isinstance(exc, AiTemporary) or last_try:
+                promise()
+            raise
+        if result.khong_muon:
+            turn.remember(flow_off="khong_muon")
             return
         topic = flow.topic_of(result, said, settings)
-        if not (topic or result.la_cau_hoi or result.needs_human or "?" in said):
+        asks = bool(topic or result.la_cau_hoi or result.needs_human or "?" in said)
+        if result.gap_nhan_vien or result.category in ("spam", "nguoi_mua"):  # người trả lời, nhưng khách phải được báo
+            if asks or result.gap_nhan_vien:
+                promise()
+            return
+        if not asks:
             return
         if topic not in (turn.contact().facts or {}).get("da_giai_dap", []):
             text = turn.words["cac_buoc"]["cau"] if topic == "thu_tuc" else turn.words["ban_khoan"].get(topic, "")
@@ -202,8 +215,14 @@ def answer_after_handoff(sessions, settings, brain, conversation_id: int, page: 
                 turn.remember(da_giai_dap=[*((turn.contact().facts or {}).get("da_giai_dap") or []), topic])
             unflag(sessions, conversation_id, waiting)
         return
-    fields = compose(sessions, settings, brain, conversation_id, page, "da_chuyen_merchant", history, docs, question,
-                     result)
+    try:
+        fields = compose(sessions, settings, brain, conversation_id, page, "da_chuyen_merchant", history, docs,
+                         question, result)
+    except AiUnavailable as exc:
+        if not isinstance(exc, AiTemporary) or last_try:
+            promise()
+        raise
+    fields["text"] = drop_last_question(fields["text"])  # đã xong phễu, không dẫn hỏi nữa
     fields["needs_human"] = fields["needs_human"] or bool(topic)  # phí chi tiết, hợp đồng, hỏi lại điều đã đáp
     draft_id = save_draft(sessions, conversation_id, last.id, fields)
     if draft_id is None:
@@ -214,7 +233,7 @@ def answer_after_handoff(sessions, settings, brain, conversation_id: int, page: 
             unflag(sessions, conversation_id, waiting)
         if error in ("", outbox.SUPERSEDED, outbox.RETRYING):
             return
-    hold(sessions, settings, conversation_id, last.id, sender, turn.words["cho_nhan_vien"], after_handoff=True)
+    promise()
 
 
 def unflag(sessions, conversation_id: int, waiting: bool) -> None:
@@ -266,7 +285,7 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
         if page.auto_flow and not page.auto_send_paused and not flow_off and not staff_took_over(sessions, contact):
             try:
                 answer_after_handoff(sessions, settings, brain, conversation_id, page, trailing, history, docs, sender,
-                                     conversation.needs_human)
+                                     conversation.needs_human, last_try)
             except AiUnavailable as exc:
                 if isinstance(exc, AiTemporary) and not last_try:
                     raise

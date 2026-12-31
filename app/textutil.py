@@ -16,6 +16,15 @@ def soften(text: str) -> str:
     return text if len(parts) <= 2 else f"{''.join(parts[:-1])} ạ{parts[-1]}"
 
 
+def drop_last_question(text: str) -> str:
+    """Bỏ câu hỏi dẫn ở cuối tin. Cả tin là câu hỏi thì giữ nguyên."""
+    kept = text.rstrip()
+    while kept.endswith("?"):
+        cut = max((m.end() for m in re.finditer(r"[.!?…]\s+|\n+", kept)), default=0)
+        kept = kept[:cut].rstrip()
+    return kept or text
+
+
 def _plain(text: str) -> str:
     return " ".join(unicodedata.normalize("NFC", text).casefold().split())
 

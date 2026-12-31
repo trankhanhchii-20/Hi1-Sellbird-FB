@@ -101,18 +101,22 @@ class Reply(BaseModel):
 CLASSIFY_SYSTEM = """Bạn phân loại tin nhắn gửi tới Page của sàn Hi1.
 category: nha_ban (có hàng muốn bán), nguoi_mua, doi_tac_khac, spam, chua_ro.
 faq_id: chỉ điền khi tin mới nhất chỉ hỏi đúng một câu mà câu mẫu đó trả lời trọn; nếu không thì để "".
-needs_human: true nếu hỏi phí, hoa hồng, giá, doanh số, hợp đồng, khiếu nại, hoặc người gửi bực bội.
+needs_human: true nếu người gửi khiếu nại, bực bội, hoặc ban_khoan là chi_tiet, hoặc hỏi giá, doanh số, cam kết.
+false nếu ban_khoan là phi, san_khac, cong_nghe, co_don, uy_tin, thu_tuc: các câu đó đã có lời duyệt sẵn, kể cả hỏi phí.
 Người bán tự nêu giá hàng của mình thì không phải là hỏi giá.
+confidence: từ 0 đến 1, bạn chắc đến đâu là đã hiểu đúng ý tin mới nhất, tức category, ban_khoan và faq_id điền đúng.
+Tin nêu rõ ý thì từ 0.9, dù viết tắt, sai chính tả hay không dấu. Tin hiểu được nhiều cách thì dưới 0.7.
+Không hạ điểm vì câu hỏi về phí, vì cần người trả lời, hay vì không có câu mẫu.
 ban_khoan: chỉ điền khi tin mới nhất nêu đúng một điều sau, còn lại khong.
-- phi: hỏi chung hoặc sợ mất phí khi mở gian hàng, dùng sàn.
+- phi: hỏi mở gian hàng hay dùng sàn có mất phí không, phí bao nhiêu; hoặc sợ mất phí.
 - san_khac: đang bán ở Shopee, TikTok hay sàn khác nên ngại thêm kênh.
 - cong_nghe: ngại không rành công nghệ, không biết đăng bài.
 - co_don: hỏi sàn có khách, có đơn không.
 - uy_tin: hỏi Hi1 là ai, có tin được không (chỉ hỏi, không tố cáo hay bực bội).
-- thu_tuc: hỏi chung các bước mở gian hàng.
-- chi_tiet: hỏi mức phí cụ thể, phần trăm, hoa hồng, hợp đồng, thuế, đối soát, bao giờ nhận tiền.
-Hỏi nhiều điều một lúc thì khong. Với phi, san_khac, cong_nghe, co_don, uy_tin, thu_tuc thì needs_human=false, trừ khi
-họ bực bội hoặc khiếu nại. Với chi_tiet thì needs_human=true.
+- thu_tuc: hỏi chung thủ tục, các bước mở gian hàng.
+- chi_tiet: hỏi phí trên từng đơn, phí thanh toán, phí ship, phần trăm, hoa hồng, hợp đồng, thuế, đối
+soát, bao giờ nhận tiền.
+Hỏi nhiều điều một lúc thì khong.
 nhom: nhóm của sản phẩm họ bán; không rõ thì khac. xem_thu: true nếu họ nói chỉ xem hoặc tìm hiểu thử.
 Ghi lại điều người gửi đã tự nói: san_pham, tinh, nguoi_quyet_dinh (ai quyết định việc mở gian hàng);
 chưa nói thì để "".

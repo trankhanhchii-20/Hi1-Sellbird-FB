@@ -1,6 +1,7 @@
 """SĐT gõ sai, không hỏi lặp nguyên văn, nút Gọi ngay và Gọi hotline, nhắc Zalo. Mọi số ở đây là số giả."""
 
 import json
+import threading
 
 import httpx
 import pytest
@@ -9,12 +10,13 @@ from test_giong import count
 from test_step2 import env, every, one, set_page  # noqa: F401
 from test_step6 import Bot, Chat, shop  # noqa: F401
 
-from app import flow, notify
+from app import flow, notify, zalo_listen
+from app.ai import AiUnavailable
 from app.ingest import process_one
 from app.meta.send import send_text
 from app.models import Contact, Conversation, Draft, Handoff, Job, Message, utcnow
 from app.security import decrypt
-from app.textutil import find_phone, wrong_phone, zalo_phone
+from app.textutil import drop_last_question, find_phone, wrong_phone, zalo_phone
 
 PHONE, LONG, OTHER = "0912345678", "09123456789", "0987654321"
 SCRIPT = flow.load("playbooks/luong-tu-dong.yaml")
@@ -239,3 +241,42 @@ def test_after_handoff_agent_is_silent_once_staff_wrote(shop, client, how):  # n
     sent = len(chat.sender.sent)
     chat.type("về phí mở shop thì sao")
     assert len(chat.sender.sent) == sent and one(shop, Conversation).needs_human
+
+
+@pytest.mark.parametrize("extra", [{"gap_nhan_vien": True}, {"category": "nguoi_mua"}, {"category": "spam"}])
+def test_after_handoff_a_question_is_never_met_with_silence(shop, client, extra):  # noqa: F811
+    chat = handed(shop, client, {"phí": {"la_cau_hoi": True, "ban_khoan": "phi"} | extra})
+    assert chat.type("phí mở gian hàng bao nhiêu?") == WORDS["cho_nhan_vien"]
+    assert one(shop, Conversation).needs_human
+
+
+def test_after_handoff_claude_down_still_promises(shop, client, monkeypatch):  # noqa: F811
+    chat = handed(shop, client)
+
+    def broken(*args):
+        raise AiUnavailable("hỏng")
+
+    monkeypatch.setattr(chat.bot, "classify", broken)
+    assert chat.type("phí mở gian hàng bao nhiêu?") == WORDS["cho_nhan_vien"]
+
+
+def test_after_handoff_draft_has_no_leading_question(shop, client):  # noqa: F811
+    chat = handed(shop, client, {"kho": {"la_cau_hoi": True}})
+    chat.bot.r = {"text": "Kho ở Hà Nội. Mình đang bán sản phẩm gì ạ?"}
+    chat.type("kho ở đâu")
+    assert [d.text for d in every(shop, Draft) if d.kind == "ai"] == ["Kho ở Hà Nội."]
+
+
+def test_drop_last_question():
+    assert drop_last_question("Có ạ.\n\nMình bán gì? Ở đâu ạ?") == "Có ạ."
+    assert drop_last_question("Mình bán gì ạ?") == "Mình bán gì ạ?" and drop_last_question("Có ạ.") == "Có ạ."
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_zalo_listening_can_be_turned_off(app, monkeypatch, on):
+    app.state.settings.zalo_listen = on
+    heard = threading.Event()
+    monkeypatch.setattr(zalo_listen, "step", lambda state: heard.set() or True)
+    stop = zalo_listen.start(app.state)
+    assert heard.wait(1 if on else 0.2) == on
+    stop.set()

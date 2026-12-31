@@ -50,6 +50,9 @@ giai_doan:
     tin_mau: "Dạ em đã ghi nhận. Nhân viên Hi1 sẽ liên hệ {xung_ho} vào khung giờ {gio_goi} ạ."
     chuyen_khi: Nhân viên bấm "Chuyển Merchant"
     khi_im_lang: bao_nhan_vien_goi
+  da_chuyen_merchant:
+    muc_tieu: Chỉ trả lời đúng điều khách vừa hỏi. Khách đã đủ thông tin và đang chờ nhân viên Merchant liên hệ
+    khong_lam: Không hỏi thêm, không xin thông tin, không mời mở shop, không kết bằng câu hỏi dẫn dù KHO có
 
 ly_do_roi: [khong_hop_nganh_hang, khong_quan_tam, lo_phi, da_ban_san_khac, ngai_cong_nghe, im_lang, khac]
 so_lieu: [ty_le_chuyen_tung_giai_doan, thoi_gian_o_moi_giai_doan, ly_do_roi]
