@@ -112,7 +112,7 @@ We request business_management only as a dependency of pages_messaging and pages
 Our main permission is pages_messaging: answering sellers who message our own Page. We do not use business_management to read or change ad accounts, advertising data, people or any other business asset.
 ```
 
-Mô tả đúng khi Page bật **Phễu tự động** và **Tự nhắn người bình luận**. Bật hai công tắc này lúc quay và suốt thời gian xét duyệt.
+Mô tả đúng khi Page bật **Phễu tự động**, **Tự nhắn người bình luận** và **Tự gửi link nộp hồ sơ**. Bật cả ba lúc quay và suốt thời gian xét duyệt.
 
 ## Khai báo xử lý dữ liệu
 
@@ -193,7 +193,7 @@ Anh từng bước vì giao diện là tiếng Việt. Chỉ dùng Page phụ v�
 | Agent tự giới thiệu là trợ lý tự động và hỏi bán gì; trả lời, đi tiếp hai câu | `The automated assistant introduces itself and asks scripted questions` |
 | Gửi "Hợp đồng có thời hạn bao lâu?" | `Contract questions go to our staff` |
 | Hộp thư: nhân viên sửa bản soạn, bấm Duyệt và gửi; tin tới Messenger | `pages_messaging: staff approve the reply in the app, and it arrives in Messenger` |
-| Bình luận dưới bài của Page, tin riêng tới Messenger | `One private reply to a person who commented on our post` |
+| Người thử thứ hai bình luận "Tôi muốn bán hàng trên Hi1", nhận một tin riêng | `One private reply to a person who commented on our post` |
 | Gửi "Dừng", mở Pipeline, thấy người đó ở mục Đã dừng | `The person sends Stop, and the app stops messaging them` |
 | Trong trang quản trị app, mở API Integration Helper ở phần Messenger, tạo và gửi một lệnh cURL; che token | `Sending a test message with the API Integration Helper` |
 
