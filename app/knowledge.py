@@ -12,6 +12,9 @@ from app.textutil import fold
 
 log = logging.getLogger("hi1.knowledge")
 
+# Khoảng 300 câu mẫu. Chọn theo từ khóa làm sót câu đúng, nên chỉ dùng khi kho lớn hơn mức này.
+MAX_CHARS = 120_000
+
 
 @dataclass(frozen=True)
 class Doc:
@@ -59,8 +62,8 @@ def load(folder: Path, today: date) -> list[Doc]:
     return docs
 
 
-def select_docs(docs: list[Doc], query: str, budget_chars: int = 24_000) -> list[Doc]:
-    """Kho còn nhỏ thì đưa hết (ổn định để cache); lớn thì xếp theo từ khóa."""
+def select_docs(docs: list[Doc], query: str, budget_chars: int = MAX_CHARS) -> list[Doc]:
+    """Kho vừa mức thì đưa hết, phần này được cache; quá mức mới xếp theo từ khóa."""
     if sum(len(d.body) for d in docs) <= budget_chars:
         return docs
     words = set(re.findall(r"\w{2,}", fold(query)))

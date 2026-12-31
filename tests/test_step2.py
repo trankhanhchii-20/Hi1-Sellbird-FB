@@ -154,6 +154,13 @@ def test_only_approved_unexpired_documents_are_used(tmp_path):
     assert [d.id for d in knowledge.load(tmp_path, datetime.now(UTC).date())] == ["faq-mo-shop"]
 
 
+def test_whole_knowledge_is_read_until_the_limit():
+    docs = [knowledge.Doc(f"d{i}", "", "x" * 400, "An", None, (f"mã {i}",), "", False) for i in range(150)]
+    assert knowledge.select_docs(docs, "câu không trùng từ khóa nào") == docs
+    chosen = knowledge.select_docs(docs, "mã 149", budget_chars=4_000)
+    assert len(chosen) == 10 and "d149" in {d.id for d in chosen}
+
+
 def test_messages_are_grouped_into_one_draft_and_nothing_is_sent(env, client):
     say(env, client, "Chào em", mid="a")
     say(env, client, "chị có vải thiều, sđt 0912345678", mid="b")
