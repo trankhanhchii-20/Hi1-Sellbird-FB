@@ -64,15 +64,15 @@ Hi1 is an e-commerce marketplace in Vietnam. Sellers message our own Facebook Pa
 
 How we use pages_messaging:
 1. Receive messages sent to our Page and show them in a shared staff inbox.
-2. An automated assistant, which introduces itself as automated, asks a few scripted questions (product, business registration, phone number, preferred call time) and sends answers our team approved in advance, such as the steps and the list of documents needed to open a shop.
-3. Questions about fees, commission, contracts or complaints go to our staff, who write or approve the reply in the inbox and click Send.
+2. An automated assistant, which introduces itself as automated, asks a few scripted questions (product, business registration, phone number, preferred call time) and sends answers our team approved in advance, such as the steps and the list of documents needed to open a shop. It may also send a link to our own document submission form.
+3. Questions about fees, commission, contracts or complaints go to our staff. The app prepares a draft, and a staff member edits and approves it in the inbox before it is sent.
 4. If a person who appears to want to sell comments on our Page's post, the app sends one private reply within 7 days. We message again only if the person answers.
 
 Every other message is sent within 24 hours of the person's last message, including at most one reminder. A person can ask for a human at any time, and can stop all messages by sending "Dừng" (Stop).
 
 Value for the user: sellers get an answer right away, including outside office hours, and reach the right staff member without repeating themselves. Without this permission the app cannot receive or answer messages.
 
-Drafts are prepared with a third-party AI service (Anthropic). Phone numbers and email addresses are masked before text is sent to it. We do not sell this data or use it for advertising.
+Drafts are prepared with a third-party AI service (Anthropic). Phone numbers and email addresses are masked before text is sent to it. A product photo that a seller sends may also be processed by this service to prepare a sample listing. We do not sell this data or use it for advertising.
 ```
 
 ### pages_manage_metadata
@@ -93,7 +93,7 @@ We use pages_read_engagement only on the Page we own and connect, for two things
 1. In the Comments screen, the app shows the text of our Page's post, with a link to it, above each comment waiting for an answer. Our staff need to see which post a person commented on in order to write a relevant private reply.
 2. If our server was offline, the app reads our Page's recent conversations through the Conversations API, which requires this permission, so that messages received during the outage are not lost.
 
-Value for the user: replies match what the person asked about, and nobody is left without an answer after an outage. We store only the text and link of our own posts. We do not store posts written by other people, build profiles or share this data.
+Value for the user: replies match what the person asked about, and nobody is left without an answer after an outage. From Page posts, we store only the text and link of our own posts, not posts written by other people. We do not build profiles or share this data.
 ```
 
 ### pages_show_list
@@ -119,7 +119,7 @@ Mô tả đúng khi Page bật **Phễu tự động** và **Tự nhắn ngườ
 | Meta hỏi | Trả lời nháp | Còn thiếu |
 |---|---|---|
 | Có bên xử lý dữ liệu không | Có | |
-| Danh sách bên xử lý | Anthropic (dịch vụ AI, soạn câu trả lời; SĐT và email đã che); công ty cho thuê máy chủ | Tên công ty máy chủ |
+| Danh sách bên xử lý | Anthropic (dịch vụ AI, soạn câu trả lời; SĐT và email đã che, ảnh sản phẩm gửi nguyên); công ty cho thuê máy chủ | Tên công ty máy chủ |
 | Nơi xử lý | Máy chủ: Việt Nam. Anthropic: Hoa Kỳ | Luật sư xác nhận nước xử lý của Anthropic theo hợp đồng |
 | Bên chịu trách nhiệm dữ liệu | Công ty Cổ phần Hi1 Việt Nam, Việt Nam | Khanni xác nhận đúng tên pháp nhân |
 | 12 tháng qua có giao dữ liệu cho cơ quan nhà nước vì an ninh quốc gia | Để trống | Khanni hỏi pháp chế, không đoán |
@@ -147,7 +147,7 @@ Our test Page "<Page name>" is already connected, so you can skip steps 3 to 5.
 MESSAGING (pages_messaging)
 6. In Messenger, send "Tôi muốn mở shop" (I want to open a shop) to https://m.me/<page>. The assistant replies and asks what you sell.
 7. Send "Hợp đồng có thời hạn bao lâu?" (How long is the contract?). The assistant says that staff will answer.
-8. In the app, open "Hộp thư" (Inbox), select the conversation, write a reply and click the send button. The reply arrives in Messenger.
+8. In the app, open "Hộp thư" (Inbox), select your conversation. A draft reply is waiting. Edit it if you wish, then click "Duyệt và gửi" (Approve and send). The reply arrives in Messenger.
 9. Send "Dừng" (Stop). The app stops messaging you.
 
 COMMENTS (pages_read_engagement)
@@ -192,9 +192,9 @@ Anh từng bước vì giao diện là tiếng Việt. Chỉ dùng Page phụ v�
 | Messenger bên trái, Hộp thư bên phải. Gửi "Tôi muốn mở shop" | `A seller messages our Page` |
 | Agent tự giới thiệu là trợ lý tự động và hỏi bán gì; trả lời, đi tiếp hai câu | `The automated assistant introduces itself and asks scripted questions` |
 | Gửi "Hợp đồng có thời hạn bao lâu?" | `Contract questions go to our staff` |
-| Nhân viên gõ câu trả lời ở Hộp thư, bấm gửi; tin tới Messenger | `pages_messaging: staff reply from the app, and the message arrives in Messenger` |
+| Hộp thư: nhân viên sửa bản soạn, bấm Duyệt và gửi; tin tới Messenger | `pages_messaging: staff approve the reply in the app, and it arrives in Messenger` |
 | Bình luận dưới bài của Page, tin riêng tới Messenger | `One private reply to a person who commented on our post` |
-| Gửi "Dừng", Hộp thư ghi khách đã dừng | `The person sends Stop, and the app stops messaging them` |
+| Gửi "Dừng", mở Pipeline, thấy người đó ở mục Đã dừng | `The person sends Stop, and the app stops messaging them` |
 | Trong trang quản trị app, mở API Integration Helper ở phần Messenger, tạo và gửi một lệnh cURL; che token | `Sending a test message with the API Integration Helper` |
 
 **Video 4, pages_read_engagement**
