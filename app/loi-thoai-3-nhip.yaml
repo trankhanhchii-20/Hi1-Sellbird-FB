@@ -1,6 +1,7 @@
 # Lời thoại khâu C theo 3 nhịp. Khanni tạm duyệt ngày 26/12/2026: xem docs/loi-thoai-3-nhip.md (mã câu N1.1, G1...).
 # Agent gửi nguyên văn, không nhờ AI viết lại. Các câu nhịp 3, nút và lời chào dùng chung với playbooks/luong-tu-dong.yaml.
 # Mỗi tin nhiều nhất một chữ "ạ" (Khanni, 29/12/2026); ghép nhiều câu thì textutil.soften bỏ bớt, giữ chữ cuối.
+# Chữ "Dạ" cũng vậy: soften chỉ giữ chữ ở đầu tin (Khanni, 31/12/2026).
 # Không thêm con số về ưu đãi, số đơn hay thời gian mở shop khi Hi1 chưa xác nhận. Tên nút tối đa 20 ký tự.
 
 # --- Nhịp 1: gợi quan tâm
@@ -33,7 +34,7 @@ hoi_them:  # N2.4
   cau: "Dạ mình đang băn khoăn điều gì ạ?"
   nut: [["Phí bán hàng", "BK:phi"], ["Đang bán sàn khác", "BK:san_khac"], ["Ngại công nghệ", "BK:cong_nghe"], ["Có đơn không", "BK:co_don"]]
 cac_buoc:  # N2.5, khớp CH-001 trong kho (Khanni chọn 4 bước, 31/12/2026)
-  cau: "Dạ có 4 bước: (1) mình gửi hồ sơ; (2) Hi1 kiểm tra hồ sơ; (3) hai bên ký hợp đồng; (4) Hi1 hỗ trợ tạo tài khoản và gian hàng. Cần gấp thì mình gọi hotline {hotline}."
+  cau: "Dạ mở shop có 4 bước: (1) mình gửi hồ sơ; (2) Hi1 kiểm tra hồ sơ; (3) hai bên ký hợp đồng; (4) Hi1 hỗ trợ tạo tài khoản và gian hàng. Cần gấp thì mình gọi hotline {hotline}."
   hoi: "Mình muốn bắt đầu luôn, hay xem trước 9 mục hồ sơ cần chuẩn bị ạ?"
   nut: [["Hỏi thêm", "MO:hoi"]]  # nút ở mục ho_so đứng trước
 # Hai nút dưới câu "Các bước mở shop" (Khanni, 29/12/2026).

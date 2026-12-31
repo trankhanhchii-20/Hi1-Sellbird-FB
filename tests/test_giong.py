@@ -21,6 +21,8 @@ def count(text: str) -> int:
      "Hi1 chỉ thêm một kênh, giá do shop tự quyết. Anh/chị quyết định hay còn ai nữa ạ?"),
     ("Dạ vâng ạ, em gửi ạ.\n\nMình xem nhé.", "Dạ vâng, em gửi ạ.\n\nMình xem nhé."),
     ("Dạ em gửi ạ. Bán hạt lạ, dạ hương.", "Dạ em gửi ạ. Bán hạt lạ, dạ hương."),
+    ("Chào mình. Dạ, có 4 bước.\n\nDạ em hỗ trợ.", "Chào mình. Có 4 bước.\n\nEm hỗ trợ."),
+    ("Dạ có. Dạ hương là hoa. Vải dạ đẹp.", "Dạ có. Dạ hương là hoa. Vải dạ đẹp."),
     ("Không có chữ đó.", "Không có chữ đó."),
 ])
 def test_soften_keeps_only_the_last_one(before, after):

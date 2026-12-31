@@ -10,10 +10,16 @@ def fold(text: str) -> str:
     return "".join(c for c in text if not unicodedata.combining(c)).replace("đ", "d")
 
 
+# "Dạ" đứng đầu câu, không phải đầu tin; chừa các từ như "dạ hương", "dạ dày".
+_LATER_DA = re.compile(r"((?:[.!?…:]\s+|\n\s*)(?:- )?)Dạ\b(?! (?:hương|lan|quang|dày|yến|lý)\b)[ ,]+(\w)")
+
+
 def soften(text: str) -> str:
-    """Nhiều chữ "ạ" nghe câu nệ: cả tin chỉ giữ một chữ cuối cùng."""
-    parts = re.split(r"\s*\bạ\b", unicodedata.normalize("NFC", text))
-    return text if len(parts) <= 2 else f"{''.join(parts[:-1])} ạ{parts[-1]}"
+    """Bớt câu nệ (Khanni, 29 và 31/12/2026): cả tin chỉ giữ chữ "Dạ" ở đầu tin và chữ "ạ" cuối cùng."""
+    short = unicodedata.normalize("NFC", text)
+    short = _LATER_DA.sub(lambda m: m[1] + m[2].upper(), short)
+    parts = re.split(r"\s*\bạ\b", short)
+    return short if len(parts) <= 2 else f"{''.join(parts[:-1])} ạ{parts[-1]}"
 
 
 def drop_last_question(text: str) -> str:

@@ -211,8 +211,8 @@ class Turn:
 
         Khách đang theo thì giữ câu đã duyệt, chỉ đổi khi cả tin sẽ giống hệt tin vừa gửi.
         """
-        def plain(text):  # soften bỏ bớt chữ "ạ" khi ghép câu
-            return text.replace(" ạ", "")
+        def plain(text):  # soften bỏ bớt chữ "Dạ", "ạ" khi ghép câu
+            return text.lower().replace(" ạ", "").replace("dạ ", "")
 
         with self.sessions() as session:
             recent = [plain(text) for text in session.scalars(select(Message.text).where(
@@ -569,6 +569,8 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
         text, buttons, more = ask(turn, after, sample, start or not asked and not scripted)
         if paper or tapped == "MO:buoc" or topic == "thu_tuc":
             buttons = [*buttons[:-1], *map(list, paper_buttons), buttons[-1]]
+    if lead:  # vừa trả lời câu khách hỏi thì hỏi tiếp luôn, không cần câu vào nhịp 3
+        text = text.removeprefix(words["vao_nhip_3"]).lstrip()
     text = "\n\n".join([*lead, text])
     error = turn.send(text, buttons, kind="mau_bai" if sample else "kich_ban")
     if not error and tapped == "HS:gui" and paper:

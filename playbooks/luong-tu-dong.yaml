@@ -24,7 +24,7 @@ hoi:
 nhac_zalo: "Nhân viên Hi1 sẽ gọi hoặc nhắn Zalo qua số này, mình để ý cả tin nhắn chờ trên Zalo giúp em nhé. Zalo dùng số khác thì mình nhắn em số đó."
 da_nhan_zalo: "Dạ em ghi nhận số Zalo rồi."
 san_pham_khac: "Dạ mình nhắn tên sản phẩm giúp em ạ."
-chao: "Dạ em chào mình, em là trợ lý tự động của Hi1."
+chao: "Chào mình, em là trợ lý tự động của Hi1."
 chuyen_nhan_vien: "Dạ em chuyển nhân viên Hi1 ạ. Nhân viên trả lời mình trong giờ làm việc."
 # Chuyển nhân viên mà chưa có số thì nối câu này vào sau, chỉ xin một lần (Khanni, 29/12/2026).
 xin_so_khi_chuyen: "Mình cho em số điện thoại để được liên hệ nhanh nhất qua Zalo hoặc gọi điện ạ. Số này chỉ dùng để hỗ trợ mở gian hàng."

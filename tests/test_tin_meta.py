@@ -24,7 +24,7 @@ def test_agent_carries_on_after_metas_message(shop, client):  # noqa: F811
     assert contact.first_source == "comment" and "flow_off" not in contact.facts
     assert every(shop, Message)[0].sent_by == "meta" and chat.sender.sent == []
     text = chat.type("chị bán mật ong")
-    assert text.startswith("Dạ em chào mình, em là trợ lý tự động của Hi1.")  # agent luôn tự giới thiệu
+    assert text.startswith("Chào mình, em là trợ lý tự động của Hi1.")  # agent luôn tự giới thiệu
     assert "Mình đang bán sản phẩm gì" not in text and "Mình muốn mở gian hàng" in text
 
 

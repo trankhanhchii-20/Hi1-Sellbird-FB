@@ -18,8 +18,8 @@ APPROVED = " ".join(Path("docs/loi-thoai-3-nhip.md").read_text(encoding="utf-8")
 
 
 def spoken(line: str) -> str:
-    """Câu đã duyệt khi đứng trước câu hỏi: chữ "ạ" nhường cho câu hỏi cuối."""
-    return line.replace(" ạ", "")
+    """Câu đã duyệt khi đứng trước câu hỏi: chữ "ạ" nhường cho câu hỏi cuối. Chữ "Dạ" chỉ còn ở đầu tin."""
+    return line.replace(" ạ", "").removeprefix("Dạ ")
 
 
 def HOT(text):
@@ -98,7 +98,8 @@ def test_objection_buttons_answer_once_then_staff(shop, client):  # noqa: F811
 def test_typed_fee_worry_gets_the_approved_line_only(shop, client):  # noqa: F811
     chat = Chat(shop, client, Bot({"mất phí": {"la_cau_hoi": True, "ban_khoan": "phi"}}))
     text = chat.type("mở gian hàng có mất phí không em")
-    assert spoken(WORDS["ban_khoan"]["phi"]) in text and "sản phẩm gì" in text and WORDS["mo_dau"] not in text
+    assert spoken(WORDS["ban_khoan"]["phi"]).lower() in text.lower()
+    assert "sản phẩm gì" in text and WORDS["mo_dau"] not in text
     assert "trợ lý tự động" in text and [d.kind for d in every(shop, Draft)] == ["kich_ban"]
 
 

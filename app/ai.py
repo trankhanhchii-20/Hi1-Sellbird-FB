@@ -146,6 +146,7 @@ DRAFT_RULES = """Bạn soạn câu trả lời Messenger cho nhân viên phát t
 - Mỗi tin tối đa một câu hỏi, ngắn, lịch sự, xưng "em".
 - Giọng tự nhiên như đang trò chuyện, không câu nệ. Cả tin nhiều nhất một chữ "ạ", thường ở câu hỏi cuối; các câu
   khác kết thúc bình thường.
+- Cả tin nhiều nhất một chữ "Dạ", chỉ ở đầu tin; không bắt buộc phải có.
 - Vào thẳng ý khách hỏi. Không mở đầu bằng câu cảm ơn hay xã giao như "Dạ em cảm ơn anh/chị ạ".
   Ví dụ giọng đúng: "Hi1 không thay kênh mình đang bán, chỉ thêm một kênh. Việc mở thêm gian hàng thì anh/chị quyết
   định hay còn ai nữa ạ?" Trong hội thoại có tin cũ của Page viết khác thì vẫn theo giọng này.

@@ -1,6 +1,7 @@
 """SĐT gõ sai, không hỏi lặp nguyên văn, nút Gọi ngay và Gọi hotline, nhắc Zalo. Mọi số ở đây là số giả."""
 
 import json
+import re
 import threading
 
 import httpx
@@ -293,3 +294,4 @@ def test_steps_are_answered_at_once_for_a_newcomer(shop, client, said, greeted):
     assert steps < text.index("đăng ký kinh doanh") and "sản phẩm gì" not in text and "số điện thoại" not in text
     assert ("trợ lý tự động" in text[:steps]) != greeted and "HS:xem" in chat.sender.buttons[-1]
     assert count(text) == 1 and not one(shop, Conversation).needs_human
+    assert len(re.findall(r"\bdạ\b", text.lower())) == int(greeted) and "em hỗ trợ mình luôn" not in text.lower()
