@@ -16,12 +16,11 @@ from app.meta.media import fetch_image
 from app.meta.send import send_private_reply, send_text
 from app.models import Contact, Conversation, Draft, Job, Message, MissingQuestion, Page, StageEvent, utcnow
 from app.policy import VIETNAM, off_hours, refusal
-from app.textutil import drop_last_question, mask_pii, needs_human_topic, opt_out_level, soften, wrong_phone
+from app.textutil import DISCLOSURE, drop_last_question, mask_pii, needs_human_topic, opt_out_level, soften, wrong_phone
 
 log = logging.getLogger("hi1.reply")
 HANDED = "Đã chuyển Merchant: nhân viên Merchant trả lời."
 NOT_IN_KNOWLEDGE = "Dạ em ghi nhận câu hỏi ạ. Em kiểm tra và báo lại mình sau nhé."
-DISCLOSURE = "Em là trợ lý tự động của Hi1. "
 STUCK_AFTER = timedelta(minutes=5)
 AI_RETRY_DELAYS = (30, 120, 300)  # giây; hết lượt thì chuyển người
 
@@ -139,7 +138,8 @@ def compose(sessions, settings, brain, conversation_id, page, stage, history, do
         sources = [s for s in reply.sources if s in known] + [d.id for d in samples]
         human = human or reply.needs_human or not reply.in_knowledge or bool(reply.thieu.strip()) \
             or needs_human_topic(reply.text)
-        fields = {"text": reply.text if reply.in_knowledge else NOT_IN_KNOWLEDGE, "kind": "ai",
+        text = reply.text if reply.in_knowledge else NOT_IN_KNOWLEDGE
+        fields = {"text": (DISCLOSURE if first_reply else "") + text, "kind": "ai",
                   "sources": sources, "needs_human": human, "confidence": reply.confidence,
                   "reason": reply.reason}
         missing = reply.thieu.strip() if reply.in_knowledge else question
@@ -182,7 +182,8 @@ def answer_after_handoff(sessions, settings, brain, conversation_id: int, page: 
     def promise():
         hold(sessions, settings, conversation_id, last.id, sender, turn.words["cho_nhan_vien"], after_handoff=True)
 
-    papers, topic, result = turn.words["ho_so"], "", None
+    papers, topics, result = turn.words["ho_so"], [], None
+    answered = (turn.contact().facts or {}).get("da_giai_dap") or []
     text, buttons = "", []
     if "HS:xem" in payloads:
         text = papers["danh_sach"]
@@ -198,21 +199,20 @@ def answer_after_handoff(sessions, settings, brain, conversation_id: int, page: 
         if result.khong_muon:
             turn.remember(flow_off="khong_muon")
             return
-        topic = flow.topic_of(result, said, settings)
-        asks = bool(topic or result.la_cau_hoi or result.needs_human or "?" in said)
+        topics = flow.topics_of(result, said, settings)
+        asks = bool(topics or result.la_cau_hoi or result.needs_human or "?" in said)
         if result.gap_nhan_vien or result.category in ("spam", "nguoi_mua"):  # người trả lời, nhưng khách phải được báo
             if asks or result.gap_nhan_vien:
                 promise()
             return
         if not asks:
             return
-        if topic not in (turn.contact().facts or {}).get("da_giai_dap", []):
-            text = turn.words["cac_buoc"]["cau"] if topic == "thu_tuc" else turn.words["ban_khoan"].get(topic, "")
-            buttons = [papers["nut_xem"]] if topic == "thu_tuc" else []
+        text = flow.approved(turn.words, topics, answered)
+        buttons = [papers["nut_xem"]] if "thu_tuc" in topics else []
     if text:
         if not turn.send(turn.fill(text), flow.with_staff(turn.script, buttons)):
-            if topic:
-                turn.remember(da_giai_dap=[*((turn.contact().facts or {}).get("da_giai_dap") or []), topic])
+            if topics:
+                turn.remember(da_giai_dap=list(dict.fromkeys([*answered, *topics])))
             unflag(sessions, conversation_id, waiting)
         return
     try:
@@ -223,7 +223,7 @@ def answer_after_handoff(sessions, settings, brain, conversation_id: int, page: 
             promise()
         raise
     fields["text"] = drop_last_question(fields["text"])  # đã xong phễu, không dẫn hỏi nữa
-    fields["needs_human"] = fields["needs_human"] or bool(topic)  # phí chi tiết, hợp đồng, hỏi lại điều đã đáp
+    fields["needs_human"] = fields["needs_human"] or bool(topics)  # phí chi tiết, hợp đồng, hỏi lại điều đã đáp
     draft_id = save_draft(sessions, conversation_id, last.id, fields)
     if draft_id is None:
         return
@@ -234,6 +234,20 @@ def answer_after_handoff(sessions, settings, brain, conversation_id: int, page: 
         if error in ("", outbox.SUPERSEDED, outbox.RETRYING):
             return
     promise()
+
+
+def drop_second_intro(sessions, conversation_id: int) -> None:
+    """Bản soạn chờ duyệt có lời giới thiệu, mà câu hẹn vừa gửi đã giới thiệu rồi: bỏ lời ở bản soạn."""
+    with sessions() as session:
+        said = session.scalar(select(Message.id).where(
+            Message.conversation_id == conversation_id, Message.direction == "out", Message.sent_by != "meta",
+            Message.text.contains(DISCLOSURE.strip()[3:])).limit(1))
+        if said is None:
+            return
+        for draft in session.scalars(select(Draft).where(
+                Draft.conversation_id == conversation_id, Draft.status == "cho_duyet").with_for_update()):
+            draft.text = draft.text.removeprefix(DISCLOSURE)
+        session.commit()
 
 
 def unflag(sessions, conversation_id: int, waiting: bool) -> None:
@@ -319,6 +333,7 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
             if flow.run(turn, trailing, classify, answer, lambda f: can_auto(f, page, settings),
                         fetch) == "cho_nguoi":
                 hold(sessions, settings, conversation_id, last.id, sender, turn.hold_text)
+                drop_second_intro(sessions, conversation_id)
             return
         if any(m.payload == "NHAN_VIEN" for m in trailing):
             flag(sessions, conversation_id, "Khách muốn gặp nhân viên.")

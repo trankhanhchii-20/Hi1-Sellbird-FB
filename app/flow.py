@@ -346,15 +346,28 @@ DETAIL = re.compile(
     r"tien ve|rut tien|khoi kien|boi thuong|thanh toan|ship|van chuyen|lua dao)\b|%|\d")
 
 
-def topic_of(result, said: str, settings) -> str:
-    """Băn khoăn mà lời đã duyệt trả lời được; "chi_tiet" phải chờ người; "" là không thuộc nhóm nào."""
-    topic = result.ban_khoan
-    if topic == "khong":
-        return ""
-    if topic == "chi_tiet" or result.needs_human or result.confidence < settings.auto_confidence \
-            or DETAIL.search(fold(said)) or topic != "phi" and needs_human_topic(said):
-        return "chi_tiet"
-    return topic
+# Hỏi ưu đãi mà có các chữ này là hỏi mức cụ thể hay thời hạn, câu đã duyệt không trả lời được.
+OFFER_DETAIL = re.compile(
+    r"\b(?:voucher|giam|hoan xu|qua tang|bao nhieu|thoi han|het han|bao lau|keo dai|"
+    r"(?:den|toi) (?:bao gio|khi nao|ngay nao))\b")
+
+
+def topics_of(result, said: str, settings) -> list[str]:
+    """Một hoặc hai điều mà lời đã duyệt trả lời được; ["chi_tiet"] phải chờ người; [] là không thuộc nhóm nào."""
+    if result.ban_khoan == "khong":
+        return []
+    topics = list(dict.fromkeys(t for t in (result.ban_khoan, result.y_thu_hai) if t != "khong"))
+    if "chi_tiet" in topics or result.needs_human or result.confidence < settings.auto_confidence \
+            or DETAIL.search(fold(said)) or "phi" not in topics and needs_human_topic(said) \
+            or "uu_dai" in topics and (OFFER_DETAIL.search(fold(said)) or result.category == "nguoi_mua"):
+        return ["chi_tiet"]
+    return topics
+
+
+def approved(words: dict, topics: list[str], answered: list[str]) -> str:
+    """Lời đã duyệt cho các điều khách hỏi; "" khi phải chờ người: thiếu lời, hoặc mọi điều đều đã đáp rồi."""
+    lines = [words["cac_buoc"]["cau"] if t == "thu_tuc" else words["ban_khoan"].get(t, "") for t in topics]
+    return "\n\n".join(lines) if all(lines) and set(topics) - set(answered) else ""
 
 
 def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_image) -> str:
@@ -387,7 +400,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
                   [*call, *with_staff(turn.script, [b for b in buttons if b[1] != "HOTLINE"])])
         return ""
 
-    other_product, topic, tapped = False, "", ""
+    other_product, topics, tapped = False, [], ""
     for payload in payloads:
         key, _, value = payload.partition(":")
         if key == "SP" and value in PRODUCT_GROUPS:
@@ -401,7 +414,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
         elif key == "GIO" and asked == "gio" and value in (*TIMES, "khong_goi"):
             turn.remember(gio_goi=value)
         elif key == "BK" and value in words["ban_khoan"]:
-            topic = value
+            topics = [value]
         elif key in ("MO", "MAU", "HS"):
             tapped = payload
             if payload in ("MO:muon", "HS:gui"):
@@ -440,8 +453,8 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
             heard["nhom"] = result.nhom
         if result.nganh_can_xem_ky:
             heard["can_xem_ky"] = "co"
-        topic = topic_of(result, said, turn.settings) or topic
-        if result.dong_y_mo_shop or topic == "thu_tuc":
+        topics = topics_of(result, said, turn.settings) or topics
+        if result.dong_y_mo_shop or "thu_tuc" in topics:
             heard["nhip"] = 3
         if heard:
             turn.remember(**heard)
@@ -453,7 +466,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
     sample, fix = None, "khong"
     if facts.get("anh") == "da_gui_mau":
         fix = "chua_ro" if tapped == "MAU:sua" else result.sua_bai_mau if result else "khong"
-        if fix == "khong" and asked == "sua_mau" and typed and not topic and not result.la_cau_hoi:
+        if fix == "khong" and asked == "sua_mau" and typed and not topics and not result.la_cau_hoi:
             fix = "co"  # vừa hỏi "cần sửa chỗ nào" nên câu này là lời sửa
     fixes = int(facts.get("lan_sua") or 0) + int(fix != "khong" and tapped != "MAU:sua")
     if fixes > MAX_FIXES and fix != "khong":
@@ -485,21 +498,21 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
     # "Theo" nghĩa là điều vừa hỏi đã có, hoặc khách đang làm đúng việc được hỏi.
     told = any(facts.get(key) and not had.get(key) for key in DETAILS)
     followed = (not asked or start or other_product or after != before or asked != after or told
-                or bool(sample or tapped or topic) or fix != "khong" or looking or turn.bad_phone)
+                or bool(sample or tapped or topics) or fix != "khong" or looking or turn.bad_phone)
     pulls = 0 if followed else int(facts.get("pulls") or 0) + 1  # chỉ ghi khi câu hỏi thật sự đi
 
     answered_before = facts.get("da_giai_dap") or []
-    scripted = words["cac_buoc"]["cau"] if topic == "thu_tuc" else words["ban_khoan"].get(topic, "")
-    if topic and (topic in answered_before or not scripted):
+    scripted = approved(words, topics, answered_before)
+    if topics and not scripted:
         # Phí chi tiết, hợp đồng, hoặc hỏi lại điều đã đáp: nhân viên trả lời.
-        turn.hold_text, scripted = words["cho_nhan_vien"], ""
+        turn.hold_text = words["cho_nhan_vien"]
     new_zalo = bool(facts.get("zalo_enc") and not facts.get("zalo_ok"))
     if new_zalo:  # vừa cho số Zalo riêng: ghi nhận, và lượt này không tính là chưa theo
         turn.remember(zalo_ok=True)
         pulls = 0
     turn.asking_again = pulls > 0
     is_question = not scripted and bool(
-        topic or (result and (result.la_cau_hoi or result.needs_human or "?" in said) and not looking))
+        topics or (result and (result.la_cau_hoi or result.needs_human or "?" in said) and not looking))
     if is_question:
         if result is None:  # bấm lại nút băn khoăn đã đáp: chưa có lượt đọc nào để soạn
             turn.flag("Khách hỏi lại điều agent đã trả lời.")
@@ -546,7 +559,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
 
     lead, marks = [turn.fill(text) for text in (zalo_noted, scripted, paper) if text], {}
     if scripted:
-        marks["da_giai_dap"] = [*answered_before, topic]
+        marks["da_giai_dap"] = list(dict.fromkeys([*answered_before, *topics]))
     if "ANH:bo_qua" in payloads and facts.get("anh") == "bo_qua":
         spec = words["chua_anh"]
         full = after == "moi" and not facts.get("da_noi_quyen_loi")
@@ -567,7 +580,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
             lead.append(turn.fill(words["cac_buoc"]["cau"]))
         # Lời mời của tin đầu; vừa gỡ băn khoăn xong thì thôi, kẻo lặp ý.
         text, buttons, more = ask(turn, after, sample, start or not asked and not scripted)
-        if paper or tapped == "MO:buoc" or topic == "thu_tuc":
+        if paper or tapped == "MO:buoc" or "thu_tuc" in topics:
             buttons = [*buttons[:-1], *map(list, paper_buttons), buttons[-1]]
     if lead:  # vừa trả lời câu khách hỏi thì hỏi tiếp luôn, không cần câu vào nhịp 3
         text = text.removeprefix(words["vao_nhip_3"]).lstrip()

@@ -295,3 +295,53 @@ def test_steps_are_answered_at_once_for_a_newcomer(shop, client, said, greeted):
     assert ("trợ lý tự động" in text[:steps]) != greeted and "HS:xem" in chat.sender.buttons[-1]
     assert count(text) == 1 and not one(shop, Conversation).needs_human
     assert len(re.findall(r"\bdạ\b", text.lower())) == int(greeted) and "em hỗ trợ mình luôn" not in text.lower()
+
+
+OFFER = "Hi1 hỗ trợ dựng gian hàng miễn phí cho tất cả nhà bán, không giới hạn số sản phẩm."
+
+
+@pytest.mark.parametrize("after", [False, True])
+def test_offer_question_gets_the_approved_line(shop, client, after):  # noqa: F811
+    said = {"ưu đãi": {"la_cau_hoi": True, "ban_khoan": "uu_dai"}}
+    chat = handed(shop, client, said) if after else Chat(shop, client, Bot(said))
+    text = chat.type("bên em có ưu đãi gì cho nhà bán mới không")
+    assert OFFER in text and not one(shop, Conversation).needs_human
+    assert (text == f"Dạ {OFFER}") if after else text.endswith("sản phẩm gì ạ?")
+
+
+@pytest.mark.parametrize("said, extra", [
+    ("ưu đãi đến bao giờ", {}), ("có voucher ưu đãi không", {}), ("ưu đãi giảm 10%", {}), ("ưu đãi bao nhiêu", {}),
+    ("ưu đãi hoa hồng sao em", {}), ("ưu đãi hợp đồng", {"y_thu_hai": "thu_tuc"})])
+def test_offer_details_wait_for_staff(shop, client, said, extra):  # noqa: F811
+    chat = Chat(shop, client, Bot({"ưu đãi": {"la_cau_hoi": True, "ban_khoan": "uu_dai"} | extra}))
+    chat.start()
+    assert chat.type(said) == WORDS["cho_nhan_vien"] and one(shop, Conversation).needs_human
+
+
+def test_buyer_asking_for_a_sale_is_not_told_the_seller_offer(shop, client):  # noqa: F811
+    chat = Chat(shop, client, Bot({"khuyến mãi": {"category": "nguoi_mua", "ban_khoan": "uu_dai"}}))
+    chat.start()
+    chat.type("mua mận có khuyến mãi không")
+    assert not any(OFFER in text for text in chat.sender.sent)
+
+
+@pytest.mark.parametrize("after", [False, True])
+def test_two_approved_questions_are_both_answered(shop, client, after):  # noqa: F811
+    both = {"la_cau_hoi": True, "ban_khoan": "uu_dai", "y_thu_hai": "thu_tuc"}
+    chat = handed(shop, client, {"thủ tục": both}) if after else Chat(shop, client, Bot({"thủ tục": both}))
+    text = chat.type("có ưu đãi gì không, thủ tục như nào")
+    assert text.index(OFFER) < text.index("4 bước") and "HS:xem" in chat.sender.buttons[-1]
+    assert set(facts(shop)["da_giai_dap"]) == {"uu_dai", "thu_tuc"} and not one(shop, Conversation).needs_human
+
+
+def test_fee_and_steps_together(shop, client):  # noqa: F811
+    both = {"la_cau_hoi": True, "ban_khoan": "thu_tuc", "y_thu_hai": "phi"}
+    chat = Chat(shop, client, Bot({"thủ tục": both}))
+    text = chat.type("thủ tục sao em, có mất phí không")
+    assert text.index("4 bước") < text.index("hoàn toàn miễn phí. Khi có đơn")
+
+
+def test_new_customer_is_introduced_once(shop, client):  # noqa: F811
+    chat = Chat(shop, client, Bot({"hợp đồng": {"la_cau_hoi": True, "ban_khoan": "chi_tiet"}}))
+    assert "trợ lý tự động" in chat.type("hợp đồng ràng buộc gì")
+    assert [d.text for d in every(shop, Draft) if d.kind == "ai"] == ["Mình đang bán sản phẩm gì ạ?"]

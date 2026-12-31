@@ -44,4 +44,4 @@ def test_drafts_are_softened(env, client):  # noqa: F811
     work(env, FakeBrain(answer={"text": "Dạ em chào mình ạ. Hi1 là sàn của người Việt ạ. Mình bán gì ạ?"}))
     with env.state.sessions() as session:
         text = session.scalar(select(Draft.text))
-    assert text == "Dạ em chào mình. Hi1 là sàn của người Việt. Mình bán gì ạ?"
+    assert text == "Em là trợ lý tự động của Hi1. Em chào mình. Hi1 là sàn của người Việt. Mình bán gì ạ?"

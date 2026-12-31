@@ -3,6 +3,8 @@
 import re
 import unicodedata
 
+DISCLOSURE = "Em là trợ lý tự động của Hi1. "  # đứng trước câu trả lời đầu tiên khách nhận
+
 
 def fold(text: str) -> str:
     """Chữ thường, bỏ dấu, đ thành d."""

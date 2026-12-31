@@ -68,6 +68,7 @@ ban_khoan:
   cong_nghe: "Dạ mình yên tâm, nhân viên Hi1 hỗ trợ tạo tài khoản, gian hàng và hướng dẫn sử dụng ạ."  # G3
   co_don: "Dạ em không dám hứa số đơn. Hi1 hỗ trợ truyền thông miễn phí, có livestream và voucher để mình chủ động bán. Mở gian hàng miễn phí nên mình thử thêm một kênh ạ."  # G4
   uy_tin: "Dạ em hiểu mình cần kiểm tra kỹ. Đơn vị vận hành là Công ty Cổ phần Hi1 Việt Nam, mã số doanh nghiệp 0110882146. Mình có thể tra mã số này ạ."  # G5
+  uu_dai: "Dạ Hi1 hỗ trợ dựng gian hàng miễn phí cho tất cả nhà bán, không giới hạn số sản phẩm."  # G7, Khanni duyệt 31/12/2026
 cho_nhan_vien: "Dạ phần này em nhờ nhân viên Hi1 trả lời mình cho chính xác ạ."  # G6
 
 # --- Nhịp 3: chốt bước tiếp (N3.1 = câu này + câu hỏi đăng ký kinh doanh; N3.2 đến N3.5 ở playbooks/)

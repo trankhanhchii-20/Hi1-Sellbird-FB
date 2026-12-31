@@ -25,7 +25,7 @@ Agent nói giá trị ngay từ tin đầu và nhắc lại đầy đủ sau bà
 
 Khi có đơn vẫn có thể phát sinh phí cổng thanh toán và phí ship. Vì vậy agent nói “mở gian hàng miễn phí”, không nói “không mất khoản nào”, và nêu hai khoản này ở N2.3 trước khi mời nhà bán đăng ký.
 
-Agent được tự nói V1, G1 và G2 đúng nguyên văn đã duyệt, chỉ bớt chữ "ạ" khi ghép nhiều câu thành một tin
+Agent được tự nói V1, G1, G2 và G7 (ưu đãi, Khanni đồng ý 31/12/2026) đúng nguyên văn đã duyệt, chỉ bớt chữ "ạ" khi ghép nhiều câu thành một tin
 (Khanni, 29/12/2026: mỗi tin nhiều nhất một chữ "ạ"; 31/12/2026: chữ "Dạ" chỉ ở đầu tin). Mọi câu khác về phí vẫn cần người trả lời.
 
 ## Nhịp 1: gợi quan tâm
@@ -75,6 +75,7 @@ Mỗi câu chỉ trả lời một lần, rồi agent quay lại bước đang d
 | G3 | Không rành công nghệ | Dạ mình yên tâm, nhân viên Hi1 hỗ trợ tạo tài khoản, gian hàng và hướng dẫn sử dụng ạ. | CH-015 |
 | G4 | Sàn mới có đơn không | Dạ em không dám hứa số đơn. Hi1 hỗ trợ truyền thông miễn phí, có livestream và voucher để mình chủ động bán. Mở gian hàng miễn phí nên mình thử thêm một kênh ạ. | CH-013 |
 | G5 | Hi1 có uy tín không | Dạ em hiểu mình cần kiểm tra kỹ. Đơn vị vận hành là Công ty Cổ phần Hi1 Việt Nam, mã số doanh nghiệp 0110882146. Mình có thể tra mã số này ạ. | CH-018 |
+| G7 | Hỏi chung về ưu đãi, hỗ trợ cho nhà bán. Khanni đồng ý tự gửi 31/12/2026. Hỏi mức giảm, voucher, thời hạn thì chờ người | Dạ Hi1 hỗ trợ dựng gian hàng miễn phí cho tất cả nhà bán, không giới hạn số sản phẩm. | CH-005 |
 | G6 | Hỏi phí chi tiết, hợp đồng, ngày nhận tiền | Dạ phần này em nhờ nhân viên Hi1 trả lời mình cho chính xác ạ. | Chuyển nhân viên (C9a) |
 
 ## Nhịp 3: chốt bước tiếp

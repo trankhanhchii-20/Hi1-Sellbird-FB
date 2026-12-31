@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.knowledge import Doc
 from app.models import Answer, Contact, Conversation, Draft, Message
-from app.textutil import fold, mask_pii, needs_human_topic
+from app.textutil import DISCLOSURE, fold, mask_pii, needs_human_topic
 
 log = logging.getLogger("hi1.learn")
 ORIGIN = "sua_nhap"  # Answer.origin của câu học từ bản sửa
@@ -114,13 +114,15 @@ def capture(sessions: sessionmaker, draft_id: int, before: str, user_id: int, re
 
 
 def _capture(session: Session, draft: Draft, before: str, user_id: int, reason: str) -> None:
-    if draft.kind not in LEARN_KINDS or not worth_learning(before, draft.text, reason):
+    # Lời giới thiệu do mã thêm vào, không phải nội dung để học.
+    before, after = before.removeprefix(DISCLOSURE), draft.text.removeprefix(DISCLOSURE)
+    if draft.kind not in LEARN_KINDS or not worth_learning(before, after, reason):
         return
     contact = session.get(Contact, session.get(Conversation, draft.conversation_id, with_for_update=True).contact_id)
     question = scrub(_question(session, draft), contact.name)[:300]
     if contact.erased_at or len(question) < 5:
         return
-    answer = scrub(draft.text, contact.name)
+    answer = scrub(after, contact.name)
     for old in session.scalars(select(Answer).where(
             Answer.origin == ORIGIN, Answer.status.in_(("cho_duyet", "da_duyet"))).with_for_update()):
         if likeness(old.question, question) >= SAME_QUESTION and not worth_learning(old.answer, answer):

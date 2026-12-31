@@ -24,7 +24,8 @@ phiếu ghi lý do để nhân viên Merchant hỏi thêm.
 
 - Mỗi tin agent gửi nhiều nhất một chữ "ạ" (Khanni, 29/12/2026): ghép nhiều câu thì chỉ giữ chữ cuối.
 - Chữ "Dạ" chỉ đứng ở đầu tin (Khanni, 31/12/2026), kể cả câu lấy từ kho và câu Claude soạn.
-- Tự nói đúng nguyên văn: lời mời miễn phí, G1 (sợ mất phí), G2 (đang bán sàn khác). Mỗi câu gỡ băn khoăn nói một lần.
+- Tự nói đúng nguyên văn: lời mời miễn phí, G1 (sợ mất phí), G2 (đang bán sàn khác), G7 (ưu đãi chung cho nhà
+  bán, Khanni đồng ý 31/12/2026). Mỗi câu nói một lần. Khách hỏi hai điều đều có lời duyệt thì trả lời đủ hai.
 - Chờ người: hoa hồng, phần trăm, hợp đồng, thuế, phí ship, thanh toán, ngày nhận tiền, câu có con số, câu Claude không
   chắc, hoặc hỏi lại câu đã đáp. Khách nhận câu G6.
 - Không nói: ưu đãi nhà bán mới, thời gian mở shop, chi tiết hỗ trợ truyền thông, số đơn. Hi1 chưa có thông tin.

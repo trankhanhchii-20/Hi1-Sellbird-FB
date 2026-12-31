@@ -249,7 +249,8 @@ def test_default_auto_level_sends_only_safe_sourced_drafts(env, client):
 def test_question_outside_knowledge(env, client):
     say(env, client, "sàn có kho ở Huế không")
     work(env, FakeBrain(answer={"in_knowledge": False, "text": "Có ạ"}))
-    assert one(env, Draft).text == reply.NOT_IN_KNOWLEDGE and one(env, Draft).needs_human
+    assert one(env, Draft).text == reply.DISCLOSURE + reply.NOT_IN_KNOWLEDGE.replace("Dạ em", "Em")
+    assert one(env, Draft).needs_human
     assert one(env, MissingQuestion).question == "sàn có kho ở Huế không"
 
 
@@ -260,7 +261,8 @@ def test_two_questions_keep_the_answered_part(env, client):
     text = "Dạ mình gửi hồ sơ rồi Hi1 kiểm tra. Phần ưu đãi nhân viên Hi1 sẽ trả lời mình ạ."
     work(env, FakeBrain(answer={"text": text, "thieu": "Ưu đãi cho nhà bán mới, số 0912345678"}))
     draft = one(env, Draft)
-    assert draft.text == text and draft.needs_human and env.state.sender.sent == []
+    assert draft.text == reply.DISCLOSURE + text.replace("Dạ mình", "Mình")
+    assert draft.needs_human and env.state.sender.sent == []
     assert one(env, MissingQuestion).question == "Ưu đãi cho nhà bán mới, số [SĐT]"
 
 
