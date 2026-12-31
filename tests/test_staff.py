@@ -137,12 +137,9 @@ def test_zalo_error_is_shown_not_hidden(app, client):
     assert client.post("/nhan-vien/tim-zalo", data={"csrf": token}).status_code == 502
 
 
-def test_listener_starts_only_with_a_token_and_survives_errors(app):
+def test_listener_waits_for_a_bot_and_survives_errors(app, monkeypatch):
     state, calls = app.state, []
-    names = lambda: [t.name for t in threading.enumerate()]  # noqa: E731
-    zalo_listen.start(state).set()
-    assert "zalo" not in names()
-    state.settings.zalo_bot_token = "bot-token"
+    monkeypatch.setattr(zalo_listen, "IDLE", 0.05)
     seen = threading.Event()
 
     def broken(token):
@@ -151,7 +148,9 @@ def test_listener_starts_only_with_a_token_and_survives_errors(app):
         raise RuntimeError
     state.zalo_chats = broken
     stop = zalo_listen.start(state)
-    assert seen.wait(5) and "zalo" in names()
+    assert not seen.wait(0.3)
+    state.settings.zalo_bot_token = "bot-token"  # cài bot sau khi web đã chạy: tự nghe
+    assert seen.wait(5) and calls[0] == "bot-token"
     stop.set()
 
 

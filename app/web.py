@@ -37,7 +37,7 @@ from app.models import (
 )
 from app.security import check_password, decrypt, hash_password
 from app.stages import FUNNEL
-from app.textutil import auto_texts, mask_pii
+from app.textutil import auto_texts, mask_pii, unmask_pii
 
 MIN_AUTO_TEXT = 20  # câu ngắn hơn dễ trùng lời nhân viên tự gõ
 LEVEL_LABELS = {
@@ -78,7 +78,8 @@ templates = Jinja2Templates(directory=Path(__file__).parent / "templates", conte
 VIETNAM = timezone(timedelta(hours=7))
 INBOX_ROLES = ("seller_dev", "admin")
 # CEO chỉ xem tổng quan: không đọc hội thoại, không thấy SĐT, không sửa gì.
-# Sub-admin đọc Hộp thư và Số liệu để kiểm tra agent; SĐT che trừ phiếu của họ, không gửi hay sửa gì ở đó.
+# Sub-admin đọc Hộp thư và Số liệu để kiểm tra agent; SĐT che trừ phiếu của họ. Ở Hộp thư họ chỉ sửa và gửi
+# được bản soạn đang chờ duyệt (Khanni chốt 31/12/2026).
 HOME = {"merchant": "/ban-giao", "ceo": "/so-lieu"}
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
@@ -355,7 +356,7 @@ def _back(conversation_id: int, error: str = "") -> RedirectResponse:
 
 @router.post("/ban-soan/{draft_id}")
 def review(request: Request, draft_id: int, action: str = Form(""), text: str = Form(""), ly_do: str = Form(""),
-           csrf: str = Form(""), user: User = Depends(inbox_user)):
+           csrf: str = Form(""), user: User = Depends(reader_user)):
     check_csrf(request, csrf)
     state = request.app.state
     with state.sessions() as session:
@@ -364,6 +365,7 @@ def review(request: Request, draft_id: int, action: str = Form(""), text: str = 
             raise HTTPException(404)
         conversation_id, before = draft.conversation_id, draft.text
         if action == "bo":
+            inbox_user(user)
             done = session.execute(update(Draft).where(Draft.id == draft_id, Draft.status == "cho_duyet")
                                    .values(status="da_bo", reviewed_by=user.id, reviewed_at=utcnow()))
             if done.rowcount:
@@ -372,6 +374,10 @@ def review(request: Request, draft_id: int, action: str = Form(""), text: str = 
             return _back(conversation_id)
     if action != "gui":
         raise HTTPException(400)
+    if user.role not in INBOX_ROLES:  # họ sửa trên bản che SĐT: trả số thật lại trước khi gửi
+        text = unmask_pii(text, before)
+        if text is None:
+            return _back(conversation_id, "Chưa gửi. Giữ nguyên các chữ [SĐT], [email] trong tin, hoặc bỏ hết.")
     error = outbox.deliver(state.sessions, state.settings, draft_id, user_id=user.id,
                            text=text.replace("\r\n", "\n"), sender=state.sender)
     if error in ("", outbox.RETRYING):

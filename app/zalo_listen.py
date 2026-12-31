@@ -9,10 +9,13 @@ import time
 
 import httpx
 
+from app import zalo_bot
+
 log = logging.getLogger("hi1.zalo")
 REPLY_EVERY = 60  # giây: nhắn dồn dập thì chỉ trả mã một lần, vì gói bot giới hạn số tin mỗi tháng
 KEEP = 50  # số người gần nhất giữ lại để hiện ở trang Nhân viên
 RETRY = (5, 15, 60)
+IDLE = 3  # giây nghỉ khi lượt hỏi trả về ngay, hoặc khi chưa cài bot (cài trên web xong thì tự nghe)
 
 
 def reply_text(chat_id: str) -> str:
@@ -20,14 +23,22 @@ def reply_text(chat_id: str) -> str:
             "Bạn gửi mã này cho quản trị viên Hi1 Sellbird để nhận phiếu bàn giao. Đây là tin tự động.")
 
 
+def token_of(state) -> str:
+    return zalo_bot.current(state.sessions, state.settings).zalo_bot_token
+
+
 def step(state, now=time.monotonic) -> bool:
     """Đợi một lượt tin. False nếu Zalo lỗi. Tin trả lời hỏng thì mã vẫn hiện ở trang Nhân viên."""
-    token = state.settings.zalo_bot_token
+    token = token_of(state)
+    if not token:
+        return True
     try:
         chats = state.zalo_chats(token)
     except (httpx.HTTPError, ValueError):  # notify.zalo_chats đã ghi mã lỗi
         state.zalo_ok = False
         return False
+    if token_of(state) != token:  # vừa đổi bot trong lúc đợi: mã của bot cũ không dùng được nữa
+        return True
     state.zalo_ok = True
     for chat in chats:
         old = state.zalo_seen.pop(chat["id"], {})
@@ -59,8 +70,7 @@ def start(state) -> threading.Event:
             if errors:
                 stop.wait(RETRY[min(errors, len(RETRY)) - 1])
             elif time.monotonic() - began < 1:
-                stop.wait(1)
+                stop.wait(IDLE)
 
-    if state.settings.zalo_bot_token:
-        threading.Thread(target=run, name="zalo", daemon=True).start()
+    threading.Thread(target=run, name="zalo", daemon=True).start()
     return stop

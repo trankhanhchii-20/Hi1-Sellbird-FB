@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
-from app import catchup, health
+from app import catchup, health, zalo_bot
 from app.models import AuditLog, Contact, Conversation, Draft, Handoff, Page, User, utcnow
 from app.staff_web import recent, try_zalo
 from app.web import check_csrf, checker_user, csrf_token, templates
@@ -34,7 +34,8 @@ def overview(request: Request, loi: str = "", xong: str = "", user: User = Depen
     return templates.TemplateResponse(request, "check.html", {
         "pages": pages, "people": people, "alarms": alarms, "untold": untold,
         "failed": [{"d": d, "name": c.name or f"Khách …{c.psid[-4:]}"} for d, c in failed],
-        "zalo_ready": bool(state.settings.zalo_bot_token), "zalo_ok": state.zalo_ok, "chats": recent(state),
+        "zalo_ready": bool(zalo_bot.current(state.sessions, state.settings).zalo_bot_token),
+        "zalo_ok": state.zalo_ok, "chats": recent(state),
         "days": DAYS, "csrf": csrf_token(request), "error": loi[:300], "done": xong[:300]})
 
 

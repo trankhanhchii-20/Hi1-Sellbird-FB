@@ -117,6 +117,22 @@ def mask_pii(text: str) -> str:
     return _EMAIL.sub("[email]", _PHONE.sub("[SĐT]", str(text or "")))
 
 
+def unmask_pii(text: str, original: str) -> str | None:
+    """Trả SĐT, email thật vào bản đã sửa từ bản che. None nếu không biết chữ che nào ứng với số nào."""
+    phones = re.findall(rf"\[SĐT\]|{_PHONE.pattern}", original)
+    emails = re.findall(rf"\[email\]|{_EMAIL.pattern}", _PHONE.sub("[SĐT]", original))
+    for mark, values in (("[SĐT]", phones), ("[email]", emails)):
+        parts = text.split(mark)
+        used = len(parts) - 1
+        if used and used != len(values):
+            if len(set(values)) != 1:
+                return None
+            values = values[:1] * used
+        if used:
+            text = parts[0] + "".join(value + part for value, part in zip(values, parts[1:], strict=True))
+    return text
+
+
 def fence(text: str) -> str:
     """Bọc nội dung người gửi; thẻ giả bên trong bị vô hiệu."""
     clean = unicodedata.normalize("NFKC", str(text or "")).replace("<", "‹").replace(">", "›")

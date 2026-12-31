@@ -60,26 +60,25 @@
     <div class="reply">
       {% if error %}<p class="error">{{ error }}</p>{% endif %}
       {% for d in drafts %}
-      {% if d.status == "cho_duyet" and not can_edit %}
-      <div class="draft"><p class="drafthead">{{ icon("spark") }}<b>{{ kinds.get(d.kind, d.kind) }}, CSKH chưa duyệt</b></p><p>{{ d.text }}</p><small>{{ d.reason }}. Nguồn: {{ d.sources|join(", ") or "không có" }}.</small></div>
-      {% elif d.status == "cho_duyet" %}
+      {% if d.status == "cho_duyet" %}
       <form class="draft {{ 'careful' if d.needs_human }}" method="post" action="/ban-soan/{{ d.id }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <p class="drafthead">{{ icon("spark") }}<b>{{ kinds.get(d.kind, d.kind) }}, chờ duyệt</b>{% if d.needs_human %}<i class="need">Cần đọc kỹ</i>{% endif %}</p>
         <textarea name="text" rows="4" maxlength="2000" required aria-label="Nội dung tin"{% if d.kind in learn_kinds %} data-edited="#why-{{ d.id }}"{% endif %}>{{ d.text }}</textarea>
         {% if d.kind in learn_kinds %}<fieldset class="whyedit hide" id="why-{{ d.id }}"><legend>Vì sao bạn sửa? Agent sẽ học sau khi được duyệt.</legend>
           {% for key, label in reasons.items() %}<label><input type="radio" name="ly_do" value="{{ key }}"> {{ label }}</label>{% endfor %}</fieldset>{% endif %}
+        {% if hidden and ("[SĐT]" in d.text or "[email]" in d.text) %}<p class="hint">Giữ nguyên chữ [SĐT], [email] khi sửa. Khách nhận được số, email thật.</p>{% endif %}
         {% if d.quick_replies %}<p class="pills">{% for b in d.quick_replies %}<i>{{ b[0] or "Gửi số điện thoại" }}</i>{% endfor %}</p>{% endif %}
         <div class="draftfoot">
           <small>{{ d.reason }}. Nguồn: {{ d.sources|join(", ") or "không có" }}.{% if d.confidence is not none %} <span class="sure">Độ tin cậy <progress max="1" value="{{ d.confidence }}"></progress> {{ "%.0f"|format(d.confidence * 100) }}%</span>{% endif %}</small>
-          <span class="actions"><button name="action" value="bo" formnovalidate>Bỏ</button><button class="primary" name="action" value="gui">{{ icon("send") }}Duyệt và gửi</button></span>
+          <span class="actions">{% if can_edit %}<button name="action" value="bo" formnovalidate>Bỏ</button>{% endif %}<button class="primary" name="action" value="gui">{{ icon("send") }}Duyệt và gửi</button></span>
         </div>
       </form>
       {% else %}
       <p class="error">Gửi lỗi: {{ d.error }}<br><small>{{ d.text }}</small></p>
       {% endif %}
       {% else %}
-      <p class="hint">{% if can_edit %}Không có tin chờ duyệt. Muốn tự nhắn, trả lời ngay trên Page: agent sẽ dừng để bạn nói chuyện.{% else %}Bạn đang xem để kiểm tra agent. {% if hidden %}Số điện thoại, email của khách bị che.{% endif %}{% endif %}</p>
+      <p class="hint">{% if can_edit %}Không có tin chờ duyệt. Muốn tự nhắn, trả lời ngay trên Page: agent sẽ dừng để bạn nói chuyện.{% else %}Không có tin chờ duyệt. Khi agent soạn sẵn tin cần người duyệt, bạn sửa và gửi được ở đây. {% if hidden %}Số điện thoại, email của khách bị che.{% endif %}{% endif %}</p>
       {% endfor %}
     </div>
     {% else %}

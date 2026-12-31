@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import notify
+from app import notify, zalo_bot
 from app.models import Job, Page, Setting, WebhookEvent, utcnow
 
 log = logging.getLogger("hi1.health")
@@ -82,8 +82,9 @@ class Watchdog:
         text = "\n".join(["Hi1 Sellbird có sự cố:", *found]) if found else "Hi1 Sellbird: hệ thống đã bình thường lại."
         if self.settings.public_url:
             text += f"\n{self.settings.public_url}"
-        configured = self.settings.alert_emails or (self.settings.alert_zalo_chat_ids and self.settings.zalo_bot_token)
-        if self.send(self.settings, text) or not configured:  # gửi hỏng thì phút sau thử lại
+        settings = zalo_bot.current(self.sessions, self.settings)
+        configured = settings.alert_emails or (settings.alert_zalo_chat_ids and settings.zalo_bot_token)
+        if self.send(settings, text) or not configured:  # gửi hỏng thì phút sau thử lại
             self.told, self.told_at = found, now
 
 

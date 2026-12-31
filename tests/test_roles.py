@@ -1,12 +1,14 @@
 """Vai trò: CSKH phân phiếu, CEO chỉ xem tổng quan, Sub-admin kiểm tra và soạn câu mẫu chờ duyệt."""
 
-from datetime import date
+from datetime import date, timedelta
+from types import SimpleNamespace
 
 from sqlalchemy import select
 
-from app import answers
-from app.models import AuditLog, Contact, Conversation, Draft, Handoff, Message, User, utcnow
-from app.security import encrypt, hash_password
+from app import answers, notify, zalo_bot, zalo_listen
+from app.models import AuditLog, Contact, Conversation, Draft, Handoff, Message, Page, Setting, User, utcnow
+from app.security import check_password, encrypt, hash_password
+from app.textutil import unmask_pii
 from tests.conftest import PASSWORD
 from tests.test_staff import csrf, enter, sign_in
 
@@ -97,7 +99,7 @@ def test_sub_admin_reads_chats_with_phones_hidden(app, client):
     page = client.get(f"/?hoi_thoai={conv}")
     assert page.url.path == "/" and "[SĐT] nhé" in page.text and PHONE not in page.text
     body = page.text.split("</nav>")[1]
-    assert 'method="post"' not in body and "/lien-he/" not in body
+    assert "/hoi-thoai/" not in body and "/lien-he/" not in body and 'value="bo"' not in body
     ticket = client.get("/ban-giao/1").text
     assert "Số điện thoại đang che" in ticket and PHONE not in ticket and "/chuyen" not in ticket
     with app.state.sessions() as session:  # che khi hiện, không sửa dữ liệu
@@ -112,12 +114,12 @@ def test_sub_admin_cannot_change_the_system(app, client):
     add_user(app, "sub@example.com", "sub_admin")
     add_ticket(app)
     sign_in(client, "sub@example.com")
-    for url in ("/pipeline", "/binh-luan", "/thiet-lap", "/nhan-vien", "/lien-he/1/ban-giao"):
+    for url in ("/pipeline", "/binh-luan", "/thiet-lap", "/lien-he/1/ban-giao"):
         assert client.get(url).status_code == 403, url
     assert 'action="/so-lieu' not in client.get("/so-lieu").text
     token = csrf(client, "/cau-tra-loi")
-    for url in ("/ban-giao/1/chuyen", "/so-lieu/gui", "/lien-he/1/xoa", "/lien-he/1/giai-doan", "/nhan-vien",
-                "/nhan-vien/1", "/nhan-vien/phu-trach", "/thiet-lap/1", "/cau-tra-loi/1"):
+    for url in ("/ban-giao/1/chuyen", "/so-lieu/gui", "/lien-he/1/xoa", "/lien-he/1/giai-doan", "/hoi-thoai/1",
+                "/nhan-vien/phu-trach", "/thiet-lap/1", "/cau-tra-loi/1"):
         assert client.post(url, data={"csrf": token, "email": "a@b.vn", "page_id": 1}).status_code in (403, 404), url
 
 
@@ -193,3 +195,97 @@ def test_answer_is_used_only_after_review(app, client, tmp_path):
     # Tệp gốc đổi sau đó thì theo tệp.
     (tmp_path / "faq-1.md").write_text(DOC.replace(old.answer, "Câu mới trong tệp."), encoding="utf-8")
     assert used()["faq-1"].answer == "Câu mới trong tệp."
+
+
+def test_unmask_puts_the_real_numbers_back():
+    raw = f"Số {PHONE} hay 0987654321, thư a@b.vn"
+    assert unmask_pii("Thư [email], số [SĐT] và [SĐT]", raw) == f"Thư a@b.vn, số {PHONE} và 0987654321"
+    assert unmask_pii("Không nhắc số", raw) == "Không nhắc số"
+    assert unmask_pii("Số [SĐT]", raw) is None and unmask_pii("Số [SĐT]", "Chưa có số") is None
+    assert unmask_pii("[SĐT], [SĐT]", f"Số {PHONE}") == f"{PHONE}, {PHONE}"
+
+
+def test_sub_admin_edits_and_sends_a_waiting_draft(app, client):
+    add_user(app, "sub@example.com", "sub_admin")
+    add_ticket(app, "mc@example.com")
+    conv = talk(app, 1, "Hỏi chút")
+    sent = []
+    app.state.sender = lambda version, token, psid, text, **k: sent.append(text) or "m-out"
+    with app.state.sessions() as session:
+        session.get(Conversation, conv).window_expires_at = utcnow() + timedelta(hours=5)
+        session.get(Page, 1).token_enc = encrypt(app.state.settings.encryption_key, "page-token")
+        session.commit()
+    sign_in(client, "sub@example.com")
+    url = f"/?hoi_thoai={conv}"
+    page = client.get(url).text
+    assert "Duyệt và gửi" in page and "Số [SĐT] đúng không" in page and PHONE not in page
+    form = {"csrf": csrf(client, "/ban-giao"), "action": "gui"}
+    assert client.post("/ban-soan/1", data=form | {"action": "bo"}).status_code == 403
+    assert "Chưa gửi" in client.post("/ban-soan/1", data=form | {"text": "[SĐT] [SĐT] [email]"}).text and not sent
+    after = client.post("/ban-soan/1", data=form | {"text": "Dạ số [SĐT] phải không ạ"}).text
+    assert sent == [f"Dạ số {PHONE} phải không ạ"] and PHONE not in after
+    with app.state.sessions() as session:
+        draft = session.get(Draft, 1)
+        assert (draft.status, draft.auto) == ("da_gui", False)
+        assert session.get(User, draft.reviewed_by).role == "sub_admin"
+    sign_in(client, "mc@example.com")
+    assert client.post("/ban-soan/1", data=form).status_code == 403
+
+
+def test_sub_admin_adds_accounts_but_cannot_raise_rights(app, client):
+    enter(app, client)
+    add_user(app, "sub@example.com", "sub_admin")
+    sign_in(client, "sub@example.com")
+    page = client.get("/nhan-vien").text
+    assert 'value="seller_dev"' not in page and 'name="merchants"' not in page and 'value="khoa"' not in page
+    token = csrf(client, "/nhan-vien")
+    new = {"csrf": token, "email": "lan@example.com", "name": "Lan", "password": PASSWORD}
+    assert client.post("/nhan-vien", data=new | {"role": "seller_dev"}).status_code == 403
+    assert client.post("/nhan-vien", data=new | {"role": "admin"}).status_code == 400
+    assert "Đã thêm nhân viên" in client.post("/nhan-vien", data=new | {"role": "merchant"}).text
+    with app.state.sessions() as session:
+        ids = {u.email.split("@")[0]: u.id for u in session.scalars(select(User))}
+    save = {"csrf": token, "action": "luu", "name": "Mới", "zalo": "z9"}
+    for who, extra in (("ad", {}), ("sub", {"role": "admin"}), ("sub", {"role": "seller_dev"}), ("sd", {"role": "ceo"}),
+                       ("mc", {"password": "x" * 12}), ("mc", {"action": "khoa"}), ("mc", {"action": "mo_khoa"})):
+        assert client.post(f"/nhan-vien/{ids[who]}", data=save | extra).status_code == 403, (who, extra)
+    assert "Đã lưu" in client.post(f"/nhan-vien/{ids['sd']}", data=save).text
+    with app.state.sessions() as session:
+        care = session.get(User, ids["sd"])
+        assert (care.role, care.name, care.zalo_chat_id) == ("seller_dev", "Mới", "z9")
+        assert check_password(PASSWORD, care.password_hash)
+
+
+def test_sub_admin_installs_the_zalo_bot(app, client):
+    add_user(app, "sub@example.com", "sub_admin")
+    add_ticket(app)  # đặt khóa mã hóa
+    state, asked = app.state, []
+    state.zalo_name = lambda token: asked.append(token) or ("Bot Hi1" if token.startswith("1234") else "")
+    sign_in(client, "sub@example.com")
+    form = {"csrf": csrf(client, "/nhan-vien")}
+    for bad in ("", "../x", "1234:abc/../..", "9999:abc-xyz"):
+        assert "Zalo không nhận" in client.post("/nhan-vien/bot-zalo", data=form | {"token": bad}).text
+    assert asked == ["9999:abc-xyz"]
+    page = client.post("/nhan-vien/bot-zalo", data=form | {"token": " 1234:abc-xyz "}).text
+    assert "Đã cài bot Bot Hi1" in page and "1234:abc-xyz" not in page
+    assert zalo_bot.current(state.sessions, state.settings).zalo_bot_token == "1234:abc-xyz"
+    with state.sessions() as session:
+        assert "1234:abc-xyz" not in str(session.get(Setting, zalo_bot.KEY).value)
+    again = form | {"token": "12345:moi-moi"}
+    assert "tích ô xác nhận" in client.post("/nhan-vien/bot-zalo", data=again).text
+
+    def swapped(token):  # đổi bot trong lúc đang đợi tin của bot cũ
+        client.post("/nhan-vien/bot-zalo", data=again | {"doi": "co"})
+        return [{"id": "z-cu", "type": "USER", "name": "Cũ"}]
+    state.zalo_chats = swapped
+    assert zalo_listen.step(state) and state.zalo_seen == {}
+    assert zalo_bot.current(state.sessions, state.settings).zalo_bot_token == "12345:moi-moi"
+    sign_in(client, "sd@example.com")
+    assert client.post("/nhan-vien/bot-zalo", data=again | {"doi": "co"}).status_code == 403
+
+
+def test_bot_name_asks_zalo():
+    def post(data):
+        return lambda url, **k: SimpleNamespace(json=lambda: data)
+    assert notify.bot_name("1:a", post({"ok": True, "result": {"account_name": "bot.Hi1"}})) == "bot.Hi1"
+    assert notify.bot_name("1:a", post({"ok": False, "error_code": 401})) == ""

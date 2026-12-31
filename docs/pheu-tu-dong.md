@@ -55,7 +55,8 @@ Page (nhiều người cho một Page), và phiếu mới báo cho ai:
 
 Người được giao nhận Zalo rồi bấm nhận phiếu. Không ai trong nhóm được báo có Zalo, hoặc Zalo lỗi, thì báo danh sách
 chung (`ZALO_CHAT_IDS`, rồi email). Lấy mã Zalo: nhân viên nhắn "chào" cho bot, admin bấm
-"Tìm Zalo vừa nhắn bot". Web nghe bot liên tục: nhân viên nhắn lúc nào bot cũng trả lại mã Zalo của họ. Tài khoản admin chỉ tạo bằng `python -m app.cli create-user`.
+"Tìm Zalo vừa nhắn bot". Web nghe bot liên tục: nhân viên nhắn lúc nào bot cũng trả lại mã Zalo của họ. Bot cài hoặc thay ngay trong mục này
+(khung **Bot Zalo**, dán Bot Token), không cần khởi động lại máy chủ; chưa cài thì dùng `ZALO_BOT_TOKEN`. Tài khoản admin chỉ tạo bằng `python -m app.cli create-user`.
 
 ## Gửi không chờ duyệt
 

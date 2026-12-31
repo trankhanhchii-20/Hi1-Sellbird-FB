@@ -10,13 +10,13 @@
   <div class="stack">
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
     {% if done %}<p class="done">{{ icon("check") }}{{ done }}</p>{% endif %}
-    {% if not zalo_ready %}<p class="note">{{ icon("alert") }}Bot Zalo chưa được cấu hình trên máy chủ, nên phiếu chưa báo được qua Zalo.</p>{% endif %}
+    {% if not zalo_ready %}<p class="note">{{ icon("alert") }}Bot Zalo chưa được cấu hình, nên phiếu chưa báo được qua Zalo. Cài ở khung Bot Zalo.</p>{% endif %}
     {% if zalo_ready %}<p class="tipnote" id="zalo-status" role="status">Lấy mã Zalo: nhân viên nhắn "chào" cho bot, bot trả lại mã ngay. Mã cũng hiện ở đây khi bạn bấm "Tìm Zalo vừa nhắn bot".</p>
     <div class="panel pad{% if not chats %} hide{% endif %}" id="zalo-people"><h2>Người vừa nhắn bot</h2>
       <ul class="rows">{% for c in chats %}<li data-id="{{ c.id }}"><span>{{ c.name or "Không rõ tên" }}<small>Mã Zalo: {{ c.id }}</small></span></li>{% endfor %}</ul></div>{% endif %}
     <datalist id="zalo-chats">{% for c in chats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</datalist>
 
-    <div class="panel pad"><h2>Nhân viên Merchant phụ trách từng Page</h2>
+    {% if is_admin %}<div class="panel pad"><h2>Nhân viên Merchant phụ trách từng Page</h2>
       <p class="hint">Mỗi Page chọn được nhiều người. CSKH giao phiếu cho từng người ở mục Bàn giao, ai được giao thì nhận Zalo.</p>
       {% if not carers %}<p class="note">{{ icon("alert") }}Chưa có ai vai trò CSKH, nên quản trị phải tự giao phiếu.</p>
       {% elif not carers|selectattr("zalo_chat_id")|list %}<p class="note">{{ icon("alert") }}CSKH chưa ai có mã Zalo, nên phiếu chờ phân đang báo nhóm chung. Thêm mã ở phần Sửa của họ.</p>{% endif %}
@@ -34,27 +34,28 @@
         <div class="actions"><button>Lưu</button></div>
       </form>
       {% else %}<p class="hint">Chưa có Page nào.</p>{% endfor %}
-    </div>
+    </div>{% endif %}
 
     {% for p in people %}
     <div class="panel pad stack">
       <div class="person">{{ avatar(p.name or p.email) }}<div><h3>{{ p.name or p.email }}</h3><p class="tags"><small>{{ p.email if p.name }}</small> <i>{{ role_names[p.role] }}</i> {% if not p.active %}<i class="het">Đã khóa</i>{% elif p.zalo_chat_id %}<i class="ok">Có Zalo</i>{% elif p.role in ("merchant", "sub_admin") %}<i class="need">Chưa có Zalo</i>{% endif %}</p></div></div>
-      <details><summary>Sửa</summary>
+      {% if is_admin or p.role != "admin" %}<details><summary>Sửa</summary>
       <form method="post" action="/nhan-vien/{{ p.id }}" class="stack">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <label>Tên <input name="name" value="{{ p.name }}" maxlength="80"></label>
         {{ zalo_field(p.zalo_chat_id) }}
-        {% if p.role != "admin" %}
+        {% if is_admin and p.role != "admin" %}
         <label>Vai trò <select name="role">{% for k, l in roles.items() %}<option value="{{ k }}" {% if k == p.role %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
         <label>Mật khẩu mới <input type="password" name="password" minlength="{{ min_password }}" autocomplete="new-password" placeholder="Để trống nếu không đổi"></label>
         {% endif %}
         <div class="actions"><button class="primary" name="action" value="luu">Lưu</button>
         {% if zalo_ready and p.zalo_chat_id %}<button name="action" value="thu_zalo">{{ icon("send") }}Gửi thử Zalo</button>{% endif %}
-        {% if p.role != "admin" %}{% if p.active %}<button class="danger" name="action" value="khoa">Khóa tài khoản</button>{% else %}<button name="action" value="mo_khoa">Mở khóa</button>{% endif %}{% endif %}</div>
-      </form></details>
+        {% if is_admin and p.role != "admin" %}{% if p.active %}<button class="danger" name="action" value="khoa">Khóa tài khoản</button>{% else %}<button name="action" value="mo_khoa">Mở khóa</button>{% endif %}{% endif %}</div>
+      </form></details>{% endif %}
     </div>
     {% endfor %}
   </div>
+  <div class="stack">
   <form method="post" action="/nhan-vien" class="stack panel pad">
     <h2>Thêm nhân viên</h2>
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -65,9 +66,19 @@
     {{ zalo_field("") }}
     <button class="primary">Thêm nhân viên</button>
     <p class="hint">Nhân viên Merchant: chỉ mục Bàn giao, gọi khách được giao.</p>
-    <p class="hint">Sub-admin: nhân viên Merchant kiêm thử nghiệm. Đọc Hộp thư (số điện thoại bị che) và Số liệu, kiểm tra hệ thống, soạn câu trả lời chờ duyệt.</p>
-    <p class="hint">CSKH: trả lời khách và phân phiếu cho nhân viên Merchant.</p>
+    <p class="hint">Sub-admin: nhân viên Merchant kiêm thử nghiệm. Đọc Hộp thư (số điện thoại bị che) và Số liệu, kiểm tra hệ thống, sửa và gửi tin agent soạn sẵn, soạn câu trả lời mẫu chờ duyệt, thêm tài khoản, cài bot Zalo.</p>
+    <p class="hint">CSKH: trả lời khách và phân phiếu cho nhân viên Merchant.{% if not is_admin %} Chỉ Quản trị thêm được vai trò này.{% endif %}</p>
     <p class="hint">CEO: chỉ xem Số liệu, Pipeline và Bàn giao, không thấy hội thoại hay số điện thoại.</p>
   </form>
+  <form method="post" action="/nhan-vien/bot-zalo" class="stack panel pad">
+    <h2>Bot Zalo</h2>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if bot %}<p>Đang dùng: <b>{{ bot }}</b></p>{% elif zalo_ready %}<p>Đang dùng bot đặt sẵn trên máy chủ.</p>{% endif %}
+    <p class="hint">Tạo bot tại <a href="https://bot.zaloplatforms.com" target="_blank" rel="noreferrer">bot.zaloplatforms.com</a>, rồi dán mã bot (Bot Token) vào đây. Mã được mã hóa và không hiện lại.</p>
+    <label>Mã bot <input type="password" name="token" required autocomplete="off"></label>
+    {% if zalo_ready %}<label class="check"><input type="checkbox" name="doi" value="co" required> <span>Thay bot đang dùng<small>Mọi nhân viên phải nhắn bot mới để lấy lại mã Zalo.</small></span></label>{% endif %}
+    <button>{{ "Thay bot" if zalo_ready else "Cài bot" }}</button>
+  </form>
+  </div>
 </main>
 {% endblock %}

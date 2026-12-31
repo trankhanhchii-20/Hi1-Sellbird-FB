@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import handoff as handoff_rules
+from app import zalo_bot
 from app.models import Contact, Handoff, Job, Page, User, utcnow
 
 log = logging.getLogger("hi1.notify")
@@ -29,6 +30,16 @@ def send_zalo(token: str, chat_id: str, text: str, post=httpx.post) -> bool:
     except (httpx.HTTPError, ValueError) as exc:
         log.warning("Zalo lỗi: %s", type(exc).__name__)  # URL chứa token nên không ghi ra log
         return False
+
+
+def bot_name(token: str, post=httpx.post) -> str:
+    """Tên bot nếu Zalo nhận token này, không thì ""."""
+    try:
+        data = post(f"{ZALO_API}/bot{token}/getMe", json={}, timeout=20).json()
+        return str(data["result"].get("account_name") or "Bot Zalo") if data.get("ok") is True else ""
+    except (httpx.HTTPError, ValueError, KeyError, AttributeError) as exc:
+        log.warning("Kiểm bot Zalo lỗi: %s", type(exc).__name__)  # URL chứa token nên không ghi ra log
+        return ""
 
 
 ZALO_WAIT = 25  # giây chờ một tin mới mỗi lượt hỏi; zalo_listen hỏi nối tiếp
@@ -123,6 +134,7 @@ def recipients(session: Session, ticket: Handoff) -> tuple[str, list[User], bool
 
 
 def run_job(sessions: sessionmaker, settings, job_id: int, handoff_id: int) -> None:
+    settings = zalo_bot.current(sessions, settings)
     with sessions() as session:
         ticket = session.get(Handoff, handoff_id)
         assignee_id = ticket.assignee_id

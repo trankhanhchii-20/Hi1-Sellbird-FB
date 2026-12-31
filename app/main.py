@@ -59,6 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.hub_post = httpx.post
     app.state.fetch_image = fetch_image
     app.state.zalo_chats, app.state.zalo_send = notify.zalo_chats, notify.send_zalo
+    app.state.zalo_name = notify.bot_name
     app.state.zalo_seen, app.state.zalo_ok = {}, True
     app.state.graph = httpx.Client(timeout=20)
     logging.getLogger("httpx").setLevel(logging.WARNING)  # dòng INFO in cả URL, có mã bí mật của app Meta
