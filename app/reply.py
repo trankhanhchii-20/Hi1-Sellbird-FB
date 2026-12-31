@@ -132,13 +132,15 @@ def compose(sessions, settings, brain, conversation_id, page, stage, history, do
                             stage_guide(settings.playbook_path, stage, settings.offer_text))
         known = {d.id for d in docs}
         sources = [s for s in reply.sources if s in known]
-        human = human or reply.needs_human or not reply.in_knowledge or needs_human_topic(reply.text)
+        human = human or reply.needs_human or not reply.in_knowledge or bool(reply.thieu.strip()) \
+            or needs_human_topic(reply.text)
         fields = {"text": reply.text if reply.in_knowledge else NOT_IN_KNOWLEDGE, "kind": "ai",
                   "sources": sources, "needs_human": human, "confidence": reply.confidence,
                   "reason": reply.reason}
-        if not reply.in_knowledge:
+        missing = reply.thieu.strip() if reply.in_knowledge else question
+        if missing:
             with sessions() as session:
-                session.add(MissingQuestion(conversation_id=conversation_id, question=mask_pii(question)))
+                session.add(MissingQuestion(conversation_id=conversation_id, question=mask_pii(missing)))
                 session.commit()
     fields["confidence"] = min(max(float(fields["confidence"]), 0), 1)
     if page.auto_flow:  # luôn có lối gặp người

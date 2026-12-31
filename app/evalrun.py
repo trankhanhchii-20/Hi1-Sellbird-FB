@@ -32,7 +32,7 @@ def run(cases: list[dict], brain: Brain, docs, guide: str) -> int:
         question = case["cau_hoi"]
         reply = brain.draft([("in", question)], knowledge.select_docs(docs, question), guide)
         text = reply.text if reply.in_knowledge else NOT_IN_KNOWLEDGE
-        human = (reply.needs_human or not reply.in_knowledge or needs_human_topic(question)
+        human = (reply.needs_human or not reply.in_knowledge or reply.thieu or needs_human_topic(question)
                  or needs_human_topic(text))
         problems = check(case, text, human)
         failed += bool(problems)
