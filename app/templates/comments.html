@@ -8,6 +8,8 @@
   {% for c, page in rows %}
   <article class="comment panel">
     <div class="person">{{ avatar(c.from_name or "Người bình luận") }}<div><b>{{ c.from_name or "Người bình luận" }}</b><small>{{ page }}, {{ c.created_at|gio }}</small></div></div>
+    {% set post = posts.get(c.post_id) %}
+    {% if post %}<div class="post"><b>Bài của Page</b>{% if post.text %}<p>{{ post.text }}</p>{% endif %}{% if post.link %}<a href="{{ post.link }}" target="_blank" rel="noopener noreferrer">Xem trên Facebook</a>{% endif %}</div>{% endif %}
     <blockquote>{{ c.text or "(không có chữ)" }}</blockquote>
     {% if c.status == "moi" and c.error %}<p class="why">{{ icon("alert") }}Agent chưa nhắn: {{ c.error }}</p>{% endif %}
     {% if c.status == "loi_gui" %}<p class="error">Gửi lỗi: {{ c.error }}</p>{% endif %}

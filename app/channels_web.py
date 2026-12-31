@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import comments, hub
+from app import comments, hub, posts
 from app.meta.parse import clean_ref
 from app.models import AuditLog, Comment, CtaRef, Handoff, Page, User, utcnow
 from app.web import INBOX_ROLES, check_csrf, csrf_token, inbox_user, overview_user, templates
@@ -28,8 +28,9 @@ def comment_list(request: Request, loi: str = "", user: User = Depends(inbox_use
             select(Comment, Page.name).join(Page, Page.id == Comment.page_id)
             .where(Comment.status.in_(("moi", "loi_gui")), Comment.created_at > since)
             .order_by(Comment.created_at).limit(100)))
+        shown = posts.shown(session, [c.post_id for c, _ in rows])
     return templates.TemplateResponse(request, "comments.html", {
-        "rows": rows, "default_text": request.app.state.settings.comment_reply_text,
+        "rows": rows, "posts": shown, "default_text": request.app.state.settings.comment_reply_text,
         "error": loi[:200], "csrf": csrf_token(request)})
 
 

@@ -1,6 +1,6 @@
 # Chính sách quyền riêng tư: trợ lý tư vấn mở shop Hi1
 
-**BẢN NHÁP, chưa được luật sư duyệt.** Thay mọi chỗ trong ngoặc vuông trước khi đăng.
+**BẢN NHÁP, chưa được luật sư duyệt.** Trang `/chinh-sach-rieng-tu` có thêm bản dịch tiếng Anh, luật sư xem cả hai. Thay mọi chỗ trong ngoặc vuông trước khi đăng.
 
 **Bên kiểm soát dữ liệu:** [tên pháp nhân, địa chỉ, người liên hệ, email].
 
@@ -20,6 +20,8 @@ danh tính). Chúng tôi chỉ gọi điện khi bạn đồng ý. Chúng tôi k
 Phần mềm dùng AI để phân loại và soạn câu trả lời; nhân viên duyệt trước khi gửi, trừ một số câu trả lời mẫu đã
 được duyệt sẵn, các câu hỏi thu thập thông tin và bài đăng mẫu tự động (nếu bật). Khi bạn bình luận dưới bài của chúng tôi và có vẻ muốn bán hàng, trợ lý tự động có
 thể gửi cho bạn một tin nhắn riêng; nếu bạn không trả lời, chúng tôi không nhắn thêm. Bạn có thể yêu cầu nói chuyện với nhân viên.
+Khi nhân viên sửa câu trả lời do AI soạn, chúng tôi có thể lưu câu đã sửa, sau khi bỏ thông tin liên hệ và có người duyệt, để
+soạn câu trả lời sau tốt hơn.
 
 ## Bên nhận dữ liệu
 

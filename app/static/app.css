@@ -168,6 +168,8 @@ main.split, main > form.split, main.stack { max-width: 1320px; width: 100%; }
 /* Bình luận */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 1.1rem; align-items: start; max-width: 1320px; }
 .comment { padding: 1.2rem; display: grid; gap: .9rem; }
+.comment .post { display: grid; gap: .3rem; padding: .7rem 1rem; border: 1px solid var(--line); border-radius: 8px; font-size: .93rem; }
+.comment .post p { margin: 0; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .comment blockquote { margin: 0; padding: .7rem 1rem; border-radius: 4px 14px 14px 14px; background: var(--wash); font-size: 1.07rem; }
 .comment form { display: grid; gap: .8rem; } .comment .actions { justify-content: flex-end; }
 .why { display: flex; gap: .4rem; color: var(--need); }

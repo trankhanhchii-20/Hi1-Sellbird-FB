@@ -40,7 +40,7 @@ def app(database_url):
     app = create_app(Settings(
         _env_file=None, database_url=database_url, meta_app_secret=SECRET, meta_verify_token="verify-me",
         session_secret="s" * 40, cookie_secure=False,
-        catchup_minutes=0))  # không gọi Meta thật; test_catchup tự bật
+        show_posts=False, catchup_minutes=0))  # không gọi Meta thật; test_catchup tự bật
     with app.state.sessions() as session:
         tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
         session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))

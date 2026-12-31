@@ -1,7 +1,7 @@
 import logging
 import time
 
-from app import erase, health, hub, outbox, reminders
+from app import erase, health, hub, outbox, posts, reminders
 from app.ai import Brain
 from app.catchup import Catchup
 from app.config import get_settings
@@ -17,6 +17,7 @@ def chores(sessions, settings, catchup=None) -> bool:
     """Việc định kỳ. Mỗi việc chạy riêng để một việc hỏng không chặn việc khác. False nếu có việc lỗi."""
     ok = True
     for name, chore in (("đọc bù", catchup.step if catchup else lambda: None),
+                        ("bài của Page", lambda: posts.step(sessions, settings)),
                         ("tin kẹt", lambda: outbox.release_stuck(sessions)),
                         ("gửi Hub", lambda: hub.maybe_send(sessions, settings)),
                         ("nhắc", lambda: reminders.run(sessions, settings)),
