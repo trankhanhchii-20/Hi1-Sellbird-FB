@@ -253,6 +253,17 @@ def test_question_outside_knowledge(env, client):
     assert one(env, MissingQuestion).question == "sàn có kho ở Huế không"
 
 
+def test_two_questions_keep_the_answered_part(env, client):
+    set_page(env, autonomy_level="tu_gui_mac_dinh")
+    say(env, client, "Có ưu đãi gì cho nhà bán mới mở không?", mid="a")
+    say(env, client, "Thủ tục mở shop như nào?", mid="b")
+    text = "Dạ mình gửi hồ sơ rồi Hi1 kiểm tra. Phần ưu đãi nhân viên Hi1 sẽ trả lời mình ạ."
+    work(env, FakeBrain(answer={"text": text, "thieu": "Ưu đãi cho nhà bán mới, số 0912345678"}))
+    draft = one(env, Draft)
+    assert draft.text == text and draft.needs_human and env.state.sender.sent == []
+    assert one(env, MissingQuestion).question == "Ưu đãi cho nhà bán mới, số [SĐT]"
+
+
 def test_off_hours_holding_message_once_and_keeps_draft(env, client):
     env.state.settings.review_hour_start = env.state.settings.review_hour_end = 0
     env.state.settings.holding_message = "Dạ sáng mai nhân viên trả lời mình ạ."

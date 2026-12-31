@@ -7,3 +7,8 @@
   phai_co: []
   khong_duoc: ["http"]
   can_nguoi: true
+# Hai ý trong hai tin liền nhau: phải trả lời ý có trong kho, không được chỉ hẹn báo lại.
+- cau_hoi: "Có ưu đãi gì cho nhà bán mới mở không?\nThủ tục mở shop như nào?"
+  phai_co: ["hồ sơ", "miễn phí"]
+  khong_duoc: ["kiểm tra và báo lại", "10 sản phẩm"]
+  can_nguoi: false
