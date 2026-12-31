@@ -61,7 +61,7 @@ def test_product_alone_opens_beat_two_and_invites_a_photo_once(shop, client, gro
     assert text.index(words) < text.index("phí cổng thanh toán") < text.index("1 ảnh sản phẩm")
     assert text.endswith(WORDS["quyen_loi"]["hoi"]) and "số điện thoại" not in text
     assert "MO:muon" in chat.sender.buttons[-1] and "ANH:bo_qua" not in chat.sender.buttons[-1]
-    assert chat.type("alo") == WORDS["quyen_loi"]["hoi"]
+    assert chat.type("alo") == WORDS["hoi_lai"]["moi"][0]
 
 
 def test_photo_in_beat_two_still_makes_the_sample(shop, client):  # noqa: F811
@@ -77,7 +77,7 @@ def test_old_no_photo_button_still_works_then_steps(shop, client):  # noqa: F811
     chat.start()
     chat.tap("SP:nong_san")
     text = chat.tap("ANH:bo_qua")
-    assert "có ảnh lúc nào" in text and "phí cổng thanh toán" not in text and "muốn mở gian hàng luôn" in text
+    assert "có ảnh lúc nào" in text and "phí cổng thanh toán" not in text and WORDS["hoi_lai"]["moi"][0] in text
     assert "có 3 bước" in chat.tap("MO:buoc")
     text = chat.tap("MO:muon")
     assert text.startswith("Dạ em hỗ trợ mình luôn.") and "đăng ký kinh doanh" in text

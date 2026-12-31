@@ -217,7 +217,7 @@ def run_notice(app, monkeypatch, during=None):
     """Chạy việc báo đang chờ; trả về (danh sách Zalo, cần phân không)."""
     seen = []
 
-    def fake(settings, handoff_id, own_chats=(), who="", waiting=False):
+    def fake(settings, handoff_id, own_chats=(), who="", waiting=False, urgent=""):
         seen.append((sorted(own_chats), waiting))
         if during:
             during()

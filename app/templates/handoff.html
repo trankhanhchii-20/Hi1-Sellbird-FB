@@ -10,6 +10,7 @@
     {% if refused %}<p class="error">Người này đã từ chối liên hệ hoặc yêu cầu xóa dữ liệu. Không gọi, không nhắn.</p>{% endif %}
     <div class="callcard">
       <p class="bigphone">{% if phone %}<a href="tel:{{ phone }}">{{ icon("phone") }}{{ phone }}</a>{% elif hidden %}Số điện thoại đang che{% else %}Chưa có số điện thoại{% endif %}</p>
+      {% if zalo %}<p>Zalo dùng số khác: <b>{{ zalo }}</b></p>{% endif %}
       <p class="callwhen">{{ icon("clock") }}{{ call }}</p>
       {% if h.accepted_at %}<p class="taken">{{ icon("check") }}Đã nhận lúc {{ h.accepted_at|gio }}.</p>
       {% elif can_accept %}

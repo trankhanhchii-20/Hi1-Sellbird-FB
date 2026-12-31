@@ -57,7 +57,8 @@ def contact_stopped(session, conversation: Conversation) -> bool:
 
 
 def deliver(sessions: sessionmaker, settings, draft_id: int, *, user_id: int | None = None,
-            text: str | None = None, sender=send_text, attempt: int = 0) -> str:
+            text: str | None = None, sender=send_text, attempt: int = 0,
+            after_handoff: bool = False) -> str:
     """Gửi bản soạn. user_id=None nghĩa là tự gửi. Trả về "" hoặc lý do không gửi.
 
     attempt: đã gửi lại mấy lần. RETRYING nghĩa là đã xếp việc gửi lại, chưa cần người làm gì.
@@ -77,7 +78,8 @@ def deliver(sessions: sessionmaker, settings, draft_id: int, *, user_id: int | N
         body = (draft.text if text is None else text).strip()
         if not body or len(body) > MAX_CHARS:
             return f"Tin phải có từ 1 đến {MAX_CHARS} ký tự."
-        reason = refusal(contact, conversation, page, auto=auto, flow=draft.kind in FLOW_KINDS)
+        reason = refusal(contact, conversation, page, auto=auto, flow=draft.kind in FLOW_KINDS,
+                         after_handoff=after_handoff)
         if reason:
             return reason
         if (auto and settings.block_repeats and draft.kind != "kich_ban"
@@ -132,6 +134,7 @@ def deliver(sessions: sessionmaker, settings, draft_id: int, *, user_id: int | N
             existing = session.scalar(select(Message).where(Message.mid == mid))
             if existing:  # echo của Meta về trước
                 existing.sent_by = "agent" if auto else "page"
+                existing.text = body  # tin có nút gọi: echo có thể không kèm chữ
             else:
                 session.add(Message(conversation_id=conversation_id, mid=mid, direction="out", text=body,
                                     sent_by="agent" if auto else "page", created_at=utcnow()))

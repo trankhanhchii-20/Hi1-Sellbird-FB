@@ -91,13 +91,13 @@ def send_email(settings, subject: str, body: str, smtp=smtplib.SMTP, to: str | N
 
 
 def notify(settings, handoff_id: int, zalo=send_zalo, email=send_email, own_chats: tuple = (),
-           who: str = "người phụ trách", waiting: bool = False) -> tuple[bool, str]:
+           who: str = "người phụ trách", waiting: bool = False, urgent: str = "") -> tuple[bool, str]:
     """(đã tới được ai đó chưa, mô tả kết quả). own_chats: Zalo của `who`. waiting: phiếu cần CSKH phân.
     Không tới ai trong số đó thì báo nhóm chung."""
     link = f"{settings.public_url.rstrip('/')}/ban-giao/{handoff_id}"
     what = f"phiếu #{handoff_id} chờ phân cho nhân viên Merchant" if waiting else \
         f"phiếu bàn giao nhà bán #{handoff_id}"
-    text = f"Hi1 Sellbird: có {what}. Mở phiếu: {link}"
+    text = f"Hi1 Sellbird: {urgent}có {what}. Mở phiếu: {link}"
     if own_chats and settings.zalo_bot_token:
         told = sum(zalo(settings.zalo_bot_token, chat, text) for chat in own_chats)
         if told:
@@ -139,8 +139,12 @@ def run_job(sessions: sessionmaker, settings, job_id: int, handoff_id: int) -> N
         ticket = session.get(Handoff, handoff_id)
         assignee_id = ticket.assignee_id
         who, people, waiting = recipients(session, ticket)
+        facts = session.get(Contact, ticket.contact_id).facts or {}
+        urgent = ""
+        if facts.get("gio_goi") == "ngay":
+            urgent = f"GẤP, khách muốn được gọi {facts.get('goi_tu') or 'ngay'}: "
         own_chats = tuple(dict.fromkeys(p.zalo_chat_id for p in people if p.zalo_chat_id))
-    ok, result = notify(settings, handoff_id, own_chats=own_chats, who=who, waiting=waiting)
+    ok, result = notify(settings, handoff_id, own_chats=own_chats, who=who, waiting=waiting, urgent=urgent)
     with sessions() as session:
         job, handoff = session.get(Job, job_id), session.get(Handoff, handoff_id, with_for_update=True)
         if handoff.assignee_id != assignee_id:  # vừa được giao cho người khác trong lúc gửi: báo lại đúng người

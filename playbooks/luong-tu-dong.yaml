@@ -18,14 +18,31 @@ hoi:
     nut: []
   gio:
     cau: "Hi1 gọi mình lúc nào tiện ạ? Chọn giờ là mình đồng ý để Hi1 gọi."
-    nut: [["Sáng mai", "GIO:sang_mai"], ["Chiều mai", "GIO:chieu_mai"], ["Tối mai", "GIO:toi_mai"], ["Không gọi", "GIO:khong_goi"]]
+    # "Gọi ngay": nhân viên Hi1 gọi lại liền. "Gọi hotline": khách tự gọi (Khanni, 31/12/2026).
+    nut: [["Gọi ngay", "GIO:ngay"], ["Gọi hotline", "HOTLINE"], ["Sáng mai", "GIO:sang_mai"], ["Chiều mai", "GIO:chieu_mai"], ["Tối mai", "GIO:toi_mai"], ["Không gọi", "GIO:khong_goi"]]
+# Vừa có số: nhắc một lần, trước câu hỏi giờ gọi (Khanni, 31/12/2026).
+nhac_zalo: "Nhân viên Hi1 sẽ gọi hoặc nhắn Zalo qua số này, mình để ý cả tin nhắn chờ trên Zalo giúp em nhé. Zalo dùng số khác thì mình nhắn em số đó."
+da_nhan_zalo: "Dạ em ghi nhận số Zalo rồi."
 san_pham_khac: "Dạ mình nhắn tên sản phẩm giúp em ạ."
 chao: "Dạ em chào mình, em là trợ lý tự động của Hi1."
 chuyen_nhan_vien: "Dạ em chuyển nhân viên Hi1 ạ. Nhân viên trả lời mình trong giờ làm việc."
 # Chuyển nhân viên mà chưa có số thì nối câu này vào sau, chỉ xin một lần (Khanni, 29/12/2026).
 xin_so_khi_chuyen: "Mình cho em số điện thoại để được liên hệ nhanh nhất qua Zalo hoặc gọi điện ạ. Số này chỉ dùng để hỗ trợ mở gian hàng."
-da_nhan_so: "Dạ em nhận được số rồi. Nhân viên Hi1 sẽ liên hệ mình qua Zalo hoặc gọi điện trong giờ làm việc ạ."
+da_nhan_so: "Dạ em nhận được số rồi. Nhân viên Hi1 sẽ liên hệ mình qua Zalo hoặc gọi điện trong giờ làm việc, mình để ý cả tin nhắn chờ trên Zalo ạ."
+# Khách gửi số thừa hay thiếu chữ số: nói rõ một lần, sai nữa thì chuyển nhân viên.
+so_sai:
+  dem: "Dạ số này đang có {n} chữ số, còn số di động có 10 chữ số."
+  dang: "Dạ số này chưa đúng dạng số điện thoại Việt Nam."
+  gui_lai: "Mình kiểm tra rồi gửi lại giúp em nhé, để nhân viên Hi1 gọi đúng số ạ."
+  chuyen: "Dạ số này vẫn chưa đúng, em chuyển nhân viên Hi1 hỗ trợ mình trong giờ làm việc. Mình có số khác thì nhắn em nhé."
 chua_dang_ky: "Dạ em ghi nhận ạ. Nhân viên Hi1 sẽ tư vấn mình về điều kiện đăng ký trong giờ làm việc."
 hoan_tat: "Dạ em đã ghi nhận. Nhân viên Hi1 sẽ gọi mình {gio} ạ."
+# Khách bấm "Gọi ngay". Ngoài giờ làm việc thì nói rõ khi nào gọi, không hứa gọi liền.
+goi_ngay:
+  trong_gio: "Dạ em đã báo nhân viên Hi1 gọi mình sớm nhất có thể ạ."
+  ngoai_gio: "Dạ bây giờ ngoài giờ làm việc, nhân viên Hi1 sẽ gọi mình {gio} ạ. Cần gấp thì mình gọi hotline {hotline}."
+goi_hotline:
+  cau: "Dạ mình gọi hotline {hotline} nhé. Muốn Hi1 gọi lại thì mình chọn giờ bên dưới ạ."
+  nut: "Gọi hotline"
 nhac: "Dạ em nhắc lại để mình không lỡ ạ. Không muốn nhận tin nữa thì mình nhắn Dừng giúp em."
 dau_bai_mau: "BẢN XEM TRƯỚC, chưa đăng lên sàn. Gian hàng chỉ mở khi hồ sơ được duyệt."

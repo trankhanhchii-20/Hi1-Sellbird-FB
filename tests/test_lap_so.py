@@ -1,0 +1,241 @@
+"""SĐT gõ sai, không hỏi lặp nguyên văn, nút Gọi ngay và Gọi hotline, nhắc Zalo. Mọi số ở đây là số giả."""
+
+import json
+
+import httpx
+import pytest
+from conftest import post_webhook
+from test_giong import count
+from test_step2 import env, every, one, set_page  # noqa: F401
+from test_step6 import Bot, Chat, shop  # noqa: F401
+
+from app import flow, notify
+from app.ingest import process_one
+from app.meta.send import send_text
+from app.models import Contact, Conversation, Draft, Handoff, Job, Message, utcnow
+from app.security import decrypt
+from app.textutil import find_phone, wrong_phone, zalo_phone
+
+PHONE, LONG, OTHER = "0912345678", "09123456789", "0987654321"
+SCRIPT = flow.load("playbooks/luong-tu-dong.yaml")
+
+
+def at_phone(shop, client, said=None):  # noqa: F811
+    chat = Chat(shop, client, Bot(said or {}))
+    chat.start()
+    chat.tap("SP:nong_san")
+    chat.tap("MO:muon")
+    assert "số điện thoại" in chat.tap("DKKD:co")
+    return chat
+
+
+def facts(shop):  # noqa: F811
+    return one(shop, Contact).facts
+
+
+@pytest.mark.parametrize("text, asked, digits", [
+    (LONG, False, 11), ("091234567", False, 9), ("0912 345 678 9", True, 11), ("912345678", True, 9),
+    ("+84 91234567", True, 9), (f"zalo chị {LONG}", False, 11),
+    (PHONE, True, 0), ("+84 0912345678", True, 0), ("024 1234 5678", True, 0), ("912345678", False, 0),
+    ("01-01-2026", True, 0), ("giá 120.000", True, 0), ("mã đơn 012345678901", False, 0), ("alo", True, 0),
+])
+def test_wrong_phone(text, asked, digits):
+    assert wrong_phone(text, asked) == digits
+
+
+def test_landline_double_prefix_and_zalo():
+    assert find_phone("024 1234 5678") == "02412345678" and find_phone("+84 0912345678") == PHONE
+    assert zalo_phone(f"gọi {PHONE}, Zalo {OTHER}") == OTHER and zalo_phone(PHONE) == ""
+
+
+def test_wrong_number_is_explained_once_then_staff(shop, client):  # noqa: F811
+    chat = at_phone(shop, client)
+    text = chat.type(LONG)
+    assert "đang có 11 chữ số" in text and "gửi lại" in text and count(text) == 1
+    assert chat.type(LONG) == SCRIPT["so_sai"]["chuyen"]
+    assert facts(shop)["flow_off"] == "so_sai" and "chưa đúng" in one(shop, Conversation).note
+    assert LONG not in one(shop, Conversation).note
+    assert "nhận được số" in chat.type(PHONE) and one(shop, Handoff)  # gửi đúng sau đó vẫn thành phiếu
+
+
+def test_corrected_number_goes_on(shop, client):  # noqa: F811
+    chat = at_phone(shop, client)
+    chat.type(LONG)
+    assert "lúc nào" in chat.type(PHONE) and one(shop, Contact).consent_at and one(shop, Handoff)
+
+
+def test_wrong_number_before_being_asked(shop, client):  # noqa: F811
+    chat = Chat(shop, client)
+    chat.start()
+    assert "9 chữ số" in chat.type("091234567")
+    assert "đăng ký kinh doanh" in chat.type(PHONE)
+
+
+def test_wrong_number_after_handing_over(shop, client):  # noqa: F811
+    chat = Chat(shop, client)
+    chat.start()
+    assert "số điện thoại" in chat.tap("NHAN_VIEN")
+    assert "11 chữ số" in chat.type(LONG)
+    sent = len(chat.sender.sent)
+    chat.type(LONG)
+    assert len(chat.sender.sent) == sent and one(shop, Conversation).needs_human
+    assert "nhận được số" in chat.type(PHONE)
+
+
+@pytest.mark.parametrize("taps", [[], ["SP:nong_san"], ["SP:nong_san", "MO:muon"],
+                                  ["SP:nong_san", "MO:muon", "DKKD:co"],
+                                  ["SP:nong_san", "MO:muon", "DKKD:co", "+84912345678"]])
+def test_no_question_is_repeated_word_for_word(shop, client, taps):  # noqa: F811
+    chat = Chat(shop, client)
+    chat.start()
+    for payload in taps:
+        chat.tap(payload)
+    chat.type("ừ")
+    chat.type("ok")
+    asked = [text.replace(" ạ", "") for text in chat.sender.sent[-3:]]
+    assert len(set(asked)) == 3 and asked[1] not in asked[0]
+    assert "nhân viên" in chat.type("thế à") and facts(shop)["flow_off"] == "keo_2_lan"
+
+
+def ready(shop, client, said=None):  # noqa: F811
+    chat = at_phone(shop, client, said)
+    text = chat.type(PHONE)
+    assert "nhắn Zalo" in text and text.endswith(SCRIPT["hoi"]["gio"]["cau"]) and count(text) == 1
+    assert chat.sender.buttons[-1][:3] == ["GIO:ngay", "HOTLINE", "GIO:sang_mai"]
+    return chat
+
+
+@pytest.mark.parametrize("closed", [False, True])
+def test_call_now(shop, client, closed):  # noqa: F811
+    chat = ready(shop, client)
+    if closed:
+        shop.state.settings.review_hour_start = shop.state.settings.review_hour_end = 9
+    with shop.state.sessions() as session:  # phiếu đã báo Zalo lúc có số
+        for job in session.query(Job).filter_by(kind="bao_merchant"):
+            job.status = "done"
+        session.query(Handoff).one().notified_at = one(shop, Contact).created_at
+        session.commit()
+    text = chat.tap("GIO:ngay")
+    assert ("sớm nhất" in text) != closed and ("từ 9h sáng" in text and "1900" in text) == closed
+    assert "GỌI NGAY" in one(shop, Handoff).summary and one(shop, Contact).stage == "da_chuyen_merchant"
+    jobs = [j for j in every(shop, Job) if j.kind == "bao_merchant" and j.status == "pending"]
+    assert len(jobs) == 1
+
+
+def test_typed_call_now(shop, client):  # noqa: F811
+    chat = ready(shop, client, {"gọi chị": {"gio_goi": "gọi ngay bây giờ"}})
+    assert "sớm nhất" in chat.type("gọi chị ngay đi em") and facts(shop)["gio_goi"] == "ngay"
+    assert not flow.CALL_NOW.search("ngày mai") and not flow.CALL_NOW.search("ngay mai")
+
+
+def test_urgent_notice(shop, client, monkeypatch):  # noqa: F811
+    ready(shop, client).tap("GIO:ngay")
+    told = []
+    monkeypatch.setattr(notify, "notify", lambda *a, **k: (told.append(k["urgent"]), (True, "ok"))[1])
+    notify.run_job(shop.state.sessions, shop.state.settings, every(shop, Job)[-1].id, one(shop, Handoff).id)
+    assert told[0].startswith("GẤP, khách muốn được gọi ngay")
+
+
+def test_hotline_keeps_the_question_open(shop, client):  # noqa: F811
+    chat = ready(shop, client)
+    assert "1900 066 859" in chat.tap("HOTLINE")
+    buttons = chat.sender.buttons[-1]
+    assert buttons[:2] == ["CALL:+841900066859", "GIO:ngay"] and "HOTLINE" not in buttons
+    assert "chiều mai" in chat.tap("GIO:chieu_mai")
+
+
+def test_call_button_body_and_fallback():
+    seen = []
+
+    def meta(request):
+        seen.append(json.loads(request.content)["message"])
+        bad = "attachment" in seen[-1] and len(seen) > 1
+        return httpx.Response(400 if bad else 200, json={"error": {"code": 100}} if bad else {"message_id": "m"})
+
+    client = httpx.Client(transport=httpx.MockTransport(meta))
+    buttons = [["Gọi hotline", "CALL:+841900066859"], ["Sáng mai", "GIO:sang_mai"]]
+    for _ in range(2):
+        assert send_text("v1", "t", "p", "Gọi 1900", client, buttons) == "m"
+    assert seen[0]["attachment"]["payload"]["buttons"] == [
+        {"type": "phone_number", "title": "Gọi hotline", "payload": "+841900066859"}]
+    assert [r["payload"] for r in seen[0]["quick_replies"]] == ["GIO:sang_mai"]
+    assert seen[2]["text"] == "Gọi 1900" and len(seen[2]["quick_replies"]) == 1
+
+
+def test_echo_of_the_call_button_is_not_staff(shop, client):  # noqa: F811
+    chat = ready(shop, client)
+
+    def sender(version, token, psid, text, quick_replies=None):
+        post_webhook(client, {"object": "page", "entry": [{"id": "111000", "messaging": [{
+            "sender": {"id": "111000"}, "recipient": {"id": psid}, "timestamp": 1,
+            "message": {"mid": "m_call", "is_echo": True, "attachments": [{"type": "template", "payload": {}}]}}]}]})
+        process_one(shop.state.sessions, 0, shop.state.settings.encryption_key)
+        return "m_call"
+
+    chat.sender = type("S", (), {"sent": [], "__call__": staticmethod(sender)})()
+    chat.tap("HOTLINE")
+    assert "flow_off" not in facts(shop)
+    assert [m.text for m in every(shop, Message) if m.mid == "m_call"][0].startswith("Dạ mình gọi hotline")
+    assert every(shop, Draft)[-1].status == "da_gui"
+
+
+@pytest.mark.parametrize("said", [OTHER, f"zalo chị là {OTHER}"])
+def test_other_zalo_number_is_kept_apart(shop, client, said):  # noqa: F811
+    chat = ready(shop, client)
+    text = chat.type(said)
+    assert "ghi nhận số Zalo" in text and "GIO:ngay" in chat.sender.buttons[-1]
+    key, contact = shop.state.settings.encryption_key, one(shop, Contact)
+    assert decrypt(key, contact.phone_enc) == PHONE and decrypt(key, contact.facts["zalo_enc"]) == OTHER
+    assert "ghi nhận số Zalo" not in chat.type("ừ")
+
+
+def handed(shop, client, said=None):  # noqa: F811
+    chat = ready(shop, client, said)
+    chat.tap("GIO:sang_mai")
+    assert one(shop, Contact).stage == "da_chuyen_merchant"
+    return chat
+
+
+FEE = {"phí": {"la_cau_hoi": True, "ban_khoan": "phi"}, "hợp đồng": {"la_cau_hoi": True, "ban_khoan": "chi_tiet"}}
+WORDS = flow.load("app/loi-thoai-3-nhip.yaml")
+
+
+def test_after_handoff_approved_answers_still_go_out(shop, client):  # noqa: F811
+    chat = handed(shop, client, FEE)
+    assert chat.type("về phí mở shop thì sao") == WORDS["ban_khoan"]["phi"]
+    assert not one(shop, Conversation).needs_human
+    assert "9 mục" in chat.tap("HS:xem")
+
+
+def test_after_handoff_other_questions_wait_for_staff(shop, client):  # noqa: F811
+    chat = handed(shop, client, FEE)
+    assert chat.type("hợp đồng có ràng buộc gì") == WORDS["cho_nhan_vien"]
+    assert one(shop, Conversation).needs_human
+    assert [d.status for d in every(shop, Draft) if d.kind == "ai"] == ["cho_duyet"]
+    chat.type("về phí mở shop thì sao")
+    assert one(shop, Conversation).needs_human  # câu hợp đồng vẫn chờ người
+
+
+def test_after_handoff_small_talk_is_not_answered(shop, client):  # noqa: F811
+    chat = handed(shop, client)
+    sent = len(chat.sender.sent)
+    chat.type("cảm ơn em")
+    chat.type("thôi không cần đâu")
+    chat.tap("NHAN_VIEN")
+    assert len(chat.sender.sent) == sent and one(shop, Conversation).needs_human
+
+
+@pytest.mark.parametrize("how", ["page", "web"])
+def test_after_handoff_agent_is_silent_once_staff_wrote(shop, client, how):  # noqa: F811
+    chat = handed(shop, client, FEE)
+    if how == "page":
+        chat.event(sender={"id": "111000"}, recipient={"id": "9000001234"},
+                   message={"mid": "staff", "is_echo": True, "text": "Chào chị, em Lan đây"})
+    else:
+        with shop.state.sessions() as session:
+            session.add(Message(conversation_id=1, mid="staff", direction="out", text="Chào chị", sent_by="page",
+                                created_at=utcnow()))
+            session.commit()
+    sent = len(chat.sender.sent)
+    chat.type("về phí mở shop thì sao")
+    assert len(chat.sender.sent) == sent and one(shop, Conversation).needs_human

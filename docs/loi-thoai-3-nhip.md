@@ -85,11 +85,24 @@ Mục tiêu là đủ thông tin để nhân viên Merchant gọi. Điều nào 
 | --- | --- | --- | --- |
 | N3.1 | Vừa vào nhịp 3 | Dạ em hỗ trợ mình luôn. Mình đã có đăng ký kinh doanh chưa ạ? | Có rồi, Chưa có |
 | N3.2 | Có đăng ký kinh doanh | Mình cho em số điện thoại để nhân viên Hi1 gọi hướng dẫn hồ sơ mở shop ạ. Số này chỉ dùng cho việc đó. | Gửi số điện thoại |
-| N3.3 | Đã có số | Hi1 gọi mình lúc nào tiện ạ? Chọn giờ là mình đồng ý để Hi1 gọi. | Sáng mai, Chiều mai, Tối mai, Không gọi |
+| N3.3 | Đã có số | Hi1 gọi mình lúc nào tiện ạ? Chọn giờ là mình đồng ý để Hi1 gọi. | Gọi ngay, Gọi hotline, Sáng mai, Chiều mai, Tối mai, Không gọi |
 | N3.4 | Đã chọn giờ | Dạ em đã ghi nhận. Nhân viên Hi1 sẽ gọi mình [GIỜ ĐÃ CHỌN] ạ. | Kèm link nộp hồ sơ nếu đủ điều kiện D1 |
 | N3.5 | Chưa có đăng ký kinh doanh | Dạ em ghi nhận ạ. Nhân viên Hi1 sẽ tư vấn mình về điều kiện đăng ký trong giờ làm việc. | Chuyển nhân viên (C9b) |
 | N3.6 | Chuyển nhân viên (khách bấm "Gặp nhân viên Hi1", chưa có đăng ký kinh doanh, sửa bài mẫu quá 3 lần) mà chưa có số | [Câu chuyển nhân viên] Mình cho em số điện thoại để được liên hệ nhanh nhất qua Zalo hoặc gọi điện ạ. Số này chỉ dùng để hỗ trợ mở gian hàng. | Gửi số điện thoại |
-| N3.7 | Vừa cho số sau N3.6 | Dạ em nhận được số rồi. Nhân viên Hi1 sẽ liên hệ mình qua Zalo hoặc gọi điện trong giờ làm việc ạ. | Lập phiếu, báo nhân viên Merchant |
+| N3.7 | Vừa cho số sau N3.6 | Dạ em nhận được số rồi. Nhân viên Hi1 sẽ liên hệ mình qua Zalo hoặc gọi điện trong giờ làm việc, mình để ý cả tin nhắn chờ trên Zalo ạ. | Lập phiếu, báo nhân viên Merchant |
+
+**Câu thêm ngày 31/12/2026, Khanni đã duyệt câu nhắc Zalo N3.10, chưa duyệt các câu còn lại:**
+
+| Mã | Khi nào | Lời agent |
+| --- | --- | --- |
+| N3.8 | Số khách gửi thừa hay thiếu chữ số, lần đầu | Dạ số này đang có [SỐ CHỮ SỐ] chữ số, còn số di động có 10 chữ số. Mình kiểm tra rồi gửi lại giúp em nhé, để nhân viên Hi1 gọi đúng số ạ. |
+| N3.9 | Số vẫn sai | Dạ số này vẫn chưa đúng, em chuyển nhân viên Hi1 hỗ trợ mình trong giờ làm việc. Mình có số khác thì nhắn em nhé. |
+| N3.10 | Vừa có số, một lần, đứng trước câu hỏi giờ gọi N3.3 | Nhân viên Hi1 sẽ gọi hoặc nhắn Zalo qua số này, mình để ý cả tin nhắn chờ trên Zalo giúp em nhé. Zalo dùng số khác thì mình nhắn em số đó. |
+| N3.11 | Bấm "Gọi ngay" trong giờ làm việc | Dạ em đã báo nhân viên Hi1 gọi mình sớm nhất có thể ạ. |
+| N3.12 | Bấm "Gọi ngay" ngoài giờ | Dạ bây giờ ngoài giờ làm việc, nhân viên Hi1 sẽ gọi mình từ 9h sáng mai ạ. Cần gấp thì mình gọi hotline 1900 066 859. |
+| N3.13 | Bấm "Gọi hotline" | Dạ mình gọi hotline 1900 066 859 nhé. Muốn Hi1 gọi lại thì mình chọn giờ bên dưới ạ. |
+
+Cách hỏi lại khi khách chưa trả lời đúng ý nằm ở mục `hoi_lai` trong `app/loi-thoai-3-nhip.yaml`: mỗi câu hỏi có hai cách nói khác.
 
 Nhà bán cho số điện thoại ở nhịp nào thì phiếu cũng được lập và báo nhân viên Merchant ngay.
 

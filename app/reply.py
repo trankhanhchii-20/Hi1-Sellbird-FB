@@ -14,11 +14,12 @@ from app.ai import AiTemporary, AiUnavailable, Brain
 from app.ingest import ERASE_NOTE
 from app.meta.media import fetch_image
 from app.meta.send import send_private_reply, send_text
-from app.models import Contact, Conversation, Draft, Job, Message, MissingQuestion, Page, utcnow
+from app.models import Contact, Conversation, Draft, Job, Message, MissingQuestion, Page, StageEvent, utcnow
 from app.policy import VIETNAM, off_hours, refusal
-from app.textutil import mask_pii, needs_human_topic, opt_out_level, soften
+from app.textutil import mask_pii, needs_human_topic, opt_out_level, soften, wrong_phone
 
 log = logging.getLogger("hi1.reply")
+HANDED = "Đã chuyển Merchant: nhân viên Merchant trả lời."
 NOT_IN_KNOWLEDGE = "Dạ em ghi nhận câu hỏi ạ. Em kiểm tra và báo lại mình sau nhé."
 DISCLOSURE = "Em là trợ lý tự động của Hi1. "
 STUCK_AFTER = timedelta(minutes=5)
@@ -152,6 +153,81 @@ def compose(sessions, settings, brain, conversation_id, page, stage, history, do
     return fields
 
 
+def staff_took_over(sessions, contact: Contact) -> bool:
+    """Nhân viên đã nhắn khách từ lúc chuyển Merchant: agent không nói chen."""
+    with sessions() as session:
+        handed = session.scalar(select(StageEvent.at).where(
+            StageEvent.contact_id == contact.id, StageEvent.to_stage == "da_chuyen_merchant")
+            .order_by(StageEvent.at.desc()).limit(1))
+        said = select(Message.id).join(Conversation, Message.conversation_id == Conversation.id).where(
+            Conversation.contact_id == contact.id, Message.direction == "out", Message.sent_by == "page")
+        return session.scalar((said.where(Message.created_at >= handed) if handed else said).limit(1)) is not None
+
+
+def answer_after_handoff(sessions, settings, brain, conversation_id: int, page: Page, trailing: list, history: list,
+                         docs: list, sender, waiting: bool) -> None:
+    """Đã chuyển Merchant mà khách hỏi thêm (Khanni, 31/12/2026): trả lời câu đã có lời duyệt, không hỏi hay kéo gì.
+
+    Câu khác thì soạn để người duyệt và nhắn khách là nhân viên sẽ trả lời. Hội thoại đã gắn cờ chờ người từ trước;
+    chỉ gỡ cờ khi agent đã trả lời xong.
+    """
+    last, question = trailing[-1], "\n".join(m.text for m in trailing)
+    turn = flow.Turn(sessions, settings, brain, conversation_id, last.id, sender, save_draft)
+    turn.after_handoff = True
+    payloads = {m.payload for m in trailing if m.payload}
+    said = "\n".join(m.text for m in trailing if not m.payload and not m.text.startswith("[Đính kèm"))
+    if "NHAN_VIEN" in payloads or opt_out_level(said):
+        return
+    papers, topic, result = turn.words["ho_so"], "", None
+    text, buttons = "", []
+    if "HS:xem" in payloads:
+        text = papers["danh_sach"]
+    elif not said or re.fullmatch(r"[\s+\d().-]+", said):
+        return
+    else:
+        result = brain.classify(history, docs)
+        if result.khong_muon or result.gap_nhan_vien or result.category in ("spam", "nguoi_mua"):
+            if result.khong_muon:
+                turn.remember(flow_off="khong_muon")
+            return
+        topic = flow.topic_of(result, said, settings)
+        if not (topic or result.la_cau_hoi or result.needs_human or "?" in said):
+            return
+        if topic not in (turn.contact().facts or {}).get("da_giai_dap", []):
+            text = turn.words["cac_buoc"]["cau"] if topic == "thu_tuc" else turn.words["ban_khoan"].get(topic, "")
+            buttons = [papers["nut_xem"]] if topic == "thu_tuc" else []
+    if text:
+        if not turn.send(turn.fill(text), flow.with_staff(turn.script, buttons)):
+            if topic:
+                turn.remember(da_giai_dap=[*((turn.contact().facts or {}).get("da_giai_dap") or []), topic])
+            unflag(sessions, conversation_id, waiting)
+        return
+    fields = compose(sessions, settings, brain, conversation_id, page, "da_chuyen_merchant", history, docs, question,
+                     result)
+    fields["needs_human"] = fields["needs_human"] or bool(topic)  # phí chi tiết, hợp đồng, hỏi lại điều đã đáp
+    draft_id = save_draft(sessions, conversation_id, last.id, fields)
+    if draft_id is None:
+        return
+    if can_auto(fields, page, settings):
+        error = outbox.deliver(sessions, settings, draft_id, sender=sender, after_handoff=True)
+        if not error:
+            unflag(sessions, conversation_id, waiting)
+        if error in ("", outbox.SUPERSEDED, outbox.RETRYING):
+            return
+    hold(sessions, settings, conversation_id, last.id, sender, turn.words["cho_nhan_vien"], after_handoff=True)
+
+
+def unflag(sessions, conversation_id: int, waiting: bool) -> None:
+    """Gỡ cờ do chính lượt này gắn. waiting: trước đó đã có việc chờ người thì giữ nguyên."""
+    if waiting:
+        return
+    with sessions() as session:
+        conversation = session.get(Conversation, conversation_id, with_for_update=True)
+        if conversation.note == HANDED:
+            conversation.needs_human, conversation.note = False, ""
+        session.commit()
+
+
 def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_text,
             fetch=fetch_image, last_try: bool = True) -> None:
     with sessions() as session:
@@ -164,9 +240,6 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
         return
     if (contact.facts or {}).get("yeu_cau_xoa"):
         flag(sessions, conversation_id, ERASE_NOTE)
-        return
-    if contact.stage == "da_chuyen_merchant":
-        flag(sessions, conversation_id, "Đã chuyển Merchant: nhân viên Merchant trả lời.")
         return
     last = messages[-1]
     with sessions() as session:
@@ -188,6 +261,16 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
     with sessions() as session:
         docs = answers.load(session, Path(settings.knowledge_dir), today)
     flow_off = (contact.facts or {}).get("flow_off")
+    if contact.stage == "da_chuyen_merchant":
+        flag(sessions, conversation_id, HANDED)
+        if page.auto_flow and not page.auto_send_paused and not flow_off and not staff_took_over(sessions, contact):
+            try:
+                answer_after_handoff(sessions, settings, brain, conversation_id, page, trailing, history, docs, sender,
+                                     conversation.needs_human)
+            except AiUnavailable as exc:
+                if isinstance(exc, AiTemporary) and not last_try:
+                    raise
+        return
     in_flow = (page.auto_flow and not page.auto_send_paused and not flow_off
                and contact.category in ("chua_phan_loai", "nha_ban"))
 
@@ -227,9 +310,15 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
         # Agent vừa xin số lúc chuyển nhân viên và chưa có ai khác nhắn xen vào.
         previous = next((m for m in reversed(messages) if m.direction == "out"), None)
         awaited = bool(page.auto_flow and not page.auto_send_paused and contact.phone_enc and previous
-                       and (contact.facts or {}).get("asked") == flow.ASK_PHONE
-                       and flow.load(settings.flow_path)["xin_so_khi_chuyen"] in previous.text)
+                       and phone_asked(settings, contact, previous.text))
         turn = flow.Turn(sessions, settings, brain, conversation_id, last.id, sender, save_draft)
+        if (page.auto_flow and not page.auto_send_paused and not contact.phone_enc and previous
+                and phone_asked(settings, contact, previous.text)
+                and all(re.fullmatch(r"[\s+\d().-]+", m.text) for m in trailing)):
+            turn.bad_phone = wrong_phone(question, asked=True)
+            if turn.bad_phone:
+                turn.recheck_phone()
+                return
         if awaited and all(m.payload == "PHONE" or re.fullmatch(r"[\s+\d().-]+", m.text) for m in trailing):
             turn.ticket()
             turn.got_phone()
@@ -276,6 +365,14 @@ def respond(sessions, settings, brain: Brain, conversation_id: int, sender=send_
         hold(sessions, settings, conversation_id, last.id, sender)
 
 
+def phone_asked(settings, contact: Contact, said: str) -> bool:
+    """Tin gần nhất của Hi1 là câu agent xin số lúc chuyển nhân viên, hoặc báo số gõ sai."""
+    script = flow.load(settings.flow_path)
+    lines = (script["xin_so_khi_chuyen"], script["so_sai"]["gui_lai"], script["so_sai"]["chuyen"])
+    return ((contact.facts or {}).get("asked") in (flow.ASK_PHONE, flow.PHONE_AGAIN)
+            and any(line in said for line in lines))
+
+
 def save_draft(sessions, conversation_id: int, last_id: int, fields: dict) -> int | None:
     """Lưu bản soạn, trừ khi trong lúc soạn đã có tin mới hoặc người đó đã từ chối."""
     with sessions() as session:
@@ -292,7 +389,8 @@ def save_draft(sessions, conversation_id: int, last_id: int, fields: dict) -> in
         return draft.id
 
 
-def hold(sessions, settings, conversation_id: int, last_id: int, sender, wording: str = "") -> None:
+def hold(sessions, settings, conversation_id: int, last_id: int, sender, wording: str = "",
+         after_handoff: bool = False) -> None:
     """Câu hỏi phải chờ người: gửi ngay một câu hẹn. Bản soạn chính vẫn chờ duyệt.
 
     Ngoài giờ tối đa một lần mỗi đêm. Trong giờ chỉ gửi ở Page chạy phễu, khi agent còn đang dẫn, mỗi giờ một lần.
@@ -313,7 +411,7 @@ def hold(sessions, settings, conversation_id: int, last_id: int, sender, wording
             return  # khách vừa nhận đúng câu này
         if conversation.held_at and now - conversation.held_at < timedelta(hours=16 if night else 1):
             return
-        if refusal(contact, conversation, page, auto=True, now=now, flow=in_flow):
+        if refusal(contact, conversation, page, auto=True, now=now, flow=in_flow, after_handoff=after_handoff):
             return
         if in_flow and not session.scalar(select(Message.id).where(
                 Message.conversation_id == conversation_id, Message.direction == "out",
@@ -325,7 +423,8 @@ def hold(sessions, settings, conversation_id: int, last_id: int, sender, wording
         session.add(draft)
         session.commit()
         draft_id = draft.id
-    if outbox.deliver(sessions, settings, draft_id, sender=sender) == outbox.SUPERSEDED:
+    if outbox.deliver(sessions, settings, draft_id, sender=sender,
+                      after_handoff=after_handoff) == outbox.SUPERSEDED:
         with sessions() as session:  # chưa gửi được câu hẹn thì lần sau vẫn gửi
             session.get(Conversation, conversation_id).held_at = None
             session.commit()

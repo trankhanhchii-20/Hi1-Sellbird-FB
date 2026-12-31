@@ -1,6 +1,7 @@
 """Xếp sự kiện webhook vào hàng đợi rồi ghi thành liên hệ, hội thoại, tin nhắn."""
 
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app import guard
 from app.meta.parse import Incoming, parse_event, policy_action, split_events
+from app.meta.send import CALL
 from app.models import (
     AuditLog,
     Comment,
@@ -23,8 +25,8 @@ from app.models import (
     WebhookEvent,
     utcnow,
 )
-from app.security import encrypt
-from app.textutil import erase_request, find_phone, is_auto_text, opt_out_level
+from app.security import decrypt, encrypt
+from app.textutil import erase_request, find_phone, is_auto_text, opt_out_level, zalo_phone
 
 log = logging.getLogger("hi1.ingest")
 WINDOW = timedelta(hours=24)
@@ -62,6 +64,18 @@ def opt_out(session: Session, contact: Contact, conversation: Conversation, phra
     session.add(OptOut(page_id=contact.page_id, psid=contact.psid, phrase=phrase[:200]))
     conversation.needs_human = "yeu_cau_xoa" in (contact.facts or {})
     cancel_drafts(session, conversation.id)
+
+
+def keep_phone(contact: Contact, key: str, text: str, phone: str) -> None:
+    """Lưu số khách cho. Số thứ hai nói là Zalo (hoặc trả lời câu nhắc Zalo) thì giữ riêng, không đè số gọi."""
+    facts, zalo = contact.facts or {}, zalo_phone(text)
+    known = decrypt(key, contact.phone_enc) if contact.phone_enc else ""
+    if not zalo and facts.get("asked") == "gio" and facts.get("da_nhac_zalo") and not re.search(r"[^\W\d_]", text):
+        zalo = phone
+    if not known or phone != zalo:
+        contact.phone_enc, known = encrypt(key, phone), phone
+    if zalo and zalo != known:
+        contact.facts = {k: v for k, v in facts.items() if k != "zalo_ok"} | {"zalo_enc": encrypt(key, zalo)}
 
 
 def schedule_reply(session: Session, conversation_id: int, delay: int) -> None:
@@ -111,6 +125,9 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, ke
         ours = outbound and session.scalar(select(Draft.id).where(
             Draft.conversation_id == conversation.id, Draft.text == item.text,
             Draft.status.in_(("dang_gui", "da_gui"))).limit(1))
+        if outbound and not ours and item.text.startswith("[Đính kèm"):  # tin có nút gọi, echo về trước lúc ghi mã tin
+            ours = any(str(payload).startswith(CALL) for buttons in session.scalars(select(Draft.quick_replies).where(
+                Draft.conversation_id == conversation.id, Draft.status == "dang_gui")) for _, payload in buttons or [])
         # Tin trả lời riêng bình luận: echo có thể về trước khi app.comments kịp ghi lại tin đã gửi.
         ours = ours or (outbound and item.text and session.scalar(select(Comment.id).where(
             Comment.page_id == page.id, Comment.reply_text == item.text,
@@ -136,7 +153,7 @@ def apply(session: Session, item: Incoming, page: Page, reply_delay: int = 8, ke
         elif not contact.opted_out_at:
             phone = find_phone(item.text) or find_phone(payload)
             if phone and key:
-                contact.phone_enc = encrypt(key, phone)
+                keep_phone(contact, key, item.text, phone)
             cancel_drafts(session, conversation.id)
             if not payload and opt_out_level(item.text) == "ro":
                 opt_out(session, contact, conversation, item.text)

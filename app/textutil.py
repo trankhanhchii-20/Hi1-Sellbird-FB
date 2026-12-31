@@ -140,11 +140,44 @@ def fence(text: str) -> str:
 
 
 def find_phone(text: str) -> str:
-    """Số điện thoại Việt Nam đầu tiên trong tin, dạng 0xxxxxxxxx, hoặc ""."""
+    """Số điện thoại Việt Nam đầu tiên trong tin, dạng 0xxxxxxxxx (máy bàn 02 có 11 chữ số), hoặc ""."""
     for match in _PHONE.finditer(str(text or "")):
-        digits = re.sub(r"\D", "", match.group())
-        if digits.startswith("84"):
-            digits = "0" + digits[2:]
-        if len(digits) == 10:
+        digits = _national(match.group())
+        if len(digits) == 10 or len(digits) == 11 and digits.startswith("02"):
             return digits
     return ""
+
+
+def zalo_phone(text: str) -> str:
+    """Số đứng sau chữ "Zalo" trong tin, hoặc ""."""
+    _, mark, after = str(text or "").lower().partition("zalo")
+    return find_phone(after) if mark else ""
+
+
+def _national(text: str) -> str:
+    """Chỉ còn chữ số, +84 đổi thành 0. Khách hay gõ thừa thành +84 0912..."""
+    digits = re.sub(r"\D", "", text)
+    return "0" + digits[2:].removeprefix("0") if digits.startswith("84") and len(digits) >= 10 else digits
+
+
+_NUMBER = re.compile(r"(?<![\d.,])\+?\d(?:[ .()\-]{0,2}\d){6,13}(?!\d)")
+_DATE = re.compile(r"\d{1,2}[ .\-]\d{1,2}[ .\-]\d{4}")
+_PHONE_WORDS = re.compile(r"\b(?:sdt|so dien thoai|dien thoai|zalo|so may|goi)\b")
+
+
+def wrong_phone(text: str, asked: bool = False) -> int:
+    """Khách định cho số điện thoại mà gõ thừa hay thiếu: trả về số chữ số. 0 là không phải trường hợp này.
+
+    asked: vừa xin số, nên dãy số nào đủ dài cũng coi là số điện thoại. Không thì tin phải chỉ có dãy số bắt đầu
+    bằng 0 (hoặc 84), hoặc có nhắc tới điện thoại, Zalo.
+    """
+    text = str(text or "")
+    if find_phone(text):
+        return 0
+    for match in _NUMBER.finditer(text):
+        digits = _national(match.group())
+        if _DATE.fullmatch(match.group()) or not digits.startswith("0") and (not asked or len(digits) < 8):
+            continue
+        if asked or not re.search(r"[^\W\d_]", text) or _PHONE_WORDS.search(fold(text)):
+            return len(digits)
+    return 0

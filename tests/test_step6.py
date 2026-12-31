@@ -124,7 +124,7 @@ def test_pulls_back_twice_then_hands_to_staff(shop, client):
     chat = Chat(shop, client)
     chat.start()
     assert "sản phẩm gì" in chat.type("alo")
-    assert "sản phẩm gì" in chat.type("hmm")
+    assert "mặt hàng nào" in chat.type("hmm")
     assert "nhân viên" in chat.type("kệ đi")
     assert chat.one(Contact).facts["flow_off"] == "keo_2_lan" and chat.one(Conversation).needs_human
     count = len(chat.sender.sent)

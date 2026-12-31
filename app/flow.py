@@ -16,18 +16,20 @@ from app import handoff, outbox, stages
 from app.ai import AiTemporary, AiUnavailable
 from app.meta.media import fetch_image
 from app.models import AuditLog, Consent, Contact, Conversation, Draft, Handoff, Message, Page, utcnow
-from app.policy import VIETNAM
-from app.textutil import find_phone, fold, needs_human_topic, opt_out_level, regulated_goods
+from app.policy import VIETNAM, off_hours
+from app.textutil import find_phone, fold, needs_human_topic, opt_out_level, regulated_goods, wrong_phone
 
 log = logging.getLogger("hi1.flow")
 
 ASK_PHONE = "sdt_khi_chuyen"  # facts["asked"] sau câu xin số lúc chuyển nhân viên
+PHONE_AGAIN = "sdt_gui_lai"  # facts["asked"] sau câu báo số gõ sai
 CLOSING = ("dkkd", "sdt", "gio")  # nhịp 3, mỗi lượt hỏi một điều
 MAX_PULLS = 2
 MAX_FIXES = 3  # làm lại bài mẫu quá số lần này thì chuyển nhân viên
 DETAILS = {"san_pham": "Tên sản phẩm", "gia": "Giá", "quy_cach": "Quy cách", "noi_san_xuat": "Nơi sản xuất"}
 PRODUCT_GROUPS = {"nong_san": "Nông sản", "dac_san": "Đặc sản chế biến", "thu_cong": "Đồ thủ công"}
-TIMES = {"sang_mai": "sáng mai", "chieu_mai": "chiều mai", "toi_mai": "tối mai"}
+TIMES = {"ngay": "gọi ngay", "sang_mai": "sáng mai", "chieu_mai": "chiều mai", "toi_mai": "tối mai"}
+CALL_NOW = re.compile(r"\b(?:ngay(?! (?:mai|kia|mốt|\d))|bây giờ|luôn|liền)\b")  # "ngày" có dấu thì không khớp
 # Lời khen hay chứng nhận mà AI không được tự thêm vào bài mẫu, trừ khi nhà bán tự nói.
 CLAIMS = re.compile(
     r"ocop|vietgap|globalgap|hữu cơ|organic|chứng nhận|chữa|trị bệnh|giảm cân|tốt cho|bổ dưỡng|"
@@ -68,18 +70,19 @@ def with_staff(script: dict, buttons: list | None) -> list:
     return [*(list(b) for b in buttons or []), [script["nut_nhan_vien"], "NHAN_VIEN"]]
 
 
-def question(script: dict, words: dict, contact: Contact, where: str, pitch: bool = False) -> tuple[str, list, dict]:
-    """Lời của một bước, nút bấm, và điều cần nhớ khi tin đã đi."""
+def question(script: dict, words: dict, contact: Contact, where: str, pitch: bool = False,
+             fresh=lambda key, line: line) -> tuple[str, list, dict]:
+    """Lời của một bước, nút bấm, và điều cần nhớ khi tin đã đi. fresh: đổi cách hỏi nếu vừa hỏi câu đó."""
     facts, marks = contact.facts or {}, {"asked": where}
     if where == "san_pham":
-        text, buttons = script["hoi"]["san_pham"]["cau"], script["hoi"]["san_pham"]["nut"]
+        text, buttons = fresh(where, script["hoi"]["san_pham"]["cau"]), script["hoi"]["san_pham"]["nut"]
         if pitch:
             text = f"{words['mo_dau']} {text}"
     elif where == "ten":
-        text, buttons = words["hoi_ten"], []
+        text, buttons = fresh(where, words["hoi_ten"]), []
     elif where == "moi":
         spec = words["quyen_loi"]
-        text, buttons = spec["hoi"], spec["nut"]
+        text, buttons = fresh(where, spec["hoi"]), spec["nut"]
         if not facts.get("da_noi_quyen_loi"):
             marks["da_noi_quyen_loi"] = True
             if invited_photo(facts):
@@ -89,9 +92,11 @@ def question(script: dict, words: dict, contact: Contact, where: str, pitch: boo
                 text = "\n\n".join([benefit, spec["cau"], words["xin_anh"], text])
                 marks["da_noi_loi_ich"] = True
     else:
-        text, buttons = script["hoi"][where]["cau"], script["hoi"][where].get("nut")
+        text, buttons = fresh(where, script["hoi"][where]["cau"]), script["hoi"][where].get("nut")
         if where == "dkkd" and facts.get("asked") != "dkkd":
             text = f"{words['vao_nhip_3']} {text}"
+        if where == "gio" and not facts.get("da_nhac_zalo"):
+            text, marks["da_nhac_zalo"] = f"{script['nhac_zalo']}\n\n{text}", True
     return text, with_staff(script, buttons), marks
 
 
@@ -143,10 +148,11 @@ def sync_ticket(session, contact: Contact, script: dict, create: bool = True) ->
             return
     if facts.get("gio_goi") == "khong_goi":
         contact.consent_at = None
-    elif contact.consent_at is None and facts.get("asked") in ("sdt", ASK_PHONE):
+    elif contact.consent_at is None and facts.get("asked") in ("sdt", ASK_PHONE, PHONE_AGAIN):
         # Câu xin số đã nói rõ: số dùng để nhân viên Hi1 liên hệ.
         contact.consent_at = utcnow()
-        shown = script["hoi"]["sdt"]["cau"] if facts["asked"] == "sdt" else script["xin_so_khi_chuyen"]
+        shown = (script["hoi"]["sdt"]["cau"] if facts["asked"] == "sdt" else script["xin_so_khi_chuyen"]
+                 if facts["asked"] == ASK_PHONE else script["so_sai"]["gui_lai"])
         session.add(Consent(contact_id=contact.id, purpose="goi_huong_dan_mo_shop", text_shown=shown))
     caution = CAUTION.get("khong_goi" if facts.get("gio_goi") == "khong_goi" else facts.get("flow_off"))
     lines = [caution or "Hẹn gọi: khách chưa chọn giờ."]
@@ -163,6 +169,9 @@ def sync_ticket(session, contact: Contact, script: dict, create: bool = True) ->
     session.add(AuditLog(action="lap_phieu_khi_co_sdt", target=f"handoff:{ticket.id}"))
 
 
+BAD_PHONE = "Khách gửi số điện thoại chưa đúng: xem số khách gõ trong hội thoại rồi hỏi lại."
+
+
 class Turn:
     """Một lượt: đọc những tin khách vừa gửi, cập nhật thông tin, gửi nhiều nhất một tin."""
 
@@ -174,6 +183,9 @@ class Turn:
         self.script, self.words = load(settings.flow_path), load(settings.words_path)
         self.hold_text = ""  # câu hẹn riêng khi khách hỏi phí chi tiết, hợp đồng
         self.last_try = last_try  # Claude lỗi nữa thì chuyển người, không chờ thêm
+        self.bad_phone = 0  # số chữ số của SĐT khách gõ sai ở lượt này
+        self.after_handoff = False  # đã chuyển Merchant, chỉ trả lời câu khách hỏi
+        self.asking_again = False  # khách chưa theo điều vừa hỏi
         self.first = first  # chưa từng nhắn người này: phải tự giới thiệu
 
     def edit(self, change) -> None:
@@ -193,6 +205,35 @@ class Turn:
     def page(self) -> Page:
         with self.sessions() as session:
             return session.get(Page, self.contact().page_id)
+
+    def fresh(self, key: str, line: str) -> str:
+        """Khách chưa theo thì chọn cách hỏi chưa có trong hai tin gần nhất của Hi1.
+
+        Khách đang theo thì giữ câu đã duyệt, chỉ đổi khi cả tin sẽ giống hệt tin vừa gửi.
+        """
+        def plain(text):  # soften bỏ bớt chữ "ạ" khi ghép câu
+            return text.replace(" ạ", "")
+
+        with self.sessions() as session:
+            recent = [plain(text) for text in session.scalars(select(Message.text).where(
+                Message.conversation_id == self.conversation_id, Message.direction == "out")
+                .order_by(Message.created_at.desc(), Message.id.desc()).limit(2))]
+        options = [line, *self.words["hoi_lai"].get(key, [])]
+        used = [o for o in options if (any(plain(o) in text for text in recent) if self.asking_again
+                                       else recent[:1] == [plain(o)])]
+        return next((o for o in options if o not in used), line)
+
+    def phone_again(self) -> str:
+        spec, count = self.script["so_sai"], self.bad_phone
+        why = spec["dang"] if count == 10 else spec["dem"].replace("{n}", str(count))
+        return f"{why} {spec['gui_lai']}"
+
+    def recheck_phone(self) -> None:
+        """Khách gõ sai số sau khi đã chuyển nhân viên: báo một lần; sai nữa thì để nhân viên hỏi."""
+        if (self.contact().facts or {}).get("asked") == ASK_PHONE:
+            if not self.send(self.phone_again()):
+                self.remember(asked=PHONE_AGAIN)
+        self.flag(BAD_PHONE)
 
     def fill(self, text: str) -> str:
         return text.replace("{hotline}", self.settings.hotline).replace(
@@ -228,7 +269,8 @@ class Turn:
             "needs_human": False, "reason": note or "Lời trong phễu tự động."})
         if draft_id is None:
             return outbox.SUPERSEDED
-        error = outbox.deliver(self.sessions, self.settings, draft_id, sender=self.sender)
+        error = outbox.deliver(self.sessions, self.settings, draft_id, sender=self.sender,
+                               after_handoff=self.after_handoff)
         if error and error not in (outbox.SUPERSEDED, outbox.RETRYING):
             self.flag(f"Chưa tự gửi được: {error}")
         return error
@@ -253,7 +295,7 @@ class Turn:
     def hand_over(self, reason: str, note: str, text: str) -> None:
         """Chuyển nhân viên. Chưa có số thì xin luôn trong tin này, một lần; khách không cho vẫn được chuyển."""
         contact = self.contact()
-        if contact.phone_enc or (contact.facts or {}).get("asked") == "sdt":  # vừa xin số mà khách chưa cho
+        if contact.phone_enc or (contact.facts or {}).get("asked") in ("sdt", PHONE_AGAIN):  # vừa xin số
             self.stop(reason, note, text)
             return
         self.remember(flow_off=reason)
@@ -328,9 +370,21 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
     said = "\n".join(typed)
     before, had = step(turn.contact()), turn.contact().facts or {}
     asked, words = had.get("asked"), turn.words
+    asked = "sdt" if asked == PHONE_AGAIN else asked
+    if not turn.contact().phone_enc:
+        turn.bad_phone = next((n for m in reversed(incoming) if not m.payload
+                               and (n := wrong_phone(m.text, asked == "sdt"))), 0)
 
     if "NHAN_VIEN" in payloads:
         turn.hand_over("nhan_vien", "Khách muốn gặp nhân viên.", turn.script["chuyen_nhan_vien"])
+        return ""
+
+    if payloads and set(payloads) == {"HOTLINE"} and not typed and not image:
+        turn.ticket()
+        spec, buttons = turn.script["goi_hotline"], turn.script["hoi"]["gio"]["nut"]
+        call = [[spec["nut"], f"CALL:{turn.settings.hotline_call}"]] if turn.settings.hotline_call else []
+        turn.send(turn.fill(spec["cau"]),
+                  [*call, *with_staff(turn.script, [b for b in buttons if b[1] != "HOTLINE"])])
         return ""
 
     other_product, topic, tapped = False, "", ""
@@ -376,6 +430,8 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
                  "gio_goi": result.gio_goi if asked == "gio" else "",
                  "dkkd": "" if result.dkkd == "chua_ro" else result.dkkd}
         heard = {k: v.strip()[:300] for k, v in heard.items() if v and v.strip()}
+        if CALL_NOW.search(heard.get("gio_goi", "").lower()):
+            heard["gio_goi"] = "ngay"
         if result.hop_nganh != "chua_ro":
             heard["hop_nganh"] = result.hop_nganh
         elif heard.get("san_pham") and heard["san_pham"] != (turn.contact().facts or {}).get("san_pham"):
@@ -390,6 +446,8 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
         if heard:
             turn.remember(**heard)
 
+    if turn.bad_phone:  # đã muốn cho số: vào nhịp 3 như khi cho số đúng
+        turn.remember(nhip=3)
     turn.ticket()  # trước khi làm bài mẫu hay gửi tin, để việc đó hỏng cũng không mất số
     facts = turn.contact().facts or {}
     sample, fix = None, "khong"
@@ -427,7 +485,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
     # "Theo" nghĩa là điều vừa hỏi đã có, hoặc khách đang làm đúng việc được hỏi.
     told = any(facts.get(key) and not had.get(key) for key in DETAILS)
     followed = (not asked or start or other_product or after != before or asked != after or told
-                or bool(sample or tapped or topic) or fix != "khong" or looking)
+                or bool(sample or tapped or topic) or fix != "khong" or looking or turn.bad_phone)
     pulls = 0 if followed else int(facts.get("pulls") or 0) + 1  # chỉ ghi khi câu hỏi thật sự đi
 
     answered_before = facts.get("da_giai_dap") or []
@@ -435,6 +493,11 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
     if topic and (topic in answered_before or not scripted):
         # Phí chi tiết, hợp đồng, hoặc hỏi lại điều đã đáp: nhân viên trả lời.
         turn.hold_text, scripted = words["cho_nhan_vien"], ""
+    new_zalo = bool(facts.get("zalo_enc") and not facts.get("zalo_ok"))
+    if new_zalo:  # vừa cho số Zalo riêng: ghi nhận, và lượt này không tính là chưa theo
+        turn.remember(zalo_ok=True)
+        pulls = 0
+    turn.asking_again = pulls > 0
     is_question = not scripted and bool(
         topic or (result and (result.la_cau_hoi or result.needs_human or "?" in said) and not looking))
     if is_question:
@@ -456,7 +519,7 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
             turn.remember(asked="san_pham", pulls=pulls)
         return ""
     if fix == "chua_ro":
-        if turn.send(words["bai_mau"]["sua"], with_staff(turn.script, [])) != outbox.SUPERSEDED:
+        if turn.send(turn.fresh("sua", words["bai_mau"]["sua"]), with_staff(turn.script, [])) != outbox.SUPERSEDED:
             turn.remember(asked="sua_mau")
         return ""
     if tapped == "MO:hoi" and not scripted:
@@ -470,14 +533,18 @@ def run(turn: Turn, incoming: list, classify, answer, can_auto, fetch=fetch_imag
         paper = papers["danh_sach"]
     elif tapped == "HS:gui" and with_link:  # nút cũ mà nay không còn đủ điều kiện thì chỉ hỏi tiếp
         paper = turn.fill(papers["gui"])
+    zalo_noted = turn.script["da_nhan_zalo"] if new_zalo else ""
     if after is None:
-        finish(turn, sample, "\n\n".join(p for p in (turn.fill(scripted), paper) if p))
+        finish(turn, sample, "\n\n".join(p for p in (zalo_noted, turn.fill(scripted), paper) if p))
+        return ""
+    if turn.bad_phone and facts.get("so_sai") and not (scripted or paper or sample):
+        turn.stop("so_sai", BAD_PHONE, turn.script["so_sai"]["chuyen"])
         return ""
     if pulls > MAX_PULLS:
         turn.stop("keo_2_lan", "Đã hỏi lại 2 lần mà khách chưa theo.", turn.script["chuyen_nhan_vien"])
         return ""
 
-    lead, marks = [turn.fill(text) for text in (scripted, paper) if text], {}
+    lead, marks = [turn.fill(text) for text in (zalo_noted, scripted, paper) if text], {}
     if scripted:
         marks["da_giai_dap"] = [*answered_before, topic]
     if "ANH:bo_qua" in payloads and facts.get("anh") == "bo_qua":
@@ -519,7 +586,10 @@ def ask(turn: Turn, after: str, sample: str | None, pitch: bool = False) -> tupl
     if sample and after not in CLOSING:
         spec = turn.words["bai_mau"]
         return f"{sample}\n\n{spec['hoi']}", with_staff(turn.script, spec["nut"]), {"asked": "mau"}
-    text, buttons, marks = question(turn.script, turn.words, turn.contact(), after, pitch)
+    if turn.bad_phone:
+        text, buttons, marks = turn.phone_again(), with_staff(turn.script, []), {"asked": PHONE_AGAIN, "so_sai": True}
+    else:
+        text, buttons, marks = question(turn.script, turn.words, turn.contact(), after, pitch, turn.fresh)
     return f"{sample}\n\n{text}" if sample else text, buttons, marks
 
 
@@ -587,11 +657,21 @@ def finish(turn: Turn, sample: str | None = None, lead: str = "") -> None:
     facts = turn.contact().facts or {}
     when = TIMES.get(facts.get("gio_goi"), facts.get("gio_goi"))
     text, url = turn.script["hoan_tat"].replace("{gio}", str(when)), turn.settings.onboarding_url.strip()
+    pressed, start = utcnow().astimezone(VIETNAM), turn.settings.review_hour_start
+    urgent, later = facts.get("gio_goi") == "ngay", ""
+    if urgent:
+        if off_hours(pressed, start, turn.settings.review_hour_end):
+            later = f"từ {start}h sáng {'nay' if pressed.hour < start else 'mai'}"
+        text = turn.fill(turn.script["goi_ngay"]["ngoai_gio" if later else "trong_gio"]).replace("{gio}", later)
+        when = f"GỌI NGAY, khách yêu cầu lúc {pressed:%H:%M}" + (f", đã hẹn gọi {later}" if later else "")
+        turn.remember(goi_tu=later)
     with turn.sessions() as session:
         conversation = session.get(Conversation, turn.conversation_id)
         contact = session.get(Contact, conversation.contact_id)
         enabled = session.get(Page, contact.page_id).auto_link and url.startswith("https://")
         blocker = link_blocker(session, contact, conversation) if enabled else ""
+    if not facts.get("da_nhac_zalo"):  # khách cho luôn giờ gọi nên chưa qua câu hỏi giờ
+        text = f"{text} {turn.script['nhac_zalo']}"
     in_lead = enabled and url in lead  # khách vừa bấm "Gửi hồ sơ ngay" ở lượt này
     sent_before = facts.get("da_gui_link") or (in_lead and f"{utcnow().astimezone(VIETNAM):%H:%M ngày %d/%m}")
     with_link = enabled and not blocker and not sent_before
@@ -620,6 +700,9 @@ def finish(turn: Turn, sample: str | None = None, lead: str = "") -> None:
         elif enabled:
             link = f"\nLink nộp hồ sơ: CHƯA gửi, vì {blocker or 'tin xác nhận gửi lỗi, xem lại hội thoại'}."
         summary = f"Hẹn gọi: {when} (chọn ngày {now:%d/%m}){link}\n\n{summary}"
+        ticket = handoff.open_ticket(session, contact)
+        if urgent and ticket:  # phiếu đã báo lúc khách cho số: báo lại, lần này ghi gấp
+            ticket.notified_at = None
         handoff.create(session, contact, None, summary=summary, items=["3"],
                        segment="", assignee_id=None)  # CSKH phân cho nhân viên Merchant
 

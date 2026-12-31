@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     comment_auto_text: str = (  # agent tự gửi, nên phải nói rõ là tự động
         "Dạ em chào mình, em là trợ lý tự động của Hi1. Em thấy mình vừa bình luận trên trang. "
         "Mình đang bán sản phẩm gì để em hỗ trợ mở gian hàng ạ? Không muốn nhận tin thì mình nhắn Dừng giúp em.")
+    hotline_call: str = "+841900066859"  # số cho nút gọi của Messenger (bắt buộc dạng +84); để trống thì chỉ ghi số
     hotline: str = "1900 066 859"  # chân trang hi1.vn, mẫu hợp đồng và trang nộp hồ sơ cùng ghi số này
     onboarding_url: str = "https://hi1-thu-ho-so-nha-ban.vercel.app"  # web thu hồ sơ, chỉ gửi khi Page bật
     onboarding_text: str = (

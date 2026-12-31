@@ -32,7 +32,15 @@ phiếu ghi lý do để nhân viên Merchant hỏi thêm.
 
 - Khách đã nói điều nào thì bỏ qua điều đó.
 - Khách hỏi ngang: trả lời trước, rồi hỏi một điều còn thiếu.
-- Không theo: hỏi lại tối đa 2 lần, sau đó chuyển nhân viên.
+- Không theo: hỏi lại tối đa 2 lần, mỗi lần đổi cách nói, sau đó chuyển nhân viên.
+- Số điện thoại thừa hay thiếu chữ số: nói rõ sai chỗ nào một lần, sai nữa thì chuyển nhân viên. Ghi chú không chép số
+  khách gõ, nhân viên xem trong hội thoại. Số máy bàn 02 (11 chữ số) được nhận.
+- Vừa có số thì nhắc khách để ý Zalo, một lần. Khách cho số Zalo khác thì phiếu hiện cả hai số.
+- **Gọi ngay**: phiếu ghi GỌI NGAY và báo Zalo lại lần nữa với chữ GẤP, theo đúng người nhận phiếu của Page. Ngoài giờ
+  (`REVIEW_HOUR_START`, `REVIEW_HOUR_END`) agent hẹn giờ mở cửa kế tiếp, không hứa gọi liền.
+- **Gọi hotline**: agent gửi số kèm nút mở cuộc gọi của Messenger. Meta chỉ nhận số dạng +84, nên nút gọi
+  +841900066859 (`HOTLINE_CALL`). Chưa thử đầu 1900 với +84 trên máy thật; không gọi được thì để trống biến này,
+  tin vẫn ghi số. Meta từ chối nút thì agent tự gửi bản chỉ có chữ.
 - Ngừng ngay khi khách bấm "Gặp nhân viên", tỏ ý không muốn, nhắn "Dừng", hoặc nhân viên nhắn từ Page.
 - **Chuyển nhân viên mà chưa có SĐT thì xin số ngay trong tin chuyển** (Khanni, 29/12/2026), chỉ một lần. Không xin khi đã
   có số, vừa xin ở câu trước, khách chọn "Không gọi", hoặc khách không muốn. Khách không cho số vẫn được chuyển. Khách cho
@@ -42,6 +50,9 @@ phiếu ghi lý do để nhân viên Merchant hỏi thêm.
 - **Khách vừa cho SĐT là lập phiếu và báo Merchant ngay**, dù còn thiếu điều khác. Agent vẫn hỏi tiếp.
 - Có thêm thông tin thì cập nhật chính phiếu đó, không báo lại. Khách chọn giờ gọi hoặc Merchant bấm
   "Tôi đã nhận phiếu" thì chuyển giai đoạn "Đã chuyển Merchant" và agent thôi hỏi.
+- **Sau khi chuyển Merchant** (Khanni, 31/12/2026): agent vẫn trả lời câu có lời duyệt sẵn (phí mở shop, các bước, 9 mục hồ
+  sơ, các câu gỡ băn khoăn), không hỏi hay kéo gì. Câu khác thì nhắn câu G6 và để bản soạn chờ người. Câu trong kho chỉ tự
+  gửi khi Page cho phép, như trước khi chuyển. Nhân viên đã nhắn khách, hoặc khách đã xin gặp người hay từ chối: agent im.
 - Khách chọn "Không gọi", tỏ ý bực, nhắn "Dừng" hay xin xóa dữ liệu: phiếu ghi rõ; hai trường hợp sau ẩn luôn SĐT.
 - Page tắt phễu hoặc đang "Dừng tự gửi": không tự lập phiếu, nhân viên bấm Chuyển Merchant.
 

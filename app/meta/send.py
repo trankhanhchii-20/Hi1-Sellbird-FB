@@ -19,6 +19,12 @@ class RecipientBlockedError(SendError):
     """Người nhận hiện không nhận tin của Page (chặn, hoặc tắt nhận tin)."""
 
 
+class InvalidMessageError(SendError):
+    """Meta không nhận nội dung tin (mã 100). Tin này chưa đi."""
+
+
+CALL = "CALL:"  # nút mở cuộc gọi: ["Gọi hotline", "CALL:+84..."]
+
 # Theo trang Common Error Codes của Messenger, đọc ngày 26/12/2026. None là mọi mã phụ.
 PAGE_RESTRICTED = {(10, 1893063), (2022, None), (613, 2018338)}
 RECIPIENT_BLOCKED = {(551, None), (10, 2018108), (200, 1545041)}
@@ -48,7 +54,7 @@ def _post_message(graph_version: str, token: str, body: dict, client: httpx.Clie
             raise PageRestrictedError(f"Meta đang hạn chế Page gửi tin (mã {code}).")
         if pair in RECIPIENT_BLOCKED or whole in RECIPIENT_BLOCKED:
             raise RecipientBlockedError(f"Người này hiện không nhận tin của Page (mã {code}).")
-        kind = TemporarySendError if pair in RETRYABLE else SendError
+        kind = TemporarySendError if pair in RETRYABLE else InvalidMessageError if code == 100 else SendError
         raise kind(f"Meta từ chối (mã {code or response.status_code}).")
     return data
 
@@ -62,11 +68,22 @@ def quick_reply(title: str, payload: str) -> dict:
 def send_text(graph_version: str, token: str, psid: str, text: str, client: httpx.Client | None = None,
               quick_replies: list | None = None) -> str:
     """Trả về message_id."""
-    message = {"text": text}
-    if quick_replies:
-        message["quick_replies"] = [quick_reply(t, p) for t, p in quick_replies[:13]]
-    return _post_message(graph_version, token, {
-        "recipient": {"id": psid}, "messaging_type": "RESPONSE", "message": message}, client)["message_id"]
+    calls = [(t, p.removeprefix(CALL)) for t, p in quick_replies or [] if p.startswith(CALL)]
+    replies = [quick_reply(t, p) for t, p in quick_replies or [] if not p.startswith(CALL)][:13]
+
+    def post(content: dict) -> str:
+        message = content | ({"quick_replies": replies} if replies else {})
+        return _post_message(graph_version, token, {
+            "recipient": {"id": psid}, "messaging_type": "RESPONSE", "message": message}, client)["message_id"]
+
+    if calls and len(text) <= 640:  # giới hạn chữ của button template
+        try:
+            return post({"attachment": {"type": "template", "payload": {
+                "template_type": "button", "text": text,
+                "buttons": [{"type": "phone_number", "title": t[:20], "payload": p} for t, p in calls[:3]]}}})
+        except InvalidMessageError:
+            pass  # Meta không nhận nút gọi, tin chưa đi: gửi chữ, trong đó đã có số hotline
+    return post({"text": text})
 
 
 def send_private_reply(graph_version: str, token: str, comment_id: str, text: str,

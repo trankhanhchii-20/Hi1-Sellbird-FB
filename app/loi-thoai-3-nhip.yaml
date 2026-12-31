@@ -72,6 +72,30 @@ cho_nhan_vien: "Dạ phần này em nhờ nhân viên Hi1 trả lời mình cho 
 # --- Nhịp 3: chốt bước tiếp (N3.1 = câu này + câu hỏi đăng ký kinh doanh; N3.2 đến N3.5 ở playbooks/)
 vao_nhip_3: "Dạ em hỗ trợ mình luôn."
 
+# --- Hỏi lại khi khách chưa trả lời đúng ý: đổi cách nói, không gửi lại nguyên văn câu vừa hỏi (31/12/2026)
+hoi_lai:
+  san_pham:
+    - "Mình cho em biết đang bán sản phẩm gì nhé, để em tư vấn cho đúng ạ."
+    - "Mình bán mặt hàng nào ạ? Nhắn em tên sản phẩm là được."
+  ten:
+    - "Ảnh này là sản phẩm gì ạ? Mình nhắn em tên sản phẩm là được."
+    - "Em cần tên sản phẩm để làm bài mẫu. Mình nhắn giúp em nhé."
+  moi:
+    - "Mình có muốn em hỗ trợ mở gian hàng không ạ?"
+    - "Mình muốn mở gian hàng, hay cần em nói rõ thêm phần nào ạ?"
+  dkkd:
+    - "Shop mình có giấy đăng ký kinh doanh chưa ạ? Hộ kinh doanh cũng được."
+    - "Mình chọn giúp em nhé: đã có đăng ký kinh doanh, hay chưa có ạ?"
+  sdt:
+    - "Mình nhắn em số điện thoại để nhân viên Hi1 gọi hướng dẫn nhé. Hi1 chỉ dùng số này để hỗ trợ mở shop."
+    - "Nhân viên Hi1 cần số điện thoại để gọi hướng dẫn hồ sơ. Mình gửi giúp em ạ."
+  gio:
+    - "Mình chọn giúp em giờ tiện nghe máy nhé. Chọn giờ là mình đồng ý để Hi1 gọi."
+    - "Lúc nào mình nghe máy được ạ? Chọn giờ là mình đồng ý để Hi1 gọi."
+  sua:
+    - "Em chưa rõ cần sửa chỗ nào. Mình nhắn giúp em tên, giá hoặc quy cách đúng ạ."
+    - "Mình nhắn em cần sửa chỗ nào, ví dụ giá hay quy cách, để em làm lại ạ."
+
 # --- Nhắc một lần sau 20 giờ im lặng
 nhac:
   nhip_1: "Dạ mở gian hàng trên Hi1 miễn phí, và Hi1 hỗ trợ truyền thông cho sản phẩm ạ. Mình gửi 1 ảnh kèm tên và giá, em làm thử bài đăng bán cho mình xem."  # T1

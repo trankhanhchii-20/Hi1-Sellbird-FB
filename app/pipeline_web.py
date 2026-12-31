@@ -228,13 +228,15 @@ def handoff_detail(request: Request, handoff_id: int, loi: str = "", xong: str =
         merchants = handoff.merchant_groups(session, page) if user.role in INBOX_ROLES else []
         session.add(AuditLog(user_id=user.id, action="xem_phieu", target=f"handoff:{handoff_id}"))
         session.commit()
-    phone = ""
+    phone = zalo = ""
     stopped = refused(contact)
     hidden = user.role == "sub_admin" and ticket.assignee_id != user.id  # Sub-admin chỉ thấy số ở phiếu của mình
     if contact.phone_enc and not stopped and not hidden and state.settings.encryption_key:
         phone = decrypt(state.settings.encryption_key, contact.phone_enc)
+        if (contact.facts or {}).get("zalo_enc"):
+            zalo = decrypt(state.settings.encryption_key, contact.facts["zalo_enc"])
     return templates.TemplateResponse(request, "handoff.html", {
-        "user": user, "h": ticket, "contact": contact, "page": page, "phone": phone, "assignee": assignee,
+        "user": user, "h": ticket, "contact": contact, "page": page, "phone": phone, "zalo": zalo, "assignee": assignee,
         "merchants": merchants, "can_accept": can_accept, "hidden": hidden and bool(contact.phone_enc),
         "can_move": user.role in INBOX_ROLES and not stopped,
         "error": loi[:200], "done": xong[:200], "refused": stopped and not contact.erased_at,
